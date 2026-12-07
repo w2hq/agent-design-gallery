@@ -2,7 +2,6 @@ import { createServer } from 'node:http';
 import { realpath } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 
-// 只归一化夹具 API 的可见输入；HTML、CSS、行为仍由真实 Hub/Viewer 提供。
 export async function stableHub(hub, temporary) {
   const prefixes = [temporary, await realpath(temporary)];
   function logical(value) {

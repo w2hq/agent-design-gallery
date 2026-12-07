@@ -1,5 +1,5 @@
 import { sceneCatalog, scenePath } from './toolkit/scene-provider.mjs';
-import { createSceneCapture } from './toolkit/scene-capture.mjs';
+import { openWorkingScene } from './toolkit/scene-revision.mjs';
 import { resolveLegacyFrame } from './link.mjs';
 import { gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -208,6 +208,12 @@ export async function startServer({
       kitWatchers.push(entry);
     }
   }
+  let sceneWorker;
+  async function closeScenes() {
+    const pending = sceneWorker;
+    sceneWorker = undefined;
+    if (pending) await (await pending.catch(() => null))?.close();
+  }
   async function openDirectory(input) {
     let next;
     try { next = await realpath(path.resolve(input.replace(/^~(?=$|[\\/])/, os.homedir()))); }
@@ -369,7 +375,6 @@ export async function startServer({
       }
     }
   }
-  const sceneCapture = createSceneCapture();
   const sceneProvider = () => activeProject?.design === root || activeProject?.root === root ? activeProject?.sceneProvider : undefined;
   const baseManifest = () => ({
     directory: root ?? null,
@@ -401,9 +406,9 @@ export async function startServer({
   const contextFor=async url=>(await viewerVersion)+'|'+(url.searchParams.get('context')??'')+(url.searchParams.has('base')?'|base:'+url.searchParams.get('base'):'');
   async function manifest(url) {
     const data=baseManifest(),context=await contextFor(url), requested=url.searchParams.get('scope');
-    const implementation = sceneCatalog(sceneProvider());
-    data.assets.push(...implementation.assets);
-    data.groups = [...data.groups, ...implementation.groups];
+    const catalogue = sceneCatalog(sceneProvider());
+    data.assets.push(...catalogue.assets);
+    data.groups = [...data.groups, ...catalogue.groups];
     let legacyScope;
     const oldPath = url.searchParams.get('target') ?? (requested?.startsWith('asset:') ? requested.slice(6) : null);
     const oldFrame = url.searchParams.get('target-frame') ?? url.searchParams.get('frame');
@@ -416,7 +421,7 @@ export async function startServer({
       if (mapped) {
         data.legacyTarget = { asset: scenePath(mapped), frame: mapped };
         legacyScope = 'asset:' + scenePath(mapped);
-      } else if (matches.length) throw new Error('This source now uses real scenes. Choose an exact legacy frame or open the Implementation board.');
+      } else if (matches.length) throw new Error('This source now uses real scenes. Choose an exact legacy frame or open the Scenes board.');
     }
     const fixtureScope=fixtures?.states[url.searchParams.get('fixture')]?.scope;
     const desired = legacyScope ?? fixtureScope ?? requested ?? 'all';
@@ -723,7 +728,13 @@ export async function startServer({
         const scene = provider?.scenes.find(entry => entry.id === sceneRoute[1]);
         if (!scene) return json(response, 404, { error: 'Scene not found.' });
         const theme = url.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
-        const png = await sceneCapture.capture(provider, scene, theme);
+        if (closing) return json(response, 409, { error: 'The viewer is closing.' });
+        const pending = sceneWorker ??= openWorkingScene(activeProject);
+        const worker = await pending.catch(error => {
+          if (sceneWorker === pending) sceneWorker = undefined;
+          throw error;
+        });
+        const png = await worker.capture(scene, theme);
         if (response.destroyed) return;
         response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         response.end(png);
@@ -782,7 +793,7 @@ export async function startServer({
     let primary;
     for (const step of [
       async () => { watcher?.close(); },
-      async () => { await sceneCapture.close(); },
+      closeScenes,
       async () => { archWatcher?.close(); },
       async () => { for (const entry of kitWatchers) entry.close(); kitWatchers = []; },
       async () => {

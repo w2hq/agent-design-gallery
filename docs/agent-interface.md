@@ -97,7 +97,7 @@ Non-fatal warning codes include `EMPTY_SELECTION`, `IMPACT_COVERAGE_PARTIAL`, `I
 
 ## Command data schemas
 
-Production UI uses real scenes. TSX/compare/map schemas remain for old-project migration and independent studies/architecture/synthetic inputs; they do not require a parallel production library. Live field schemas live in `src/toolkit/` and `src/toolkit/inspect.d.ts`. Key command contracts:
+Live field schemas live in `src/toolkit/` and `src/toolkit/inspect.d.ts`. Key command contracts:
 
 ### Scene
 
@@ -109,39 +109,39 @@ adg scene render [id...] [--layer=<category>] [--file=<project-path>] [--theme=b
 
 No IDs means all registered scenes. `--file` intersects that set with exact `scene.sources: string[]` entries. It is an explicit project-relative source index, not a directory selector, transitive impact graph or proof that unselected scenes can be skipped. Catalogue listing does not start a preview.
 
-List returns `{ scenes, legacyFrames }` with normalized scene `id`, `title`, `board`, `width`, `height` and `sources`. Check/render return `{ complete, themes, results, total, passed, failed }`. Each result has `id`, resolved `theme` and `status: 'passed' | 'failed'`; successful rows include width/height and render rows a PNG `path`; failed rows include `error` identifying scene/stage. Capture commands default to both themes. Check writes no PNGs; render writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Partial capture failure is `RENDER_FAILED`, exit 2, with partial data when available. Resource-cleanup failures can abort before results are returned; inspect the envelope error rather than inferring success from absent data. Invalid provider metadata is `CONFIG_INVALID`; unknown IDs are `FRAME_NOT_FOUND`.
+List returns `{ scenes, legacyFrames, legacyChapters }` with normalized scene `id`, `title`, `layer`, `board`, `width`, `height` and `sources`. Check/render return `{ complete, themes, results, total, passed, failed }`. Each result has `id`, resolved `theme` and `status: 'passed' | 'failed'`; successful rows include width/height and render rows a PNG `path`; failed rows include `error` identifying scene/stage. Check defaults to both themes; render defaults to the system theme. Check writes no PNGs; render writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Partial capture failure is `RENDER_FAILED`, exit 2, with partial data when available. Resource-cleanup failures can abort before results are returned; inspect the envelope error rather than inferring success from absent data. Invalid provider metadata is `CONFIG_INVALID`; unknown IDs are `FRAME_NOT_FOUND`.
 
-See [provider protocol](design-toolkit.md#implementation-scenes) for `open(id, { signal, theme, viewport })`, actions, headers and browser clock. IDs and explicit `legacyFrames: [{ source, frame, scene }]` aliases determine stable identity; source indexes do not replace identity.
+See [provider protocol](design-toolkit.md#scenes) for `open(id, { signal, theme, viewport })`, actions, headers and browser clock. IDs and explicit `legacyFrames: [{ source, frame, scene }]` aliases determine stable identity; source indexes do not replace identity.
+
+Catalogue rows default to layer `scenes` and board `Scenes`. `--layer=<category>` intersects the ID and source-index selections. The virtual path `scenes/<id>.scene` is stable across classifications.
 
 ### Render
 
-With a provider, `adg render` without source operands defaults to all real scenes and returns the scene capture shape above. Explicit independent sources preserve static capture: `adg render studies/option-a.tsx --theme=both --json`. Legacy `--impacted`/`--base` frame capture remains separate; it is not runtime scene coverage.
+`adg render [source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=<n>] [--out-dir=<dir>] [--impacted --base=<rev>] --json` returns `{ project, theme, outputs, failures }`. Default theme is `system` (`Dark` on macOS dark mode, else `light`).
 
-The static path accepts `adg render [source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=<n>] [--out-dir=<dir>] [--impacted --base=<rev>] --json` and returns `{ project, outputDirectory, complete, impact, base, themes, captures, deleted }`; its default theme is `system`. Scene capture defaults to `both`.
+Use `adg render --scenes --json` to select the scene catalogue and return the scene capture shape. A project with both scenes and authored sources returns `USAGE_INVALID` on a default render without a track selection. A scene-only project defaults to scenes.
 
 ### Diff
 
-`adg diff --base=<rev> [--impacted] [--theme=both|light|dark|system] --json` compares independent/legacy historical and current frames in an isolated base worktree; returns `data.review` (`changed`, `direct`, `inherited`, `groups`, `movePairs`, `sheet`) and per-frame verdicts. See [toolkit contract](design-toolkit.md#git-frame-diff) and [crop/part workflow](asset-rules.md#crop-and-part-frames).
+`adg diff --base=<rev> [--head=<rev>] [--impacted] [--theme=both|light|dark|system] --json` compares historical and current frames in an isolated base worktree; returns `data.review` (`changed`, `direct`, `inherited`, `groups`, `movePairs`, `sheet`) and per-frame verdicts. See [toolkit contract](design-toolkit.md#git-frame-diff) and [crop/part workflow](asset-rules.md#crop-and-part-frames).
 
 ### Review
 
-From the current project root, provider projects without source/frame selection default to real production `implementation/<id>.scene` review, including optional base/head. These are virtual scene identities, not authored TSX operands. Explicit `--scenes` selects the catalogue; `--scene=<id>` is repeatable:
+`adg review [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|embed|png] [--target=antigravity|codex] [--no-difference] [--max-frames=<n>] --json` returns `{ path, localUrl, format, bytes, frames, unpreviewed, expressiveFrames }` (plus `selection` and `counts.selected` in selection mode, or diff `counts` / `groups` / `commits`). On source build failure, exits 2 with partial artifact path and `failures`. See [review handoff](design-toolkit.md#review-handoff).
 
 ```sh
 adg review [--scene=<id>... | --scenes] [--base=<rev> [--head=<rev>]] [--theme=both|light|dark|system] [--title=<text>] [--out=<file.html>] --json
 ```
 
-No base means the current screenshot set. A base compares a revision against the working tree; head requires base and compares two revisions. Scene review is offline HTML screenshot evidence, defaults to both themes, and does not support live TSX element inspection. Implicit `adg review --theme=both` and explicit `--scenes --theme=both` both request paired-theme review; static review theme rules remain separate.
+No base means the current screenshot set. A base compares a revision against the working tree; head requires base and compares two revisions. Scene review is offline HTML screenshot evidence and defaults to the system theme. Pass `--theme=both` for paired-theme review. Use `--layer=<category>` to select a category at either endpoint. Each row exposes `classification: { before, after }`.
 
 Scene data includes `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }`. This nested report version does not replace envelope `schemaVersion: 2`. `mode` is `selection` or `comparison`. Per-scene/theme rows include IDs, status, before/after sizes, image paths and pixel evidence. Statuses are `selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable` or `failed`. A missing endpoint catalogue is not evidence of addition/removal. Complete reviews exit 0, including visual changes; incomplete preparation/capture/comparison/cleanup exits 2 (`RENDER_FAILED`) with partial report data. Share `data.path` only after inspecting completion/failures.
 
-Do not mix scene mode with source/frame selection, `--commit`, `--exact`, `--no-difference`, embed/PNG or authored-preview controls. Explicit `adg review studies/option-a.tsx --json` retains static research review.
-
-Independent/legacy frame review still accepts source/frame selectors, optional Git base/head or repeatable commit, grouping, proposal/exemption filters and HTML/embed/PNG. Its data is `{ path, localUrl, format, bytes, frames, unpreviewed, expressiveFrames }` plus selection or Git group/count metadata. Source build failures exit 2 with partial artifact/failures. See [handoff](design-toolkit.md#review-handoff).
+Use separate invocations for scene and TSX frame reviews. A project with both tracks returns `USAGE_INVALID` on a default review without an explicit selection; a scene-only project defaults to its catalogue.
 
 ### Owner
 
-`adg owner --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] --json` resolves independent/legacy ranked owning design sources, parts, host frames, tokens, and ambiguity diagnostics from [implementation.json](design-toolkit.md#implementation-mappings) and static imports.
+`adg owner <path...> [--line=<n>] [--symbol=<name>] --json` resolves ranked owning design sources, parts, host frames, tokens, and ambiguity diagnostics from [implementation.json](design-toolkit.md#implementation-mappings) and static imports.
 
 #### Owner diagnostics and exits
 
@@ -149,19 +149,17 @@ Empty, stale, or ambiguous observations exit `0` with diagnostics and recovery `
 
 ### Impact
 
-`adg impact --base=<rev> --json` returns independent/legacy static grouped proof metadata (`sources`, `frames`, `tokens`, `mappings`, `coverage`, `reasons`) for Git changes without rendering.
+`adg impact --base=<rev> --json` returns compact grouped proof metadata (`sources`, `frames`, `tokens`, `mappings`, `coverage`, `reasons`) for Git changes without rendering.
 
 ### Check
 
-`adg check [source...] [--read-only] [--source-only] [--impacted --base=<rev>] [--transitions] --json` retains original source checks and data `{ project, readOnly, complete, impact, sources, summary, findings, proposed }`. In full provider-project checks it then attaches `data.sceneChecks` with both-theme scene capture results (`complete`, `themes`, `results`, `total`, `passed`, `failed`). Do not discard static findings or scene failures. Explicit source selection and `--source-only`/`--motion-only` retain their scoped checks without claiming full scene acceptance.
+`adg check [--read-only] [--source-only] [--impacted --base=<rev>] [--transitions] --json` returns `{ project, readOnly, complete, impact, sources, summary, findings, proposed }`. Policy settings under [compare fixture coverage](design-toolkit.md#compare-fixture-coverage) control missing-fixture severity.
 
-A scene capture failure on full check is reported as `CHECK_FAILED`; direct `adg scene check` reports `RENDER_FAILED` for incomplete capture. Inspect the nested completion/results, not only top-level summary. Capture success alone is not proof of visual quality, correct data or all interactions. [Compare fixture severity](design-toolkit.md#compare-fixture-coverage) concerns legacy inputs only.
-
-Source-check failures carrying source result data still run scene checks and retain the original failure with `data.sceneChecks` attached. Project-level `sources: []` is valid without design TSX: full check still captures provider scenes in both themes. This configuration list differs from each scene's `sources` implementation-path index.
+A full check also validates registered scenes in both themes and adds `data.sceneChecks`, including results when a source check completed with findings. A capture failure makes the overall check incomplete (`CHECK_FAILED`); direct scene checks use `RENDER_FAILED`. Project-level `sources: []` allows a project without design TSX to retain scene checks.
 
 ### Compare
 
-`adg compare <source> --frame=<name>... [--no-screenshots] --json` (or `adg compare --all` / `adg compare --impacted --base=<rev>`) is old-project migration compatibility and returns per-frame text and geometry findings (`complete: true`, exit 1 on `COMPARE_FAILED`).
+`adg compare [--all | --impacted --base=<rev> | <source>] [--no-screenshots] --json` returns per-frame text and geometry findings (`complete: true`, exit 1 on `COMPARE_FAILED`).
 
 ## Secrets & stability
 
@@ -170,22 +168,20 @@ Source-check failures carrying source result data still run scene checks and ret
 
 ## Comments
 
-Run from the project directory (`--state-dir` selects the viewer/hub state root). `adg comments list|read|reply|resolve --json` manages comment threads pinned to `scene`, `element`, `frame`, `source` or `chapter` anchors (`id`, `number`, `status`, `anchor`, `target`, `revision`, `messages`, `link`). Lists return `data: { threads }`; detail/mutations return `data: { thread }` (unknown thread exits 2 with `COMMENT_NOT_FOUND`).
-
-Scene screenshot comments use `kind: 'scene'` with stable `scene`/`frame` ID, `source: 'implementation/<id>.scene'` and normalized image coordinates. New anchors record pixel `viewport` dimensions; a changed viewport is reported as `changed` and a missing scene as `gone`. Scene captures do not support element-level inspection or automatic migration of legacy element anchors.
+Run from the project directory (`--state-dir` selects the viewer/hub state root). `adg comments list|read|reply|resolve --json` manages comment threads pinned to `element`, `frame`, `source`, `chapter` or `scene` anchors (`id`, `number`, `status`, `anchor`, `target`, `revision`, `messages`, `link`). Lists return `data: { threads }`; detail/mutations return `data: { thread }` (unknown thread exits 2 with `COMMENT_NOT_FOUND`).
 
 HTTP routes: `GET api/comments`, `GET api/comments?id=<id>`, and `POST api/comments` (`action`: `create|reply|edit|delete|delete-thread|move|resolve|reopen`), emitting `comments` events on the viewer SSE stream and proxied by the hub under existing auth.
+
+Scene comments use `kind: 'scene'`, the stable scene ID in `scene` and `frame`, a virtual `source: 'scenes/<id>.scene'` and normalized coordinates. The anchor records pixel viewport dimensions. A changed viewport is `changed` and a missing scene is `gone`.
 
 ### Comment migration
 
 `adg comments migrate [--apply] [--state-dir=<path>] --json` defaults to a read-only plan. It reads explicit `sceneProvider.legacyFrames: [{ source, frame, scene }]` aliases; `source` is exact and project-relative, `frame` exact, `scene` registered. It does not infer aliases from `scene.sources` or basenames.
 
-Returns `{ applied, total, planned, migrated, alreadyScene, changes, skipped, backup }`. Apply re-plans under the writer lock, preserves original bytes in a backup before atomic replacement, retains `legacyAnchor` and thread identity/history, and converts only uniquely mapped frame anchors to stable `kind: 'scene'`/`scene` anchors. Legacy element anchors are always preserved and skipped with `element-requires-remap`, including when their source/frame is mapped; neither their coordinates nor DOM identities are transferred to screenshots. Explicit remapping remains separate. Already-migrated anchors are skipped. Unsupported, unmapped, ambiguous or invalid-point rows remain reported/preserved. Verify old frame URLs and migrated links in the viewer before retiring mirrors. A dry run does not create a state store. This operation is separate from `adg migrate` and `adg service migrate`.
+Returns `{ applied, total, planned, migrated, alreadyScene, changes, skipped, backup }`. Apply re-plans under the writer lock, preserves original bytes in a backup before atomic replacement, retains `legacyAnchor` and thread identity/history, and converts only uniquely mapped frame anchors to stable `kind: 'scene'`/`scene` anchors. Legacy element anchors are always preserved and skipped with `element-requires-remap`, including when their source/frame is mapped; neither their coordinates nor DOM identities are transferred to screenshots. Explicit remapping remains separate. Already-migrated anchors are skipped. Unsupported, unmapped, ambiguous or invalid-point rows remain reported/preserved. Verify old frame URLs and migrated links in the viewer. A dry run does not create a state store. This operation is separate from `adg migrate` and `adg service migrate`.
+
+Migration also plans `scene-classification` updates and explicit `legacyChapters` moves (`chapter-classification`), preserving viewport and history. Split chapters without mappings are skipped as `chapter-requires-remap`. Scene context reports the current category and chapter by ID.
 
 ### Skill
 
 `adg skill [list] --json`, `adg skill path [name] --json`, and `adg skill install (--target=codex|claude-code|antigravity|cursor|agents | --dir=<path>) [name...] --json` manage bundled skills without project config discovery.
-
-Scene catalogue rows include `layer` (default `implementation`) and `board`. Navigation uses category independently of `format: "scene"` and stable paths. `scene list|check|render --layer=<category>` intersects IDs and file selection. `review --scenes --layer=<category>...` selects either Git endpoint category; rows include `classification: { before, after }` with layer/board objects.
-
-`comments migrate` plans `scene-classification` updates and explicit `legacyChapters` moves (`chapter-classification`), preserving viewport and history. Split chapters without mappings are skipped as `chapter-requires-remap`. Scene context returns current category/chapter by stable ID.

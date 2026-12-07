@@ -108,7 +108,7 @@ async function importConfig(file, fresh) {
     }}] });
   return (await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString('base64')}${fresh ? `#${++configEvaluation}` : ''}`)).default;
 }
-export async function loadConfig(cwd = process.cwd(), { checkVersion = true, discover = true, fresh = false } = {}) {
+export async function loadConfig(cwd = process.cwd(), { checkVersion = true, discover = true, fresh = false, sceneRuntime = false } = {}) {
   const root = discover ? discoverRoot(cwd) : path.resolve(cwd), file = configFile(root);
   if (!discover) requireMigration(root);
   let config = {};
@@ -135,7 +135,7 @@ export async function loadConfig(cwd = process.cwd(), { checkVersion = true, dis
   if (typeof config.arch === 'string' && (path.isAbsolute(config.arch) || path.relative(root,path.resolve(root,config.arch)).startsWith('..'))) throw new CliError('CONFIG_INVALID', 'Set arch to a project-root-relative directory in adg.config.mjs');
   const arch = config.arch === false ? false : path.resolve(root,config.arch ?? 'arch');
   const design=path.resolve(root,config.design??'design');
-  const sceneProvider = normalizeSceneProvider(config.sceneProvider);
+  const sceneProvider = normalizeSceneProvider(config.sceneProvider, { runtime: sceneRuntime });
   const kit = normalizeKitConfig(config.kit, root);
   const sourceHygiene = config.check?.sourceHygiene === undefined ? undefined :
     (await import('./source-hygiene.mjs')).normalizeSourceHygiene(config.check.sourceHygiene);

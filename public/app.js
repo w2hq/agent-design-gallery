@@ -909,7 +909,7 @@ function asScreen(box) {
 }
 const sourcePrefix = () => catalog?.sourcePrefix ?? manifest?.sourcePrefix ?? '';
 const projectSource = source => {
-  if (source.startsWith('implementation/') && source.endsWith('.scene')) return source;
+  if (source.startsWith('scenes/') && source.endsWith('.scene')) return source;
   const prefix = sourcePrefix();
   return !prefix || source.startsWith(prefix + '/') ? source : prefix + '/' + source;
 };

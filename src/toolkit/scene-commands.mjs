@@ -26,7 +26,7 @@ export async function captureScenes(config, ids, options = {}) {
   function abort(signal, reason) {
     if (controller.signal.aborted) return;
     cancelledBy = signal;
-    controller.abort(reason ?? new Error('场景命令收到取消信号：' + signal));
+    controller.abort(reason ?? new Error('Scene command cancelled by ' + signal));
     if (capture) void close().catch(() => {});
   }
   const onInterrupt = () => abort('SIGINT'), onTerminate = () => abort('SIGTERM');
@@ -79,7 +79,7 @@ export async function captureScenes(config, ids, options = {}) {
 
 export async function sceneCommand(config, action, ids, options) {
   if (action === 'list') return { data: { scenes: selectScenes(config, ids, options), legacyFrames: config.sceneProvider.legacyFrames, legacyChapters: config.sceneProvider.legacyChapters } };
-  const data = await captureScenes(config, ids, { ...options, render: action === 'render' });
+  const data = await captureScenes(config, ids, { ...options, theme: options.theme ?? (action === 'render' ? 'system' : 'both'), render: action === 'render' });
   if (!data.complete) throw new CliError('RENDER_FAILED', 'Some scenes could not be captured.', { data });
   return { data };
 }

@@ -1,17 +1,21 @@
 import { CliError } from '../cli-output.mjs';
 
-const sceneId = /^[a-z0-9][a-z0-9._-]{0,95}$/;
+export const validSceneId = value => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]{0,95}$/.test(value);
+export const sceneFromSource = source => typeof source === 'string'
+  ? /^scenes\/([a-z0-9][a-z0-9._-]{0,95})\.scene$/.exec(source)?.[1] ?? null : null;
 const validLayer = value => typeof value === 'string' && /^[a-z][a-z0-9_-]{0,31}$/.test(value) && !['tokens', 'all', 'arch'].includes(value);
 const invalid = message => { throw new CliError('CONFIG_INVALID', 'sceneProvider: ' + message); };
 
-export function normalizeSceneProvider(provider) {
+export function normalizeSceneProvider(provider, { runtime = false } = {}) {
   if (provider === undefined) return;
   if (provider?.version !== 1 || typeof provider.start !== 'function' || !Array.isArray(provider.scenes))
     invalid('Expected version 1, a scenes array, and a start function.');
+  if (provider.buildSnapshot !== undefined && typeof provider.buildSnapshot !== 'boolean')
+    invalid('Set buildSnapshot to true or false.');
   const ids = new Set();
   const relativeSource = value => typeof value === 'string' && value.length > 0 && !/^(?:[/\\]|[a-z]:)/i.test(value) && !value.split(/[\\/]/).some(part => !part || part === '.' || part === '..');
   const scenes = provider.scenes.map(scene => {
-    if (typeof scene?.id !== 'string' || !sceneId.test(scene.id) || ids.has(scene.id))
+    if (!validSceneId(scene?.id) || ids.has(scene.id))
       invalid('Every scene needs a unique lowercase ID (letters, digits, dots, underscores or hyphens).');
     ids.add(scene.id);
     if (typeof scene.title !== 'string' || !scene.title.trim()) invalid('Set a title for ' + scene.id + '.');
@@ -23,7 +27,7 @@ export function normalizeSceneProvider(provider) {
       invalid('Set viewport to WIDTHxHEIGHT (1–4096 pixels per side) for ' + scene.id + '.');
     if (scene.sources !== undefined && (!Array.isArray(scene.sources) || scene.sources.some(value => !relativeSource(value))))
       invalid('Set sources to project-relative paths for ' + scene.id + '.');
-    return { id: scene.id, title: scene.title, layer: scene.layer ?? 'implementation', board: scene.board ?? 'Implementation', width: Number(match[1]), height: Number(match[2]), sources: scene.sources ?? [] };
+    return { id: scene.id, title: scene.title, layer: scene.layer ?? 'scenes', board: scene.board ?? 'Scenes', width: Number(match[1]), height: Number(match[2]), sources: scene.sources ?? [] };
   });
   const legacyFrames = provider.legacyFrames ?? [];
   if (!Array.isArray(legacyFrames)) invalid('Set legacyFrames to an array.');
@@ -49,14 +53,14 @@ export function normalizeSceneProvider(provider) {
       invalid('A legacy chapter must no longer exist: ' + key + '.');
     chapters.add(key);
   }
-  return { scenes, legacyFrames, legacyChapters, start: options => provider.start(options) };
+  return { scenes, legacyFrames, legacyChapters, buildSnapshot: provider.buildSnapshot ?? false, ...(runtime ? { start: options => provider.start(options) } : {}) };
 }
 
-export const scenePath = id => 'implementation/' + id + '.scene';
+export const scenePath = id => 'scenes/' + id + '.scene';
 
 export function sceneCatalog(provider) {
   const assets = [], boards = new Map();
-  for (const { id, title, board, layer = 'implementation', width, height } of provider?.scenes ?? []) {
+  for (const { id, title, board, layer, width, height } of provider?.scenes ?? []) {
     const path = scenePath(id), full = { x: 0, y: 0, width, height };
     assets.push({ path, name: title, layer, format: 'scene', version: '1',
       full, component: false, parts: [{ ...full, id, name: id, kind: 'screen' }] });

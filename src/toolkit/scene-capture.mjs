@@ -26,7 +26,6 @@ async function release(batch) {
     const acquired = await abortable(() => Promise.allSettled(batch.acquisitions), deadline);
     failures.push(...acquired.filter(result => result.status === 'rejected').map(result => result.reason));
   } catch (error) { failures.push(error); }
-  // Finish late context disposal before closing its browser, within one shared deadline.
   const results = await Promise.allSettled([batch.session, batch.browser].map(acquisition => acquisition?.then(resource => {
     const closing = Promise.resolve().then(() => resource.close());
     closing.catch(() => {});
@@ -113,8 +112,7 @@ async function run(batch, provider, scene, theme) {
           return route.continue();
         } catch { return route.abort(); }
       });
-      // Inspect headers before Chromium follows redirects. Native navigation preserves
-      // document URLs, relative resources, cookies, method rewrites and streaming SSE.
+      // Why: Chromium follows redirects before checking the destination unless CDP intercepts the response.
       const protocol = await context.newCDPSession(page);
       protocol.on('Fetch.requestPaused', async event => {
         try {

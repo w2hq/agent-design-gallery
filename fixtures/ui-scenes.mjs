@@ -7,7 +7,7 @@ import { startServer } from '../src/server.mjs';
 import { startHub } from '../src/hub.mjs';
 import { addRoot } from '../src/hub/registry.mjs';
 import { commentFile } from '../src/comments.mjs';
-import migration from '../design/scene-migration.json' with { type: 'json' };
+import catalogue from '../design/scene-catalog.json' with { type: 'json' };
 import { startFixtureHub } from './hub-compare.mjs';
 import { startReviewFixture } from './review-compare.mjs';
 import { stableHub } from './stable-hub.mjs';
@@ -16,25 +16,24 @@ import { startComponentPreview } from './component-scenes.mjs';
 const exec = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
 const clock = '2026-12-07T00:00:00Z';
-const cases = new Map(migration.scenes.map(scene => [scene.id, scene]));
+const cases = new Map(catalogue.scenes.map(scene => [scene.id, scene]));
 
 async function prepareViewer(directory) {
   await cp(path.join(root, 'fixtures/ui-project'), directory, { recursive: true });
   for (const file of ['tokens.css', 'motion-patterns.json'])
     await cp(path.join(root, 'design', file), path.join(directory, 'design', file));
-  await writeFile(path.join(directory, 'adg.config.mjs'), "export default { name: '南岸监测站' };\n");
-  // Git 历史仅属于临时合成项目，让最近变更界面读取真实数据。
+  await writeFile(path.join(directory, 'adg.config.mjs'), "export default { name: 'South Bank Monitoring Station' };\n");
   const git = args => exec('git', ['-C', directory, ...args], { env: { ...process.env,
     GIT_AUTHOR_DATE: '2026-12-06T23:50:00Z', GIT_COMMITTER_DATE: '2026-12-06T23:50:00Z' } });
   await git(['init', '-q', '-b', 'fixture/observations']);
   await git(['add', '.']);
-  await git(['-c', 'user.name=场景夹具', '-c', 'user.email=scene@example.invalid',
-    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'feat: 建立观测样例']);
+  await git(['-c', 'user.name=Scene Fixture', '-c', 'user.email=scene@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'feat: add observation sample']);
   const source = path.join(directory, 'design/components/signal.tsx');
-  await writeFile(source, (await readFile(source, 'utf8')).replace('风速稳定', '风向稳定'));
+  await writeFile(source, (await readFile(source, 'utf8')).replace('Wind speed steady', 'Wind direction steady'));
   await git(['add', '.']);
-  await git(['-c', 'user.name=场景夹具', '-c', 'user.email=scene@example.invalid',
-    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'feat: 更新观测信号']);
+  await git(['-c', 'user.name=Scene Fixture', '-c', 'user.email=scene@example.invalid',
+    '-c', 'commit.gpgsign=false', 'commit', '-qm', 'feat: update observation signal']);
   return path.join(directory, 'design');
 }
 
@@ -43,11 +42,11 @@ async function seedComments(directory, stateDirectory) {
   const at = '2026-12-06T23:58:00Z';
   const thread = (id, number, status, x) => ({
     id, number, status, revision: null,
-    anchor: { kind: 'chapter', source: null, frame: null, layer: 'modules', chapter: '观测',
+    anchor: { kind: 'chapter', source: null, frame: null, layer: 'modules', chapter: 'Observations',
       element: null, x, y: 96, frameX: null, frameY: null },
-    target: { label: '观测', tag: null, text: null, owner: null, displayName: '观测' },
-    messages: [{ id: id + '-message', author: { kind: 'user' }, text: '确认观测信息的阅读顺序。', at, editedAt: null },
-      { id: id + '-reply', author: { kind: 'agent', name: 'Codex' }, text: '已保留信号与操作的对应关系。', at, editedAt: null }],
+    target: { label: 'Observations', tag: null, text: null, owner: null, displayName: 'Observations' },
+    messages: [{ id: id + '-message', author: { kind: 'user' }, text: 'Check the reading order of the observation details.', at, editedAt: null },
+      { id: id + '-reply', author: { kind: 'agent', name: 'Codex' }, text: 'The action still follows its corresponding signal.', at, editedAt: null }],
     createdAt: at, updatedAt: at, resolvedAt: status === 'resolved' ? at : null,
     resolvedBy: status === 'resolved' ? { kind: 'user' } : null,
   });
@@ -58,10 +57,10 @@ async function seedComments(directory, stateDirectory) {
 
 export const uiScenes = {
   version: 1,
-  scenes: migration.scenes.map(({ id, title, layer, board, viewport, sources }) =>
+  scenes: catalogue.scenes.map(({ id, title, layer, board, viewport, sources }) =>
     ({ id, title, layer, board, sources, ...(viewport ? { viewport } : {}) })),
-  legacyFrames: migration.legacyFrames.filter(entry => entry.scene).map(({ source, frame, scene }) => ({ source, frame, scene })),
-  legacyChapters: migration.legacyChapters,
+  legacyFrames: catalogue.legacyFrames,
+  legacyChapters: catalogue.legacyChapters,
   async start({ signal }) {
     signal.throwIfAborted();
     const temporary = await mkdtemp(path.join(tmpdir(), 'adg-ui-scenes-'));
@@ -75,7 +74,7 @@ export const uiScenes = {
       async open(id, { signal, theme = 'light' }) {
         signal.throwIfAborted();
         const scene = cases.get(id);
-        if (closing || !scene) throw new Error('未知或已关闭的 UI 场景：' + id);
+        if (closing || !scene) throw new Error('Unknown or closed UI scene: ' + id);
         let server, url, initial;
         if (scene.family === 'component') {
           server = await resource('components', startComponentPreview);
@@ -88,9 +87,9 @@ export const uiScenes = {
           server = await resource(key, async () => {
             const stateDirectory = path.join(temporary, key);
             if (scene.comments) await seedComments(directory, stateDirectory);
-            const states = Object.fromEntries(migration.scenes.filter(row => row.family === 'viewer').map(row =>
+            const states = Object.fromEntries(catalogue.scenes.filter(row => row.family === 'viewer').map(row =>
               [row.id, { ...row.state, theme, themeChoice: theme }]));
-            return startServer({ directory, stateDirectory, fixtures: { label: '南岸监测站', states, recent: [],
+            return startServer({ directory, stateDirectory, fixtures: { label: 'South Bank Monitoring Station', states, recent: [],
               assetModifiedAt: Date.parse(clock) - 600000 } });
           });
           url = scene.url ?? '/?fixture=' + encodeURIComponent(id);
@@ -121,7 +120,6 @@ export const uiScenes = {
         signal.throwIfAborted();
         const selector = scene.ready ?? initial;
         const healthy = 'html:not([data-fixture-error]):not(:has(#error:not([hidden])))';
-        // fixtureReady 标在 html 本身；其余 ready 标在页面内，不能统一当作 body 后代。
         const ready = selector.startsWith('[data-fixture-ready=') ? healthy + selector : healthy + ' :is(' + selector + ')';
         return { url: new URL(url, server.url).href, clock, ...(scene.headers ? { headers: scene.headers } : {}),
           actions: [{ waitFor: initial }, ...scene.actions], ready: { selector: ready } };

@@ -239,7 +239,9 @@ export function resolveScope(data, layers, requested) {
     if (!layerAssets.has(layer)) layerAssets.set(layer, []);
     layerAssets.get(layer).push(asset);
   }
-  const canonical = ['components', 'modules', 'surfaces', 'implementation', 'studies', 'arch'];
+  if (data.assets.some(asset => asset.format === 'scene'))
+    layerAssets.set('scenes', data.assets.filter(asset => asset.format === 'scene' || assetLayer(asset) === 'scenes'));
+  const canonical = ['components', 'modules', 'surfaces', 'scenes', 'studies', 'arch'];
   const available = [...layerAssets.keys()].sort((a, b) => {
     const rank = value => canonical.includes(value) ? canonical.indexOf(value) : canonical.length;
     return rank(a) - rank(b) || a.localeCompare(b);
@@ -250,9 +252,6 @@ export function resolveScope(data, layers, requested) {
   switch (scopeKind(requested)) {
     case 'layer':
       if (layerAssets.has(key)) return result(requested, layerAssets.get(key));
-      // 旧 Implementation 书签仍能打开场景；不把兼容入口加回分类导航。
-      if (key === 'implementation' && data.assets.some(asset => asset.format === 'scene'))
-        return result(requested, data.assets.filter(asset => asset.format === 'scene'));
       break;
     case 'group': {
       const groups = groupAssets(data).filter(item => item.title === key);

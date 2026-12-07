@@ -1,12 +1,8 @@
 # Design toolkit
 
-Consumer workflow contract for `@whzxc/agent-design-gallery` (`adg`). Use `adg <command> --help --json` for live flags and [agent-interface.md](agent-interface.md) for envelopes, exits and recovery actions.
+Consumer authoring and workflow contract for `@whzxc/agent-design-gallery` (`adg`). Run `adg <command> --help --json` for live CLI flags and [agent-interface.md](agent-interface.md) for JSON envelopes and error codes.
 
-Production UI is the real application, captured through project-owned `sceneProvider`. Runtime components/styles are its source of truth. Do not create production TSX replicas or require business UI and TSX dual writes. Independent studies, architecture assets and synthetic acceptance inputs retain their own authored sources.
-
-## Compatibility window
-
-Old projects can continue using TSX libraries, `compare`, implementation maps and existing checks while migrating. These are migration compatibility paths, not recommendations for new production sources. This repository uses one production scene track. This documentation does not announce a published breaking release.
+Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX also owns proposals, new directions, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance. See [asset rules](asset-rules.md#source-tracks).
 
 ## One-time name migration
 
@@ -15,20 +11,20 @@ adg migrate /path/to/project
 adg service migrate
 ```
 
-These rename legacy `sdg` config/imports and move legacy hub state/LaunchAgents. They are separate from scene/comment migration. Repeating project name migration is safe; conflicting config names are refused. See [README](../README.md#migrate-an-existing-installation).
+`adg migrate [project]` renames legacy `sdg.config.*`, rewrites `sdg*` imports, updates `.gitignore` from `.sdg/` to `.adg/`, and regenerates `.adg/`. Repeating is safe; mixed old/new config names are refused before editing. `adg service migrate` moves the legacy hub state directory and LaunchAgent without printing keys and lists other LaunchAgents referencing the old path. See [README](../README.md#migrate-an-existing-installation).
 
 ## Project layout & tokens
 
-- `adg.config.mjs` (or `.js`/`.ts`) owns `sceneProvider`, project metadata, outputs and optional independent source discovery.
-- Production components, state and styles stay in application directories. Development-only scenario data/provider helpers exercise the real renderer.
-- Optional `design/tokens.css` defines `:root` and `:root[data-theme="dark"]` with `--font-ui`, `--font-mono`, `--canvas` and `--text`. Keep one authoritative token definition and consume/generate runtime styles from it.
-- `design/studies/`, `arch/`, artwork and synthetic fixtures are independent assets. A scene-only project needs no design directory or implementation map.
+- `adg.config.mjs` (or `.js`/`.ts`) configures `requires`, `design`, `output`, `sources`, `check`, optional `kit`, optional `compare`, and optional `sceneProvider`.
+- `design/tokens.css` defines `:root` and `:root[data-theme="dark"]` blocks with required `--font-ui`, `--font-mono`, `--canvas`, and `--text` tokens and single-line `/* Group */` comments for the Tokens board.
 
-Set project-level `sources: []` when there are no design TSX sources. This is valid for a scene-only project and disables static TSX discovery without disabling `sceneProvider` or independent `arch` discovery. It is separate from each scene's optional `sources: string[]` implementation index.
+### Sources
 
-### Implementation scenes
+The default TSX builder uses string JSX with `Frame` and `Icon` imports from `adg`. Export reusable functions and default-export frame declarations. Use HTML `class` attributes. Browser scripts, event handlers, React hooks and npm imports are outside this mode. See [asset rules](asset-rules.md#layers-and-placement) for placement.
 
-Register a development module as `sceneProvider` in project config. Scene format, stable identity and navigation category are independent. Optional `scene.layer` groups real scenes under Components, Modules or Surfaces; omission retains Implementation. The [repository provider](../fixtures/ui-scenes.mjs) illustrates real application capture.
+### Scenes
+
+Register a development module as `sceneProvider` in project config. Set project-level `sources: []` when the project has no design TSX. This disables TSX discovery and keeps independent architecture discovery. It differs from each scene's `sources` index.
 
 ```ts
 type Action =
@@ -46,6 +42,7 @@ type SceneTarget = {
 };
 type SceneProvider = {
   version: 1;
+  buildSnapshot?: boolean;
   scenes: readonly {
     id: string;
     title: string;
@@ -67,10 +64,10 @@ type SceneProvider = {
 };
 ```
 
-- `layer` matches `[a-z][a-z0-9_-]{0,31}`; `tokens`, `all` and `arch` are reserved. Default: `implementation`. Navigation orders Components, Modules, Surfaces, Implementation, Studies, Arch, then custom categories. It does not change screenshot layout or stable `implementation/<id>.scene` identity. `board` groups chapters inside each category.
-- IDs match `[a-z0-9][a-z0-9._-]{0,95}` and remain stable across title, board and code moves. Default board: Implementation. `viewport` is `WIDTHxHEIGHT`, defaults to `1440x900`, and permits 1–4096 pixels per side. Register separate phone scenarios where their forms need acceptance.
+- `layer` matches `[a-z][a-z0-9_-]{0,31}`; `tokens`, `all` and `arch` are reserved. The default is `scenes`. `board` groups chapters within a category. The Scenes tab lists every scene; category tabs can also contain authored TSX. Classification leaves the stable virtual path `scenes/<id>.scene` and the capture viewport unchanged.
+- IDs match `[a-z0-9][a-z0-9._-]{0,95}` and remain stable across title, board and code moves. The default board is Scenes. `viewport` is `WIDTHxHEIGHT`, defaults to `1440x900`, and permits 1–4096 pixels per side. Register separate phone scenarios where their forms need acceptance.
 - `scene.sources` is a string array of exact project-relative implementation paths, not globs; omission normalizes to `[]`. `--file` only filters this explicit index. A match or absence is not dependency analysis, impact coverage or proof that other scenes can be skipped.
-- Catalogue loading has no side effects. `start` starts a loopback preview and returns once ready. Captures may share a session and open concurrently: isolate scenario state, honor cancellation, clean up partial startup and make `close` idempotent. Restart the viewer after catalogue changes.
+- Keep configuration and catalogue imports free of side effects. The CLI, standalone viewer and hub previews call `start` in a separate worker process. `start` starts a loopback preview and returns once ready. Captures may share a session and open concurrently: isolate scenario state, honor cancellation, clean up partial startup and make `close` idempotent. Restart the viewer after catalogue changes.
 - `open` receives the resolved light/dark theme and pixel viewport. Return the real runtime route with deterministic data. The HTTP(S) URL must be loopback without URL credentials. Assets/APIs must share that origin: capture blocks cross-origin requests and WebSockets, including HMR.
 - `headers` supplies string HTTP values to the fresh context. Keep secrets out of committed fixtures/logs. Host, Cookie, Connection, Content-Length and CR/LF values are rejected. `clock` fixes browser time from a parseable ISO date string; it does not freeze server time.
 - Each action has one operation; up to 64 run in order after navigation. String operands are CSS selectors; `fill` supplies a value, `press` a Playwright key, `waitFor` waits for visibility. Use actual runtime interactions instead of synthetic final-state markup.
@@ -79,45 +76,67 @@ type SceneProvider = {
 
 ```sh
 adg scene list --json
-adg scene list --file=public/app.js --json
-adg scene check hub.empty hub.populated --theme=both --json
-adg scene render hub.populated --theme=system --out-dir=output/scenes --json
-adg open . --asset=implementation/hub.populated.scene
+adg scene list --file=src/home.tsx --json
+adg scene check home.empty home.populated --theme=both --json
+adg scene render home.populated --theme=system --out-dir=output/scenes --json
+adg open . --asset=scenes/home.populated.scene
 ```
 
-`scene list|check|render [id...]` selects all scenes without IDs. `--file=<project-path>` intersects selection with exact `scene.sources` membership. `list` starts no preview; `check` captures without PNG writes; `render` writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Capture commands default to `both` and accept `both|light|dark|system`. Unknown IDs are errors; failed captures exit 2 with partial results when available. Resource-cleanup failures can abort before results are returned; absent data never implies success.
+`scene list|check|render [id...]` selects all scenes without IDs. `--file=<project-path>` intersects selection with exact `scene.sources` membership. `list` starts no preview; `check` captures without PNG writes; `render` writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Check defaults to `both` and render defaults to `system`; both accept `both|light|dark|system`. `--layer=<category>` intersects the selection with the declared classification. Unknown IDs are errors; failed captures exit 2 with partial results when available. Inspect the envelope for startup and cleanup failures.
 
-## Workflow
+### Component-library kits
 
-1. Identify runtime UI and scene IDs; record a Git base when before/after evidence is needed.
-2. Implement routine changes in real components/styles. Maintain scenario data, actions, readiness and `scene.sources` as their inputs change. Never add a TSX mirror or new implementation map.
-3. Iterate with targeted `adg scene check <id...> --theme=system --json` and PNGs from `adg scene render`. Use both themes for tokens, paint, theme-conditional or new-direction changes, and relevant phone forms.
-4. At closeout, run repository checks and full `adg check --read-only --json`, exercise real interactions and generate one review handoff. A full project check first completes original source checks, then adds both-theme scene results in `data.sceneChecks`. Static findings and scene failures both matter; capture success alone proves neither semantic correctness nor visual equality.
+Set `kit` in `adg.config.mjs` (`engine: 'react'`, `roots`, `ui`, `packages`, `css`, `tokens: 'tailwind-kit'`) so design TSX imports real shared primitives and stateless Level 2 views directly while `adg check` enforces token parity and import boundaries.
 
-### Provider-aware defaults
+### Capture exemptions
 
-With a provider, `adg render` without source operands captures all scenes. `adg review` without source/frame selection defaults to real scenes, with optional `--base`/`--head`. Without a base it reviews the current screenshot set, not an implicit Git diff. Full `adg check` retains original source checks and attaches `data.sceneChecks` for both themes; it does not replace static checks with capture.
+Mark frames that intentionally opt out of static pixel-capture assertions (for example native desktop-only frames or dynamic host shells) with explicit capture-exemption metadata on `<Frame>` so `adg check` and `adg compare` record the exemption explicitly rather than failing or silently skipping.
 
-Run these commands from the current project root. Virtual `implementation/<id>.scene` assets identify its real production scenes; they are not authored TSX files or a viewer-only protocol. A completed source check with findings still runs scene checks and preserves the source failure alongside `data.sceneChecks`.
+## Styling
 
-Explicit study/architecture/synthetic source selections preserve their static path, for example `adg render studies/option-a.tsx --theme=both` or `adg review studies/option-a.tsx --json`. Do not route independent research through production scenes or infer complete scene coverage from `--file`.
+- Use semantic tokens from `design/tokens.css` (Tailwind v4 `@theme inline` `--color-*` mappings in kit mode); avoid literal paint colors or shadows outside approved artwork.
+- Use `style` only for computed geometry. [Signature moments](asset-rules.md#signature-moments) may use a scoped `<style>` and free-form geometry within their frame.
+- Embed local fonts/images offline via `?url` or `design/art/` stylesheets; never depend on external font CDNs during capture.
+- Each frame draws one declared form and appearance; see [frame admission](asset-rules.md#states-frame-names-and-fidelity).
 
-## Review handoff
+## Direction exploration
+
+1. Write project-owned `design/direction.md` before drawing: audience/context, three adjectives, one visual concept/metaphor, 3–5 linked references with takeaways, anti-references, 2–3 signature moves, and a short Decisions log (keep third-party images out of Git and local screenshots in `runs/`).
+2. Present 4–6 options, including study 0 (the current design rendered unchanged). Build the others under `design/studies/` around the same 2–3 key user tasks and real fixture content. Studies may vary information architecture, composition, frame count, frame sizes, and interaction model. Include at least one near (same structure, refined), one mid (same tasks, new composition), and one far (new information architecture or interaction model). Run `adg check --read-only --json` and capture both themes with `adg render --theme=both`. For studies whose value depends on motion or interaction, attach a disposable clickable prototype in the task's runs directory, outside the design sources. Use it only as selection evidence.
+3. Have a fresh-context reviewer score each study against study 0 on a `0–2` scale per criterion: focal point, hierarchy, spacing rhythm, signature element, adjective fidelity, anti-reference avoidance, primary-task clarity (state and next action readable at a glance), and improvement over study 0. Penalize ornament that conveys no information. Offer a study as a winner only if it beats study 0 on clarity. Have the reviewer list the top three changes per study, each tied to a frame and criterion. Use that list to drive up to two revision rounds by default, with a third if the decision needs more evidence.
+4. Generate `adg review --base=<rev> --max-frames=0 --json` and let the user choose the distance and the look. If renders are insufficient, improve the evidence with actual-size views, both themes, or a clickable prototype. Wait for the user's choice before translation.
+5. Record the decision and keep approved exemplar renders with the task's local screenshots in `runs/`. Translate the selected study into expressive tokens and 2–3 [signature moments](asset-rules.md#signature-moments). Keep selection prototypes disposable and use the kit for routine screens. Mark new or changed production frames `proposed`, delete studies in the same change, and seek production frame approval before implementation.
+
+   Repeat the design and review loop for each additional surface. The design owner's short note names the focal point and applicable signature move and links the approved exemplar renders in `runs/`. The implementer builds against those exemplars, and the design owner reviews the result against the exemplars and the brief before approval.
+
+### Study styling
+
+Scope study CSS inside `<style>` under the frame's single root (`[data-theme="light"] [data-study="..."]` / `[data-theme="dark"] ...`) without polluting `design/tokens.css`. Embedded study WOFF2 fonts via `?url` must stay `<= 100 KiB` pre-base64.
+
+## Frame transitions
+
+Author frame-to-frame transitions declaratively in design sources alongside `design/motion-patterns.json` (`adg check --transitions`, `adg motion --coverage`, `adg inspect --transition=<id>`). CSS motion in existing frames warns by default; `check.strictMotion: true` enforces motion coverage and pattern registration. See `src/toolkit/motion.mjs` and `adg motion --help` for schema details.
+
+## Check
+
+`adg check --read-only --json` validates config, tokens, TSX builds, layer boundaries (`strictLayers`), lifecycle (`lifecycle`), motion (`strictMotion`), implementation mappings, and source hygiene (`sourceHygiene`).
+
+A full project check with a provider also captures scenes in both themes and attaches `data.sceneChecks`. Source findings and scene failures both affect the result. Explicit source operands and scoped source, motion or impact checks keep their declared scope.
+
+#### Scene review
 
 ```sh
-adg review --json
-adg review --theme=both --json
+adg render --scenes --json
 adg review --scenes --json
-adg review --scene=hub.populated --scene=hub.search --json
-adg review --base=<rev> --json
-adg review --scenes --base=<rev> --head=<rev> --json
+adg review --scene=home.populated --base=<rev> --json
+adg review --scenes --layer=surfaces --base=<rev> --head=<rev> --json
 ```
 
-`--scenes` explicitly selects the catalogue; repeatable `--scene=<id>` selects named scenes. No base means current screenshots. `--base` compares a revision with the working tree; adding `--head` compares two revisions and requires a base. Keep scene mode separate from TSX source/frame selectors, `--commit`, `--exact` and `--no-difference`. Scene review is HTML screenshot evidence, defaults to both themes and accepts `both|system|light|dark`, including implicit `adg review --theme=both`. Static review theme rules remain separate.
+Projects that contain both scenes and authored sources require an explicit track for default `render` and `review`. Choose `--scenes` or name design sources. In a scene-only project these commands default to all scenes. Render and review default to the system theme; use `--theme=both` for paired captures. `review --scene=<id>` selects one or more IDs, and `--layer=<category>` can filter either Git endpoint when used in scene mode.
 
-Check `ok`/completion before sharing `data.path`. Historical provider startup/captures must succeed at both endpoints; missing/failed evidence is incomplete, not approval. Do not promise live TSX previews or element inspection for screenshot reviews. Keep raw evidence in `runs/` or configured output, outside committed sources.
+Scene review writes offline HTML, either a current selection or a Git base comparison. Without `--head`, the comparison uses the working tree for the current side. The capture worker installs historical dependencies from the snapshot's lockfile and starts the provider at each endpoint. Set `sceneProvider.buildSnapshot: true` in the active project when historical scenes need generated assets. ADG runs the archived project's `npm run build` inside each Git snapshot after installing its dependencies. Reports include viewport, classification and pixel evidence. Check completion and share `data.path`. For proposal-to-implementation acceptance, open the TSX frame-set review alongside the scene report, or select both on the gallery's All designs tab.
 
-### Comment and link migration
+### Scene comments and migration
 
 Declare exact retired-frame aliases, with project-relative source paths and registered stable scene IDs:
 
@@ -134,82 +153,71 @@ adg comments migrate --json
 adg comments migrate --apply --json
 ```
 
-Inspect the dry-run plan first. Apply converts only uniquely mapped frame anchors to scene anchors, retaining `legacyAnchor`, thread identity/history and a backup before atomic replacement. Legacy element anchors are always skipped with `element-requires-remap`, even when their source/frame has an alias; their coordinates and DOM identity are not transferred to screenshots. Preserve those threads for explicit remapping. Unmapped/ambiguous/unsupported anchors are also reported and preserved; reruns skip migrated threads. Verify old frame links and migrated comment links through the real viewer before retiring mirrors. This is separate from `adg migrate`.
+Inspect the dry-run plan first. Apply converts uniquely mapped frame anchors to scene anchors, retaining `legacyAnchor`, thread identity/history and a backup before atomic replacement. Legacy element anchors are always skipped with `element-requires-remap`, even when their source/frame has an alias; their coordinates and DOM identity are not transferred to screenshots. Preserve those threads for explicit remapping. Unmapped/ambiguous/unsupported anchors are also reported and preserved; reruns skip migrated threads. Verify old frame and migrated comment links through the viewer. This is separate from `adg migrate`.
 
-## Sources
+Scene comments follow stable IDs across classification changes. For retired chapters, add `legacyChapters: [{ layer, chapter, to: { layer, chapter } }]` with one current destination per old layer/chapter. Apply preserves viewport, coordinates and history while updating scene and chapter classification. Split chapters without a unique explicit destination remain `chapter-requires-remap`.
 
-Independent TSX studies and synthetic inputs use the static JSX builder: import `Frame`/`Icon` from `adg`, export reusable functions and default-export frame declarations. Default string JSX has no React hooks, browser scripts, event handlers or npm imports; use `class`, not `className`. Fixtures/artwork support independent inputs. Old components/modules/surfaces remain loadable during migration; do not add new production TSX.
+## Compare fixture coverage
 
-### Component-library kits
-
-Existing `kit` projects may retain `engine: 'react'`, shared stateless primitives/views, token mappings and checks during migration. Do not introduce kit-backed production TSX as a prerequisite for scenes; providers render existing app components directly.
-
-### Capture exemptions
-
-Legacy TSX `Frame` capture metadata/exemptions concern old compare pipelines only. A failing production scene requires a fix or an explicit unverified-scope report, not a TSX fallback.
-
-## Styling
-
-Use application semantic tokens and exact artwork exceptions. Embed capture fonts/images locally. Static studies allow [scoped exploratory styling](#study-styling); production runtime styles still follow project checks.
-
-## Direction exploration
-
-1. Write `design/direction.md` with audience/tasks, adjectives, concept, references/anti-references, signature moves and decisions. Keep third-party images outside Git and evidence in `runs/`.
-2. Capture current real scenes as baseline. Develop independent alternatives under `design/studies/` with realistic tasks/content and meaningful hierarchy/composition differences.
-3. Run static `adg check --read-only --json`, render studies via explicit `adg render studies/<name>.tsx --theme=both --json` and review via `adg review studies/<name>.tsx --json`. Compare clarity, hierarchy, spacing and primary tasks against the real baseline.
-4. Present reviewable evidence and obtain the user's selection before a new direction unless already authorized. Record the choice and approved exemplar images.
-5. Implement the choice directly in runtime code and update real scenes. Verify against approved intent, then retire completed/rejected studies. Never graduate studies into production components/modules/surfaces TSX or counterpart maps.
-
-### Study styling
-
-Scope `<style>` below a single study root, including light/dark selectors. Studies allow literal paint and exploratory geometry; scripts/events remain forbidden and build/bounds checks apply. Embedded WOFF2 fonts stay `<= 100 KiB` before base64.
-
-## Frame transitions
-
-Existing `*.motion.json`, `adg check --transitions`, `adg motion --coverage` and `adg inspect --transition=<id>` remain for legacy migration and synthetic acceptance. Runtime motion belongs to application code and actual interactions/recordings. Scene setup actions establish state, not timing/continuity acceptance.
-
-## Check
-
-`adg check --read-only --json` retains source/config/token/layer/lifecycle/motion/map/hygiene checks, then includes both-theme `data.sceneChecks` on full provider-project checks. Explicit source checks preserve independent-source selection. `adg scene check` directly exercises selected scenes. Static success alone does not accept production UI.
-
-### Compare fixture coverage
-
-`check.compareFixtures` controls legacy compare missing-fixture severity only. Do not add mirror Frames or exemptions for production scene acceptance.
+Configure `check.compareFixtures` to control missing-fixture diagnostics (`warn` or `error`) across frames declared for compare verification.
 
 ## Implementation mappings
 
-`design/implementation.json` versions 1/2 and `adg owner` remain old-project migration compatibility. Existing bindings identify retired TSX counterparts; version 2 can bind transitions. They are not scene ownership records. New scene projects use `scene.sources` for exact selection and ordinary code navigation for ownership.
+`design/implementation.json` (version 1) maps design sources/frames to real implementation counterparts (`file`, optional `symbol` or unique `anchor`, optional `fixture`). `adg check --read-only` validates every binding against disk; `adg owner <file>` ranks owning design sources from mappings and imports.
 
 ### Migrate a mapping table
 
-Repair old maps only when a legacy project needs them during migration. For scene adoption, inventory old source/frame identities, register real scenes/`legacyFrames`, migrate comments, verify links/captures, then retire redundant mirrors/maps. Never create a new map to onboard scenes.
+Convert legacy or manual mapping tables into `design/implementation.json` version 1 entries without redundant anchors, using explicit unique anchors only for non-exported or non-JS/TS symbols, and verify with `adg check --read-only --json`.
+
+## Workflow
+
+For a scene-backed area, edit runtime UI and maintain scenario data, actions, readiness and `scene.sources` as those inputs change. Iterate with `adg scene check <id> --theme=system --json`. At closeout, run repository checks and the full ADG check, exercise the relevant real interactions and share scene review evidence.
+
+For a TSX-backed area:
+
+1. Record the task's starting commit (`base=$(git rev-parse HEAD)`).
+2. Implement everyday layout and behavior changes with shared components and runtime tokens, then sync the owning design source and its binding in the same task. Keep shared `kit` view modules split by section (`< ~300` lines per file).
+3. Use a two-tier verification loop:
+   - **Fast iteration tier**: run targeted checks and captures (`adg check --impacted --base="$base" --read-only --json`, single-source `adg render` in default `system` theme, or `adg compare [source] --all` / `--impacted --base="$base"`). Fix visual QA findings before generating any review bundle.
+   - **Final closeout tier**: run whole-project `adg check --read-only --json` and `adg compare --all` (when configured), then generate the [standalone review](#review-handoff) once against `$base` (omit during direct live-preview micro-iterations without approval handoff).
+
+`adg check` enforces token compliance in both light and dark automatically; run visual self-checks (`adg render`, `adg compare`) in the default single theme unless touching color/shadow/border tokens, theme-conditional styles (`dark:` / `[data-theme="dark"]`), `data-brand` artwork, translucent/gradient/chart paint, a new direction, or initial `kit` setup (then use `--theme=both`). New directions start with [direction exploration](#direction-exploration).
 
 ## Layout review
 
-Check focal point, hierarchy, spacing, long text/list scale, clipping/overlap, empty/loading/error states, keyboard focus and relevant phone layouts in the real app.
+Verify one focal point, clear hierarchy, consistent spacing rhythm, realistic long-name/multi-item fixture scale, zero clipping/overlap, and clean empty/loading/error/stale states before handoff.
 
 ## Impact and selective commands
 
-`adg impact` and `--impacted` frame commands use static TSX provenance/legacy maps. They do not prove runtime scene coverage. `scene --file` is an exact source-index filter, not impact analysis or evidence permitting skipped scenes. Use IDs for targeted iteration and full scene coverage for closeout.
+`adg impact --base=<rev> --json` computes changed design sources, dependent frames, token reachability, and mappings from Git history. Selective `check --impacted`, `render --impacted`, `diff --impacted`, and `compare --impacted` reuse the same impact graph and emit `IMPACT_COVERAGE_PARTIAL` or `IMPACT_NO_CHANGES` warnings with full-project recovery `argv` when needed.
 
 ## Git frame diff
 
-`adg diff --base=<rev> --json` remains for independent static assets and legacy migration, including [crop/part evidence](asset-rules.md#crop-and-part-frames). Use scene review for production UI.
+`adg diff --base=<rev> --json` compares Before/After frames in an isolated historical worktree, pairing added/removed/direct/inherited/moved frames and exported parts across both themes. See [agent-interface.md#diff](agent-interface.md#diff) and [crop/part workflow](asset-rules.md#crop-and-part-frames).
+
+## Review handoff
+
+```sh
+adg review --base=<rev> --no-difference --json
+adg review --base=<rev> --format=embed --target=antigravity --json
+adg review --base=<rev> --format=embed --target=codex --json
+adg review --base=<rev> --max-frames=0 --json
+adg review --commit=<rev1> --commit=<rev2> --no-difference --json
+adg review --exempt --json
+adg review surfaces/a.tsx#f1 surfaces/b.tsx#f2 --title="Batch 1" --json
+adg review --group=Plugins --proposed --json
+```
+
+- Pass `--base=<task-start-commit>` (plus optional positional `[source...]` operands to ignore unrelated dirty edits, `--head=<rev>` for commit-to-commit review, or repeatable `--commit=<rev>` for individual commits), or omit `--base`/`--commit` to review an arbitrary current frame set (`source[#frame]...`, `--frame`, `--group`, `--layer`, `--exempt`, `--proposed`, optional `--title`).
+- Expressive frames (`data.expressiveFrames`) are always labeled and previewed ahead of ordinary caps.
+- `--format=html` (default: up to 16 previews in diff mode, all selected frames in selection mode; `--max-frames=<n>` overrides and `0` previews all) writes `<output>/review.html` (or custom `<output>/<name>.html` served at `/p/<slug>/review/<name>.html`) and returns `data.localUrl` when the resident hub is running. Add `--no-difference` on Git diffs to omit pixel-diff PNGs and keep live Before/After previews with a Light/Dark toggle.
+- `--format=embed` (`--target=antigravity` complete HTML doc, `--target=codex` `< 1 MB` fragment) caps stacked cards at 8 prioritized frames without pixel-diff PNGs. Use `--format=png` only when HTML/embed cannot be used.
+- Verify offline exports with network disabled before sharing (embedded fonts, artwork, computed paint, still motion specimens). Source build failures exit 2 with partial results in `data.path` ([agent-interface.md#review](agent-interface.md#review)).
 
 ## Compare
 
-Legacy `adg compare <source> --frame=<name>... --json` (or `adg compare --all` / `adg compare --impacted --base=<rev>`) compares TSX with live app fixtures. Retain only for old-project migration or explicit synthetic verification. This repository's production path has no dual-render baseline.
+`adg compare [--all | --impacted --base=<rev> | <source>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays only when visual verification is needed.
 
 ## Architecture sources
 
-Project-root `arch/` discovers Mermaid `.mmd` recursively, one `default` frame each. Set `arch: 'architecture'` or `arch: false` to change discovery. Tokens paint both themes; same-basename `.md` notes can record owners/status. Architecture and configured TSX architecture inputs stay independent of production UI. See [architecture assets](asset-rules.md#architecture-assets).
-
-### Scene classification and chapter migration
-
-`scene list|check|render --layer=<category>` intersects IDs and the exact source index. Explicit `review --scenes --layer=<category>` (repeatable layer) filters the union of both Git endpoints, so moving a scene between categories does not lose its comparison. Reports retain before/after category and chapter metadata; visual status still comes from captures.
-
-Component previews import the real application factory and styles, then supply development inputs. This repository uses `fixtures/component-scenes.mjs` with the navigation row and comment editor factories used by production. Category does not set `asset.component`, which controls static layout/cropping.
-
-Scene links keep `implementation/<id>.scene`; generated path links use `/view/all/asset/...`, independent of category. Existing Implementation bookmarks still select real scenes without adding a compatibility tab. Scene comments follow their IDs across category moves. `comments migrate` persists updated category/chapter metadata while preserving viewport, coordinates and history.
-
-Chapter comments need explicit `legacyChapters` mappings. Each old layer/chapter maps to exactly one existing destination and must no longer be live. Apply backs up original bytes and preserves `legacyAnchor`; repeated apply is idempotent. A split without an explicit destination is retained as `chapter-requires-remap`. Context reports a mapped pending chapter as changed, or an unmapped missing chapter as gone.
+Architecture sources under configured architecture layers render declarative system/module diagrams via ADG's static architecture builder (`adg check --read-only`, `adg render`) with optional sidecar metadata validated without browser execution. See [architecture assets](asset-rules.md#architecture-assets).

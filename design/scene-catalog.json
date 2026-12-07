@@ -1,22 +1,20 @@
 {
-  "version": 1,
-  "description": "生产 UI 使用真实场景；分类、渲染方式与稳定身份分离，旧 Frame 去向保留。",
   "scenes": [
     {
       "id": "viewer.board",
-      "title": "真实画布与章节",
+      "title": "Canvas and chapters",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -41,19 +39,19 @@
     },
     {
       "id": "viewer.navigation",
-      "title": "图层与章节导航",
+      "title": "Layer and chapter navigation",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -78,14 +76,14 @@
     },
     {
       "id": "viewer.search",
-      "title": "导航搜索",
+      "title": "Navigation search",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -97,7 +95,7 @@
         }
       ],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -122,26 +120,26 @@
     },
     {
       "id": "viewer.search-empty",
-      "title": "导航搜索无结果",
+      "title": "Empty navigation search",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
         {
           "fill": {
             "selector": "#search",
-            "value": "不存在的观测"
+            "value": "Missing observation"
           }
         }
       ],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -166,14 +164,14 @@
     },
     {
       "id": "viewer.zoom-menu",
-      "title": "缩放菜单",
+      "title": "Zoom menu",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -183,7 +181,7 @@
       ],
       "ready": "#zoom-menu:popover-open",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -208,20 +206,20 @@
     },
     {
       "id": "viewer.minimap",
-      "title": "缩略地图",
+      "title": "Minimap",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group",
         "minimap": true
       },
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -246,14 +244,14 @@
     },
     {
       "id": "viewer.more",
-      "title": "更多与主题菜单",
+      "title": "More and theme menu",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -263,7 +261,7 @@
       ],
       "ready": "#more-menu:popover-open",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -288,14 +286,14 @@
     },
     {
       "id": "viewer.tooltip",
-      "title": "真实控件提示",
+      "title": "Control tooltip",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -305,7 +303,7 @@
       ],
       "ready": "#tooltip:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -329,14 +327,14 @@
     },
     {
       "id": "viewer.shortcuts",
-      "title": "键盘快捷键",
+      "title": "Keyboard shortcuts",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -349,7 +347,7 @@
       ],
       "ready": "#keys[open]",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -373,14 +371,14 @@
     },
     {
       "id": "viewer.inspector-source",
-      "title": "源码 Inspector",
+      "title": "Source Inspector",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group",
         "asset": "components/signal.tsx",
         "sourceOnly": true,
@@ -389,7 +387,7 @@
       "actions": [],
       "ready": "#source:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -420,7 +418,7 @@
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "selection",
         "asset": "modules/observation.tsx",
         "form": "ready",
@@ -429,7 +427,7 @@
       "actions": [],
       "ready": "#frame-detail:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -453,14 +451,14 @@
     },
     {
       "id": "viewer.inspector-element",
-      "title": "元素与导出关系 Inspector",
+      "title": "Element and export Inspector",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:surfaces",
-        "group": "监测站",
+        "group": "Station",
         "camera": "selection",
         "asset": "surfaces/station.tsx",
         "form": "overview",
@@ -473,7 +471,7 @@
       ],
       "ready": "#source:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -497,21 +495,21 @@
     },
     {
       "id": "viewer.isolated",
-      "title": "单 Frame 隔离视图",
+      "title": "Isolated frame",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [],
       "ready": "#scope-isolation:not([hidden])",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -535,14 +533,14 @@
     },
     {
       "id": "viewer.filters",
-      "title": "Frame 筛选菜单",
+      "title": "Frame filter menu",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -552,7 +550,7 @@
       ],
       "ready": "#filter-options:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -576,21 +574,21 @@
     },
     {
       "id": "viewer.playable",
-      "title": "可播放流程看板",
+      "title": "Playable board",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [],
       "ready": "#view-board .prototype-map .view-frame[data-frame-name=\"ready\"] canvas[data-preview=\"ready\"]",
       "url": "/?fixture=viewer.playable&view=playable",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -619,21 +617,21 @@
     },
     {
       "id": "viewer.recent",
-      "title": "真实 Git 最近变更",
+      "title": "Recent Git changes",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [],
       "ready": "#view-board-content .recent-feed .view-frame canvas[data-preview=\"ready\"]",
       "url": "/?fixture=viewer.recent&view=recent",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -659,14 +657,14 @@
     },
     {
       "id": "viewer.recent-impact",
-      "title": "最近变更影响",
+      "title": "Recent change impact",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -683,7 +681,7 @@
       "ready": "#view-board-content:has(.recent-feed):not(:has([data-recent-focus=\"show-impact\"]))",
       "url": "/?fixture=viewer.recent-impact&view=recent",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -709,14 +707,14 @@
     },
     {
       "id": "viewer.comments-panel",
-      "title": "评论列表",
+      "title": "Comment list",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -727,7 +725,7 @@
       "comments": true,
       "ready": "#comments-panel:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -757,14 +755,14 @@
     },
     {
       "id": "viewer.comments-empty",
-      "title": "空评论列表",
+      "title": "Empty comment list",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -775,7 +773,7 @@
       "comments": false,
       "ready": "#comments-panel:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -805,14 +803,14 @@
     },
     {
       "id": "viewer.comments-hidden",
-      "title": "隐藏评论锚点",
+      "title": "Hidden comment anchors",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -829,7 +827,7 @@
       "comments": true,
       "ready": ".adg-comment-pins-banner:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -859,14 +857,14 @@
     },
     {
       "id": "viewer.comments-resolved",
-      "title": "已解决评论列表",
+      "title": "Resolved comment list",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -880,7 +878,7 @@
       "comments": true,
       "ready": "#comments-panel:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -910,14 +908,14 @@
     },
     {
       "id": "viewer.comment-thread",
-      "title": "打开评论讨论",
+      "title": "Open comment thread",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -928,7 +926,7 @@
       "comments": true,
       "ready": ".adg-comment-thread",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -958,14 +956,14 @@
     },
     {
       "id": "viewer.comment-resolved",
-      "title": "已解决评论讨论",
+      "title": "Resolved comment thread",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -982,7 +980,7 @@
       "comments": true,
       "ready": ".adg-comment-thread",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1012,14 +1010,14 @@
     },
     {
       "id": "viewer.comment-delete",
-      "title": "评论删除确认",
+      "title": "Delete comment confirmation",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -1036,7 +1034,7 @@
       "comments": true,
       "ready": ".adg-comment-confirm",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1066,14 +1064,14 @@
     },
     {
       "id": "viewer.comment-preview",
-      "title": "评论悬浮预览",
+      "title": "Comment hover preview",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -1084,7 +1082,7 @@
       "comments": true,
       "ready": ".adg-comment-preview:not([hidden])",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1114,14 +1112,14 @@
     },
     {
       "id": "viewer.comment-compose",
-      "title": "新评论草稿",
+      "title": "New comment draft",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "layer:modules",
-        "group": "观测",
+        "group": "Observations",
         "camera": "group"
       },
       "actions": [
@@ -1135,7 +1133,7 @@
       "comments": true,
       "ready": ".adg-comment-composer",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1165,20 +1163,20 @@
     },
     {
       "id": "viewer.tokens",
-      "title": "真实 Token 看板",
+      "title": "Token board",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [],
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1206,14 +1204,14 @@
     },
     {
       "id": "viewer.tokens-list",
-      "title": "Token 列表",
+      "title": "Token list",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1227,7 +1225,7 @@
       "ready": "#token-catalog:not([hidden])",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1256,14 +1254,14 @@
     },
     {
       "id": "viewer.tokens-empty",
-      "title": "Token 搜索无结果",
+      "title": "Empty token search",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1276,14 +1274,14 @@
         {
           "fill": {
             "selector": "#search",
-            "value": "不存在的值"
+            "value": "Missing value"
           }
         }
       ],
       "ready": "#token-status:not([hidden])",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1311,14 +1309,14 @@
     },
     {
       "id": "viewer.tokens-more",
-      "title": "Token 更多菜单",
+      "title": "Token menu",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1329,7 +1327,7 @@
       "ready": "#more-menu:popover-open",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1358,14 +1356,14 @@
     },
     {
       "id": "viewer.motion",
-      "title": "真实 Motion 目录",
+      "title": "Motion catalogue",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group",
         "section": "motion"
       },
@@ -1373,7 +1371,7 @@
       "ready": "[data-motion-pattern=\"busy-spinner\"]",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1401,14 +1399,14 @@
     },
     {
       "id": "viewer.motion-expanded",
-      "title": "Motion 展开详情",
+      "title": "Expanded motion details",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group",
         "section": "motion"
       },
@@ -1420,7 +1418,7 @@
       "ready": "[data-motion-detail]",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1448,14 +1446,14 @@
     },
     {
       "id": "viewer.motion-detail",
-      "title": "Motion 独立详情",
+      "title": "Isolated motion details",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": false,
         "scope": "tokens",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group",
         "section": "motion"
       },
@@ -1470,7 +1468,7 @@
       "ready": "[data-motion-page][open]",
       "sources": [
         "design/motion-patterns.json",
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1498,14 +1496,14 @@
     },
     {
       "id": "viewer.player",
-      "title": "真实流程播放器",
+      "title": "Flow player",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1519,7 +1517,7 @@
       "ready": "#motion-player[open] iframe",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1548,14 +1546,14 @@
     },
     {
       "id": "viewer.player-hotspots",
-      "title": "播放器热点",
+      "title": "Player hotspots",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1572,7 +1570,7 @@
       "ready": "[data-control=\"hotspots\"][aria-pressed=\"true\"]",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1601,14 +1599,14 @@
     },
     {
       "id": "viewer.player-settings",
-      "title": "播放设置",
+      "title": "Player settings",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1625,7 +1623,7 @@
       "ready": "#play-settings:not([hidden])",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1654,14 +1652,14 @@
     },
     {
       "id": "viewer.player-completed",
-      "title": "完成流程与过渡 Inspector",
+      "title": "Completed flow and transition Inspector",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1690,7 +1688,7 @@
       "ready": "#play-inspector:not([hidden])",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1719,14 +1717,14 @@
     },
     {
       "id": "viewer.player-paused",
-      "title": "过渡回看与暂停",
+      "title": "Paused transition replay",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1767,7 +1765,7 @@
       "ready": "#play-inspector:not([hidden])",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1796,14 +1794,14 @@
     },
     {
       "id": "viewer.player-terminal",
-      "title": "流程终点",
+      "title": "End of flow",
       "board": "Viewer",
       "family": "viewer",
       "state": {
         "themeChoice": "system",
         "sidebar": true,
         "scope": "layer:components",
-        "group": "信号",
+        "group": "Signals",
         "camera": "group"
       },
       "actions": [
@@ -1826,7 +1824,7 @@
       "ready": "[data-control=\"end-marker\"][aria-hidden=\"false\"]",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/ui-project/design/components/signal.tsx",
         "fixtures/ui-project/design/gallery.json",
@@ -1855,15 +1853,15 @@
     },
     {
       "id": "hub.populated",
-      "title": "项目与实例首页",
-      "board": "Hub 与访问控制",
+      "title": "Projects and instances",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/",
       "actions": [],
       "ready": "#projects .project-row",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -1884,8 +1882,8 @@
     },
     {
       "id": "hub.phone",
-      "title": "手机首页",
-      "board": "Hub 与访问控制",
+      "title": "Hub home on phone",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/",
@@ -1893,7 +1891,7 @@
       "ready": "#projects .project-row",
       "viewport": "390x844",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -1914,8 +1912,8 @@
     },
     {
       "id": "hub.search",
-      "title": "项目搜索",
-      "board": "Hub 与访问控制",
+      "title": "Project search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/",
@@ -1929,7 +1927,7 @@
       ],
       "ready": "#projects .project-row",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -1950,8 +1948,8 @@
     },
     {
       "id": "hub.search-empty",
-      "title": "项目搜索无结果",
-      "board": "Hub 与访问控制",
+      "title": "Empty project search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/",
@@ -1959,13 +1957,13 @@
         {
           "fill": {
             "selector": "#hub-search-input",
-            "value": "不存在的项目"
+            "value": "Missing project"
           }
         }
       ],
       "ready": "#projects .hub-empty",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -1986,15 +1984,15 @@
     },
     {
       "id": "hub.empty",
-      "title": "未登记根目录",
-      "board": "Hub 与访问控制",
+      "title": "No registered roots",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "empty",
       "url": "/",
       "actions": [],
       "ready": "#projects .hub-empty",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2015,15 +2013,15 @@
     },
     {
       "id": "hub.no-projects",
-      "title": "根目录无项目",
-      "board": "Hub 与访问控制",
+      "title": "No projects in root",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "no-projects",
       "url": "/",
       "actions": [],
       "ready": "#projects .hub-empty",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2044,8 +2042,8 @@
     },
     {
       "id": "hub.switcher",
-      "title": "项目切换器",
-      "board": "Hub 与访问控制",
+      "title": "Project switcher",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/p/atlas/",
@@ -2056,7 +2054,7 @@
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2078,8 +2076,8 @@
     },
     {
       "id": "hub.switcher-phone",
-      "title": "手机项目切换器",
-      "board": "Hub 与访问控制",
+      "title": "Project switcher on phone",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/p/atlas/",
@@ -2091,7 +2089,7 @@
       "ready": "#project-switcher",
       "viewport": "390x844",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2112,8 +2110,8 @@
     },
     {
       "id": "hub.switcher-search",
-      "title": "切换器搜索",
-      "board": "Hub 与访问控制",
+      "title": "Switcher search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/p/atlas/",
@@ -2130,7 +2128,7 @@
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2151,8 +2149,8 @@
     },
     {
       "id": "hub.switcher-empty",
-      "title": "切换器搜索无结果",
-      "board": "Hub 与访问控制",
+      "title": "Empty switcher search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/p/atlas/",
@@ -2163,13 +2161,13 @@
         {
           "fill": {
             "selector": "#project-switcher input",
-            "value": "不存在的项目"
+            "value": "Missing project"
           }
         }
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2191,15 +2189,15 @@
     },
     {
       "id": "hub.instance",
-      "title": "实例项目入口",
-      "board": "Hub 与访问控制",
+      "title": "Instance project",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/i/hub-review/",
       "actions": [],
       "ready": "#app-directory",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2221,8 +2219,8 @@
     },
     {
       "id": "hub.instance-switcher",
-      "title": "实例切换器",
-      "board": "Hub 与访问控制",
+      "title": "Instance switcher",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/i/hub-review/",
@@ -2233,7 +2231,7 @@
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2255,8 +2253,8 @@
     },
     {
       "id": "hub.instance-search",
-      "title": "实例切换器搜索",
-      "board": "Hub 与访问控制",
+      "title": "Instance search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/i/hub-review/",
@@ -2273,7 +2271,7 @@
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2295,8 +2293,8 @@
     },
     {
       "id": "hub.instance-empty",
-      "title": "实例切换器无结果",
-      "board": "Hub 与访问控制",
+      "title": "Empty instance search",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "populated",
       "url": "/i/hub-review/",
@@ -2307,13 +2305,13 @@
         {
           "fill": {
             "selector": "#project-switcher input",
-            "value": "不存在的项目"
+            "value": "Missing project"
           }
         }
       ],
       "ready": "#project-switcher",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2335,8 +2333,8 @@
     },
     {
       "id": "hub.access",
-      "title": "访问密钥缺失",
-      "board": "Hub 与访问控制",
+      "title": "Missing access key",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "empty",
       "url": "/",
@@ -2346,7 +2344,7 @@
         "X-Forwarded-Proto": "https"
       },
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2367,8 +2365,8 @@
     },
     {
       "id": "hub.access-rejected",
-      "title": "访问密钥被拒绝",
-      "board": "Hub 与访问控制",
+      "title": "Rejected access key",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "empty",
       "url": "/",
@@ -2388,7 +2386,7 @@
         "X-Forwarded-Proto": "https"
       },
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2409,8 +2407,8 @@
     },
     {
       "id": "hub.access-phone",
-      "title": "手机访问密钥",
-      "board": "Hub 与访问控制",
+      "title": "Access key on phone",
+      "board": "Hub and access",
       "family": "hub",
       "kind": "empty",
       "url": "/",
@@ -2421,7 +2419,7 @@
       },
       "viewport": "390x844",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/stable-hub.mjs",
@@ -2442,14 +2440,14 @@
     },
     {
       "id": "review.report",
-      "title": "真实独立评审报告",
-      "board": "评审报告",
+      "title": "Standalone review report",
+      "board": "Review reports",
       "family": "review",
       "fixture": "standalone-review",
       "actions": [],
       "ready": "[data-card][data-ready=\"true\"]",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2466,14 +2464,14 @@
     },
     {
       "id": "review.commits",
-      "title": "按 Commit 分组的评审",
-      "board": "评审报告",
+      "title": "Review grouped by commit",
+      "board": "Review reports",
       "family": "review",
       "fixture": "standalone-review-commits",
       "actions": [],
       "ready": "[data-card][data-ready=\"true\"]",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2490,8 +2488,8 @@
     },
     {
       "id": "review.zoom",
-      "title": "评审放大视图",
-      "board": "评审报告",
+      "title": "Review zoom",
+      "board": "Review reports",
       "family": "review",
       "fixture": "standalone-review-zoom",
       "actions": [
@@ -2504,7 +2502,7 @@
       ],
       "ready": "#frame-zoom[open]",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2521,15 +2519,15 @@
     },
     {
       "id": "review.embed-codex",
-      "title": "Codex 内嵌评审",
-      "board": "评审报告",
+      "title": "Codex embedded review",
+      "board": "Review reports",
       "family": "review",
       "fixture": "embed-review-codex",
       "actions": [],
       "ready": "[data-embed-card] .specimen",
       "viewport": "736x740",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2546,15 +2544,15 @@
     },
     {
       "id": "review.embed-antigravity",
-      "title": "Antigravity 内嵌评审",
-      "board": "评审报告",
+      "title": "Antigravity embedded review",
+      "board": "Review reports",
       "family": "review",
       "fixture": "embed-review-antigravity",
       "actions": [],
       "ready": "[data-embed-card] .specimen",
       "viewport": "736x740",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2571,8 +2569,8 @@
     },
     {
       "id": "review.embed-zoom",
-      "title": "内嵌评审放大",
-      "board": "评审报告",
+      "title": "Embedded review zoom",
+      "board": "Review reports",
       "family": "review",
       "fixture": "embed-review-zoom",
       "actions": [
@@ -2583,7 +2581,7 @@
       "ready": "#embed-zoom[open]",
       "viewport": "736x740",
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "design/tokens.css",
         "fixtures/hub-compare.mjs",
         "fixtures/review-compare.mjs",
@@ -2600,14 +2598,14 @@
     },
     {
       "id": "component.row-default",
-      "title": "导航行 · 默认",
+      "title": "Default navigation row",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2620,14 +2618,14 @@
     },
     {
       "id": "component.row-selected",
-      "title": "导航行 · 选中",
+      "title": "Selected navigation row",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2640,14 +2638,14 @@
     },
     {
       "id": "component.row-disabled",
-      "title": "导航行 · 禁用",
+      "title": "Disabled navigation row",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2660,14 +2658,14 @@
     },
     {
       "id": "component.editor-empty",
-      "title": "回复输入 · 空内容",
+      "title": "Empty reply editor",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2680,21 +2678,21 @@
     },
     {
       "id": "component.editor-filled",
-      "title": "回复输入 · 可提交",
+      "title": "Filled reply editor",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [
         {
           "fill": {
             "selector": "textarea",
-            "value": "请核对这个交互。"
+            "value": "Please review this interaction."
           }
         }
       ],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2707,16 +2705,16 @@
     },
     {
       "id": "component.editor-submitted",
-      "title": "回复输入 · 提交成功",
+      "title": "Submitted reply",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [
         {
           "fill": {
             "selector": "textarea",
-            "value": "请核对这个交互。"
+            "value": "Please review this interaction."
           }
         },
         {
@@ -2727,7 +2725,7 @@
         }
       ],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2740,14 +2738,14 @@
     },
     {
       "id": "component.close",
-      "title": "关闭按钮",
+      "title": "Close button",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2760,14 +2758,14 @@
     },
     {
       "id": "component.icons",
-      "title": "产品图标",
+      "title": "Product icons",
       "layer": "components",
-      "board": "基础控件",
+      "board": "Controls",
       "family": "component",
       "viewport": "480x240",
       "actions": [],
       "sources": [
-        "design/scene-migration.json",
+        "design/scene-catalog.json",
         "fixtures/component-scenes.mjs",
         "fixtures/ui-scenes.mjs",
         "public/ui-elements.js",
@@ -2781,1272 +2779,479 @@
   ],
   "legacyFrames": [
     {
-      "source": "design/components/button.tsx",
-      "frame": "primary",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（primary）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/button.tsx",
-      "frame": "secondary",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（secondary）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/button.tsx",
-      "frame": "ghost",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（ghost）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/button.tsx",
-      "frame": "disabled",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（disabled）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/button.tsx",
-      "frame": "zoom",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（zoom）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/button.tsx",
-      "frame": "zoom-open",
-      "scene": null,
-      "reason": "撤除无独立产品入口的按钮形态切片（zoom-open）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "hub.access",
-        "viewer.zoom-menu"
-      ]
-    },
-    {
-      "source": "design/components/canvas.tsx",
-      "frame": "default",
-      "scene": null,
-      "reason": "撤除无独立产品入口的画布底纹切片（default）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board"
-      ]
-    },
-    {
-      "source": "design/components/comment-pin.tsx",
-      "frame": "open",
-      "scene": null,
-      "reason": "撤除无独立产品入口的评论锚点局部切片（open）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.comment-thread",
-        "viewer.comment-compose",
-        "viewer.comments-resolved"
-      ]
-    },
-    {
-      "source": "design/components/comment-pin.tsx",
-      "frame": "changed",
-      "scene": null,
-      "reason": "撤除无独立产品入口的评论锚点局部切片（changed）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.comment-thread",
-        "viewer.comment-compose",
-        "viewer.comments-resolved"
-      ]
-    },
-    {
-      "source": "design/components/comment-pin.tsx",
-      "frame": "resolved",
-      "scene": null,
-      "reason": "撤除无独立产品入口的评论锚点局部切片（resolved）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.comment-thread",
-        "viewer.comment-compose",
-        "viewer.comments-resolved"
-      ]
-    },
-    {
-      "source": "design/components/comment-pin.tsx",
-      "frame": "expanded",
-      "scene": null,
-      "reason": "撤除无独立产品入口的评论锚点局部切片（expanded）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.comment-thread",
-        "viewer.comment-compose",
-        "viewer.comments-resolved"
-      ]
-    },
-    {
-      "source": "design/components/comment-pin.tsx",
-      "frame": "draft",
-      "scene": null,
-      "reason": "撤除无独立产品入口的评论锚点局部切片（draft）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.comment-thread",
-        "viewer.comment-compose",
-        "viewer.comments-resolved"
-      ]
-    },
-    {
-      "source": "design/components/field.tsx",
-      "frame": "search",
-      "scene": null,
-      "reason": "撤除无独立产品入口的输入框形态切片（search）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.search",
-        "hub.access",
-        "hub.access-rejected"
-      ]
-    },
-    {
-      "source": "design/components/field.tsx",
-      "frame": "search-active",
-      "scene": null,
-      "reason": "撤除无独立产品入口的输入框形态切片（search-active）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.search",
-        "hub.access",
-        "hub.access-rejected"
-      ]
-    },
-    {
-      "source": "design/components/field.tsx",
-      "frame": "picker",
-      "scene": null,
-      "reason": "撤除无独立产品入口的输入框形态切片（picker）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.search",
-        "hub.access",
-        "hub.access-rejected"
-      ]
-    },
-    {
-      "source": "design/components/field.tsx",
-      "frame": "input",
-      "scene": null,
-      "reason": "撤除无独立产品入口的输入框形态切片（input）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.search",
-        "hub.access",
-        "hub.access-rejected"
-      ]
-    },
-    {
-      "source": "design/components/field.tsx",
-      "frame": "input-error",
-      "scene": null,
-      "reason": "撤除无独立产品入口的输入框形态切片（input-error）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.search",
-        "hub.access",
-        "hub.access-rejected"
-      ]
-    },
-    {
-      "source": "design/components/icon-button.tsx",
-      "frame": "default",
-      "scene": null,
-      "reason": "撤除无独立产品入口的图标按钮形态切片（default）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "viewer.comments-panel"
-      ]
-    },
-    {
-      "source": "design/components/icon-button.tsx",
-      "frame": "active",
-      "scene": null,
-      "reason": "撤除无独立产品入口的图标按钮形态切片（active）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "viewer.comments-panel"
-      ]
-    },
-    {
-      "source": "design/components/icon-button.tsx",
-      "frame": "pressed",
-      "scene": null,
-      "reason": "撤除无独立产品入口的图标按钮形态切片（pressed）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "viewer.comments-panel"
-      ]
-    },
-    {
-      "source": "design/components/icon-button.tsx",
-      "frame": "accent",
-      "scene": null,
-      "reason": "撤除无独立产品入口的图标按钮形态切片（accent）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "viewer.comments-panel"
-      ]
-    },
-    {
-      "source": "design/components/icon-button.tsx",
-      "frame": "disabled",
-      "scene": null,
-      "reason": "撤除无独立产品入口的图标按钮形态切片（disabled）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "viewer.comments-panel"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "item",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（item）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "item-active",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（item-active）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "check",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（check）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "option",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（option）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "disabled",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（disabled）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "danger",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（danger）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/menu-item.tsx",
-      "frame": "label",
-      "scene": null,
-      "reason": "撤除无独立产品入口的菜单行形态切片（label）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.more",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/panel.tsx",
-      "frame": "floating",
-      "scene": null,
-      "reason": "撤除无独立产品入口的容器局部切片（floating）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.inspector-source",
-        "viewer.shortcuts"
-      ]
-    },
-    {
-      "source": "design/components/panel.tsx",
-      "frame": "menu",
-      "scene": null,
-      "reason": "撤除无独立产品入口的容器局部切片（menu）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.inspector-source",
-        "viewer.shortcuts"
-      ]
-    },
-    {
-      "source": "design/components/panel.tsx",
-      "frame": "dialog",
-      "scene": null,
-      "reason": "撤除无独立产品入口的容器局部切片（dialog）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.inspector-source",
-        "viewer.shortcuts"
-      ]
-    },
-    {
-      "source": "design/components/toolbar.tsx",
-      "frame": "toolbar",
-      "scene": null,
-      "reason": "撤除无独立产品入口的工具条局部切片（toolbar）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/toolbar.tsx",
-      "frame": "toolbar-wide",
-      "scene": null,
-      "reason": "撤除无独立产品入口的工具条局部切片（toolbar-wide）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/toolbar.tsx",
-      "frame": "separator",
-      "scene": null,
-      "reason": "撤除无独立产品入口的工具条局部切片（separator）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.board",
-        "hub.switcher"
-      ]
-    },
-    {
-      "source": "design/components/tooltip.tsx",
-      "frame": "default",
-      "scene": null,
-      "reason": "撤除无独立产品入口的提示气泡局部切片（default）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.tooltip"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "root",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（root）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "root-selected",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（root-selected）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "group",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（group）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "group-collapsed",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（group-collapsed）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "item",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（item）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
-      "source": "design/components/tree-row.tsx",
-      "frame": "item-selected",
-      "scene": null,
-      "reason": "撤除无独立产品入口的导航行形态切片（item-selected）；不再维护生产标记镜像，改在完整真实界面内观察。",
-      "coveredBy": [
-        "viewer.navigation",
-        "viewer.search"
-      ]
-    },
-    {
       "source": "design/modules/canvas.tsx",
       "frame": "board-chapter",
-      "scene": "viewer.board",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.board"
     },
     {
       "source": "design/modules/canvas.tsx",
       "frame": "minimap",
-      "scene": "viewer.minimap",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.minimap"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "composer",
-      "scene": "viewer.comment-compose",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-compose"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "thread-open",
-      "scene": "viewer.comment-thread",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-thread"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "thread-resolved",
-      "scene": "viewer.comment-resolved",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-resolved"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "thread-confirm-delete",
-      "scene": "viewer.comment-delete",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-delete"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "preview",
-      "scene": "viewer.comment-preview",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-preview"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "panel-open",
-      "scene": "viewer.comments-panel",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-panel"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "panel-pins-hidden",
-      "scene": "viewer.comments-hidden",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-hidden"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "panel-resolved",
-      "scene": "viewer.comments-resolved",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-resolved"
     },
     {
       "source": "design/modules/comments.tsx",
       "frame": "panel-empty",
-      "scene": "viewer.comments-empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-empty"
     },
     {
       "source": "design/modules/hub-access.tsx",
       "frame": "missing",
-      "scene": "hub.access",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.access"
     },
     {
       "source": "design/modules/hub-access.tsx",
       "frame": "rejected",
-      "scene": "hub.access-rejected",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.access-rejected"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "hub-bar",
-      "scene": "hub.populated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.populated"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "hub-heading",
-      "scene": "hub.populated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.populated"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "hub-heading-search",
-      "scene": "hub.search",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
-    },
-    {
-      "source": "design/modules/hub-home.tsx",
-      "frame": "rescan-pending",
-      "scene": null,
-      "reason": "撤除人为固定的扫描瞬态切片；真实 Rescan 完成速度随文件系统变化，静态场景不承诺锁定 pending。扫描入口随 hub.populated 验收。"
+      "scene": "hub.search"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "project-list-desktop",
-      "scene": "hub.populated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.populated"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "project-list-phone",
-      "scene": "hub.phone",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.phone"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "live-instances",
-      "scene": "hub.populated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.populated"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "hub-empty-no-projects",
-      "scene": "hub.no-projects",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.no-projects"
     },
     {
       "source": "design/modules/hub-home.tsx",
       "frame": "hub-empty-no-roots",
-      "scene": "hub.empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.empty"
     },
     {
       "source": "design/modules/inspector.tsx",
       "frame": "source",
-      "scene": "viewer.inspector-source",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.inspector-source"
     },
     {
       "source": "design/modules/inspector.tsx",
       "frame": "frame",
-      "scene": "viewer.inspector-frame",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.inspector-frame"
     },
     {
       "source": "design/modules/inspector.tsx",
       "frame": "element",
-      "scene": "viewer.inspector-element",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
-    },
-    {
-      "source": "design/modules/inspector.tsx",
-      "frame": "element-empty",
-      "scene": null,
-      "reason": "撤除仅为切片拼出的空关系形式；真实元素 Inspector 使用合成内容计算关系，不注入假关系数据。"
+      "scene": "viewer.inspector-element"
     },
     {
       "source": "design/modules/menus.tsx",
       "frame": "more",
-      "scene": "viewer.more",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.more"
     },
     {
       "source": "design/modules/menus.tsx",
       "frame": "more-tokens",
-      "scene": "viewer.tokens-more",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens-more"
     },
     {
       "source": "design/modules/menus.tsx",
       "frame": "zoom",
-      "scene": "viewer.zoom-menu",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
-    },
-    {
-      "source": "design/modules/menus.tsx",
-      "frame": "context-element",
-      "scene": null,
-      "reason": "撤除孤立右键菜单切片；它没有独立页面入口，当前声明式 click 为主键，未把右键私有驱动公开到 provider。"
-    },
-    {
-      "source": "design/modules/menus.tsx",
-      "frame": "context-frame",
-      "scene": null,
-      "reason": "撤除孤立右键菜单切片；它没有独立页面入口，当前声明式 click 为主键，未把右键私有驱动公开到 provider。"
+      "scene": "viewer.zoom-menu"
     },
     {
       "source": "design/modules/navigation.tsx",
       "frame": "scope-tabs",
-      "scene": "viewer.navigation",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.navigation"
     },
     {
       "source": "design/modules/navigation.tsx",
       "frame": "contents-layer",
-      "scene": "viewer.navigation",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.navigation"
     },
     {
       "source": "design/modules/navigation.tsx",
       "frame": "contents-search",
-      "scene": "viewer.search",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.search"
     },
     {
       "source": "design/modules/navigation.tsx",
       "frame": "contents-search-empty",
-      "scene": "viewer.search-empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.search-empty"
     },
     {
       "source": "design/modules/navigation.tsx",
       "frame": "contents-tokens",
-      "scene": "viewer.tokens-list",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens-list"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "project-picker",
-      "scene": "hub.switcher",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.switcher"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "project-picker-instance",
-      "scene": "hub.instance",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.instance"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "switcher-open",
-      "scene": "hub.switcher",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.switcher"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "switcher-open-instance",
-      "scene": "hub.instance-switcher",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.instance-switcher"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "switcher-search",
-      "scene": "hub.instance-search",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.instance-search"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "switcher-empty",
-      "scene": "hub.switcher-empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.switcher-empty"
     },
     {
       "source": "design/modules/project-switcher.tsx",
       "frame": "switcher-empty-instance",
-      "scene": "hub.instance-empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.instance-empty"
     },
     {
       "source": "design/modules/review-embed.tsx",
       "frame": "embed-frame-added",
-      "scene": "review.embed-antigravity",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.embed-antigravity"
     },
     {
       "source": "design/modules/review-embed.tsx",
       "frame": "embed-frame-changed",
-      "scene": "review.embed-codex",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.embed-codex"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-header",
-      "scene": "review.report",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.report"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-commit-header",
-      "scene": "review.commits",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.commits"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-frame-card-added",
-      "scene": "review.report",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.report"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-frame-card-changed",
-      "scene": "review.report",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.report"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-layout",
-      "scene": "review.report",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.report"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-commits-layout",
-      "scene": "review.commits",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.commits"
     },
     {
       "source": "design/modules/review.tsx",
       "frame": "review-zoom",
-      "scene": "review.zoom",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.zoom"
     },
     {
       "source": "design/modules/shortcuts.tsx",
       "frame": "default",
-      "scene": "viewer.shortcuts",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.shortcuts"
     },
     {
       "source": "design/modules/tokens.tsx",
       "frame": "token-board",
-      "scene": "viewer.tokens",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens"
     },
     {
       "source": "design/modules/tokens.tsx",
       "frame": "token-catalog",
-      "scene": "viewer.tokens-list",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens-list"
     },
     {
       "source": "design/modules/tokens.tsx",
       "frame": "token-catalog-empty",
-      "scene": "viewer.tokens-empty",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens-empty"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "viewer-tools-play",
-      "scene": "viewer.player",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "viewer-tools",
-      "scene": "viewer.board",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.board"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "viewer-tools-comments",
-      "scene": "viewer.comments-panel",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-panel"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "viewer-tools-tooltip",
-      "scene": "viewer.tooltip",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tooltip"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "viewer-bars-isolated",
-      "scene": "viewer.isolated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.isolated"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "zoom-bar",
-      "scene": "viewer.board",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.board"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "zoom-bar-menu-open",
-      "scene": "viewer.zoom-menu",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.zoom-menu"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "zoom-bar-minimap-pressed",
-      "scene": "viewer.minimap",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.minimap"
     },
     {
       "source": "design/modules/view-controls.tsx",
       "frame": "zoom-bar-comment-active",
-      "scene": "viewer.comment-compose",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-compose"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "comment-thread",
-      "scene": "viewer.comment-thread",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comment-thread"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board",
-      "scene": "viewer.board",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.board"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board-panels",
-      "scene": "viewer.inspector-source",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.inspector-source"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board-comments",
-      "scene": "viewer.comments-panel",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.comments-panel"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board-play-affordance",
-      "scene": "viewer.isolated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.isolated"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board-playable-filter",
-      "scene": "viewer.playable",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.playable"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "board-frame-filters",
-      "scene": "viewer.filters",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.filters"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "recent-updates-list",
-      "scene": "viewer.recent",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.recent"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "recent-updates-on-board",
-      "scene": "viewer.recent-impact",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.recent-impact"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-at-rest",
-      "scene": "viewer.player",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-hotspots",
-      "scene": "viewer.player-hotspots",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
-    },
-    {
-      "source": "design/surfaces/canvas.tsx",
-      "frame": "flow-playing",
-      "scene": null,
-      "reason": "撤除固定 64ms 的动画中间态镜像；v1 使用 reducedMotion 与固定 Date，不能把静态截图当作运行中证据。完整播放器、完成状态与回看分别有真实场景。"
+      "scene": "viewer.player-hotspots"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-paused",
-      "scene": "viewer.player-paused",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player-paused"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-completed",
-      "scene": "viewer.player-completed",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player-completed"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-terminal",
-      "scene": "viewer.player-terminal",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player-terminal"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-reduced-motion",
-      "scene": "viewer.player-completed",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player-completed"
     },
     {
       "source": "design/surfaces/canvas.tsx",
       "frame": "flow-settings",
-      "scene": "viewer.player-settings",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.player-settings"
     },
     {
       "source": "design/surfaces/hub-access.tsx",
       "frame": "key-required",
-      "scene": "hub.access",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.access"
     },
     {
       "source": "design/surfaces/hub-home.tsx",
       "frame": "desktop",
-      "scene": "hub.populated",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.populated"
     },
     {
       "source": "design/surfaces/hub-home.tsx",
       "frame": "phone",
-      "scene": "hub.phone",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.phone"
     },
     {
       "source": "design/surfaces/hub-switcher.tsx",
       "frame": "phone",
-      "scene": "hub.switcher-phone",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "hub.switcher-phone"
     },
     {
       "source": "design/surfaces/inspector.tsx",
       "frame": "element",
-      "scene": "viewer.inspector-element",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.inspector-element"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "report",
-      "scene": "review.report",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.report"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "commits",
-      "scene": "review.commits",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.commits"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "enlarged",
-      "scene": "review.zoom",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.zoom"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "embed-codex",
-      "scene": "review.embed-codex",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.embed-codex"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "embed-antigravity",
-      "scene": "review.embed-antigravity",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.embed-antigravity"
     },
     {
       "source": "design/surfaces/review.tsx",
       "frame": "embed-enlarged",
-      "scene": "review.embed-zoom",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "review.embed-zoom"
     },
     {
       "source": "design/surfaces/tokens.tsx",
       "frame": "motion",
-      "scene": "viewer.motion",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.motion"
     },
     {
       "source": "design/surfaces/tokens.tsx",
       "frame": "motion-expanded",
-      "scene": "viewer.motion-expanded",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.motion-expanded"
     },
     {
       "source": "design/surfaces/tokens.tsx",
       "frame": "motion-detail",
-      "scene": "viewer.motion-detail",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.motion-detail"
     },
     {
       "source": "design/surfaces/tokens.tsx",
       "frame": "board",
-      "scene": "viewer.tokens",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
+      "scene": "viewer.tokens"
     },
     {
       "source": "design/surfaces/tokens.tsx",
       "frame": "list",
-      "scene": "viewer.tokens-list",
-      "reason": "由真实生产界面承担此状态；样例内容可变化，旧 TSX 标记不再作为视觉基准。"
-    }
-  ],
-  "retiredFiles": [
-    {
-      "path": "design/components/button.tsx",
-      "reason": "所有 6 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/canvas.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/comment-pin.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/field.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/icon-button.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/menu-item.tsx",
-      "reason": "所有 7 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/panel.tsx",
-      "reason": "所有 3 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/toolbar.tsx",
-      "reason": "所有 3 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/tooltip.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/components/tree-row.tsx",
-      "reason": "所有 6 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/canvas.tsx",
-      "reason": "所有 2 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/comments.tsx",
-      "reason": "所有 9 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/hub-access.tsx",
-      "reason": "所有 2 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/hub-home.tsx",
-      "reason": "所有 9 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/inspector.tsx",
-      "reason": "所有 4 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/menus.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/navigation.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/project-switcher.tsx",
-      "reason": "所有 7 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/review-embed.tsx",
-      "reason": "所有 2 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/review.tsx",
-      "reason": "所有 7 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/shortcuts.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/tokens.tsx",
-      "reason": "所有 3 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/modules/view-controls.tsx",
-      "reason": "所有 9 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/canvas.tsx",
-      "reason": "所有 17 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/hub-access.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/hub-home.tsx",
-      "reason": "所有 2 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/hub-switcher.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/inspector.tsx",
-      "reason": "所有 1 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/review.tsx",
-      "reason": "所有 6 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/surfaces/tokens.tsx",
-      "reason": "所有 5 个 Frame 已逐项记录在 legacyFrames。"
-    },
-    {
-      "path": "design/fixtures/board-playback.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/buttons.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/canvas.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/comments.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/component-boards.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/containers.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/fields.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/hub.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/inspector.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/menus.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/navigation.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/recent-updates.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/render-scope.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/review.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/rows.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/shortcuts.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/tokens.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/view-controls.json",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/fixtures/viewer-bars.ts",
-      "reason": "仅被已撤除的生产 TSX 镜像和旧 compare 接线引用；真实预览使用独立合成项目与服务端状态。"
-    },
-    {
-      "path": "design/implementation.json",
-      "reason": "旧 TSX 对应绑定全部撤除；真实 scene 直接加载生产 UI，无需反向镜像绑定。"
-    },
-    {
-      "path": "design/modules/project-switcher.motion.json",
-      "reason": "描述镜像切换器原型；由真实 Hub 切换器取代，播放器改用独立观测样例。"
-    },
-    {
-      "path": "fixtures/viewer.mjs",
-      "reason": "旧 compare 专用 Viewer 状态集已无引用；由真实 UI 场景目录与非镜像合成项目替代。"
+      "scene": "viewer.tokens-list"
     }
   ],
   "legacyChapters": [
     {
-      "layer": "implementation",
-      "chapter": "评审报告",
+      "layer": "surfaces",
+      "chapter": "Resident hub",
       "to": {
         "layer": "surfaces",
-        "chapter": "评审报告"
+        "chapter": "Hub and access"
       }
-    }
-  ],
-  "chapterMigration": [
-    {
-      "layer": "implementation",
-      "chapter": "Viewer",
-      "reason": "章节拆分到多个分类；保留历史评论，需人工确认落点。",
-      "destinations": [
-        {
-          "layer": "modules",
-          "chapter": "Viewer"
-        },
-        {
-          "layer": "surfaces",
-          "chapter": "Viewer"
-        }
-      ]
-    },
-    {
-      "layer": "implementation",
-      "chapter": "Hub 与访问控制",
-      "reason": "章节拆分到多个分类；保留历史评论，需人工确认落点。",
-      "destinations": [
-        {
-          "layer": "modules",
-          "chapter": "Hub 与访问控制"
-        },
-        {
-          "layer": "surfaces",
-          "chapter": "Hub 与访问控制"
-        }
-      ]
     }
   ]
 }

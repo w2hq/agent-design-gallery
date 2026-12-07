@@ -8,8 +8,8 @@ import { isFeatureInternal, listSources, readGroups } from './toolkit/project.mj
 import { currentHead } from './toolkit/arch-git.mjs';
 import { groupAssets } from '../public/assets.js';
 import { hubProjectURL } from './hub/project-link.mjs';
-import { sceneCatalog } from './toolkit/scene-provider.mjs';
-import { legacyFrameMappings, legacyFrameMatch, sceneCommentAnchor, sceneFromSource, validSceneId, validSceneViewport } from './comments-scenes.mjs';
+import { sceneCatalog, sceneFromSource, validSceneId } from './toolkit/scene-provider.mjs';
+import { legacyFrameMappings, legacyFrameMatch, sceneCommentAnchor, validSceneViewport } from './comments-scenes.mjs';
 
 const defaultStateDirectory = path.join(os.homedir(), '.agent-design-gallery');
 const statuses = ['open', 'resolved', 'all'];
@@ -175,10 +175,8 @@ export async function readComment(root, stateDirectory, id) {
   return { thread: linked(thread, await hubProjectURL(root, stateDirectory)) };
 }
 
-// Dry runs never create state directories. Apply re-plans under the normal writer lock,
-// saves the exact original bytes once, then atomically replaces the store.
 export async function migrateComments(config, stateDirectory, { apply = false } = {}) {
-  if (typeof apply !== 'boolean') throw invalid('apply 必须为布尔值。');
+  if (typeof apply !== 'boolean') throw invalid('Set apply to a boolean.');
   const mappings = legacyFrameMappings(config);
   const file = await commentFile(config.root, stateDirectory);
   const migrate = async () => {
@@ -190,15 +188,15 @@ export async function migrateComments(config, stateDirectory, { apply = false } 
     let alreadyScene = 0;
     for (const thread of store.threads) {
       const anchor = thread?.anchor;
-      if (!object(anchor)) throw new CliError('STATE_INVALID', '评论缺少有效锚点，迁移已停止。');
+      if (!object(anchor)) throw new CliError('STATE_INVALID', 'A comment has an invalid anchor. Migration stopped.');
       const identity = { id: thread.id, number: thread.number, source: anchor.source, frame: anchor.frame };
       if (anchor.kind === 'scene') {
         alreadyScene++;
         const scene = config.sceneProvider?.scenes.find(scene => scene.id === anchor.scene);
-        if (scene && (anchor.layer !== (scene.layer ?? 'implementation') || anchor.chapter !== scene.board)) {
+        if (scene && (anchor.layer !== scene.layer || anchor.chapter !== scene.board)) {
           changes.push({ ...identity, scene: scene.id, reason: 'scene-classification' });
           thread.legacyAnchor ??= structuredClone(anchor);
-          thread.anchor = { ...anchor, layer: scene.layer ?? 'implementation', chapter: scene.board };
+          thread.anchor = { ...anchor, layer: scene.layer, chapter: scene.board };
         }
         continue;
       }
@@ -210,7 +208,7 @@ export async function migrateComments(config, stateDirectory, { apply = false } 
           thread.anchor = { ...anchor, ...mapping.to };
         } else {
           const current = config.sceneProvider?.scenes.some(scene =>
-            (scene.layer ?? 'implementation') === anchor.layer && scene.board === anchor.chapter);
+            scene.layer === anchor.layer && scene.board === anchor.chapter);
           skipped.push({ ...identity, reason: current ? 'chapter-current' : 'chapter-requires-remap' });
         }
         continue;
@@ -241,13 +239,12 @@ export async function migrateComments(config, stateDirectory, { apply = false } 
     const report = { applied: apply, total: store.threads.length, planned: changes.length,
       migrated: 0, alreadyScene, changes, skipped, backup: null };
     if (apply && changes.length) {
-      // Content addressing makes recovery/retry reuse one immutable backup per input.
       const backup = file + '.before-scenes-' + createHash('sha256').update(original).digest('hex') + '.bak';
       try { await writeFile(backup, original, { mode: 0o600, flag: 'wx' }); }
       catch (error) {
         if (error.code !== 'EEXIST') throw error;
         if (!(await readFile(backup)).equals(original))
-          throw new CliError('STATE_INVALID', '已有评论迁移备份与原始内容不一致，迁移已停止。');
+          throw new CliError('STATE_INVALID', 'The comment migration backup differs from the original. Migration stopped.');
       }
       await writeStore(file, store);
       report.migrated = changes.length;
@@ -341,7 +338,7 @@ export async function readCommentContext(config, stateDirectory, id) {
     const scene = config.sceneProvider?.scenes.find(scene => scene.id === anchor.scene);
     if (!scene) result.state = 'gone';
     else {
-      result.anchor = { ...anchor, layer: scene.layer ?? 'implementation', chapter: scene.board };
+      result.anchor = { ...anchor, layer: scene.layer, chapter: scene.board };
       if (anchor.viewport && (anchor.viewport.width !== scene.width || anchor.viewport.height !== scene.height)) result.state = 'changed';
     }
   } else if (anchor.kind === 'chapter') {
@@ -350,8 +347,8 @@ export async function readCommentContext(config, stateDirectory, id) {
       .filter(file => !isFeatureInternal(file, config.sources))
       .map(file => ({ path: file }));
     const groups = readGroups(config.design, config.sources);
-    const implementation = sceneCatalog(config.sceneProvider);
-    const chapters = groupAssets({ assets: [...assets, ...implementation.assets], groups: [...groups, ...implementation.groups] });
+    const catalogue = sceneCatalog(config.sceneProvider);
+    const chapters = groupAssets({ assets: [...assets, ...catalogue.assets], groups: [...groups, ...catalogue.groups] });
     if (!chapters.some(group => group.layer === anchor.layer && group.title === anchor.chapter)) {
       const mapping = config.sceneProvider?.legacyChapters?.find(entry => entry.layer === anchor.layer && entry.chapter === anchor.chapter);
       result.state = mapping ? 'changed' : 'gone';

@@ -1,13 +1,12 @@
 import { CliError } from './cli-output.mjs';
 import { readViewRoute, viewURL, viewerBase } from '../public/view-route.js';
+import { sceneFromSource } from './toolkit/scene-provider.mjs';
 import { legacyFrameMappings, legacyFrameMatch } from './comments-scenes.mjs';
 
-// source is project-relative, exactly as declared in sceneProvider.legacyFrames.
-// Return a stable scene ID only for a unique alias; callers decide how to redirect.
 export function resolveLegacyFrame(config, source, frame) {
   const match = legacyFrameMatch(legacyFrameMappings(config), source, frame);
   if (match.state === 'ambiguous')
-    throw new CliError('MIGRATION_CONFLICT', '旧 source#frame 对应多个 scene，无法确定重定向目标。');
+    throw new CliError('MIGRATION_CONFLICT', 'The old source and frame map to multiple scenes.');
   return match.scenes[0] ?? null;
 }
 
@@ -23,8 +22,8 @@ export function previewTarget(options) {
   const targets = [asset, group, layer, tokens].filter(value => value !== undefined && value !== false);
   if (targets.length > 1 || (frame !== undefined && !asset) || targets.some(value => value === '') || frame === '')
     throw new CliError('USAGE_INVALID', 'Choose one of --asset, --group, --layer, or --tokens. --frame needs --asset.');
-  if (asset && (!(/\.(tsx|svg|mmd)$/i.test(asset) || /^implementation\/[a-z0-9][a-z0-9._-]{0,95}\.scene$/.test(asset)) || asset.includes('\\') || asset.split('/').some(part => !part || part === '.' || part === '..')))
-    throw new CliError('USAGE_INVALID', 'Use a design-relative .tsx/.svg project-root-relative .mmd file path, or implementation scene path for --asset.');
+  if (asset && (!(/\.(tsx|svg|mmd)$/i.test(asset) || sceneFromSource(asset)) || asset.includes('\\') || asset.split('/').some(part => !part || part === '.' || part === '..')))
+    throw new CliError('USAGE_INVALID', 'Use a design-relative .tsx/.svg path, a project-relative .mmd path, or scenes/<id>.scene for --asset.');
   if (tokens && mode === 'path') throw new CliError('USAGE_INVALID', 'Use --mode=query for --tokens.');
   if(base!==undefined && !base.trim())throw new CliError('USAGE_INVALID', 'Set --base to a Git revision, for example HEAD.');
   return { asset, frame, group, layer, tokens, mode, ...(base!==undefined?{base}:{}) };

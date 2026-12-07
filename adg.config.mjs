@@ -1,8 +1,8 @@
 import { uiScenes } from './fixtures/ui-scenes.mjs';
 
 export default {
-  sceneProvider: uiScenes,
-  sources: [],
+  sceneProvider: { ...uiScenes, buildSnapshot: true },
+  sources: ['studies'],
   requires: '>=0.17.17',
   check: {
     strictLayers: true,

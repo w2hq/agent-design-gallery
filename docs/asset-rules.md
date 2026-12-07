@@ -1,132 +1,404 @@
 # Design asset rules
 
-Production UI is authored once in the real application and reviewed through `sceneProvider`. Independent TSX studies, architecture assets and synthetic acceptance inputs retain their own sources. Do not create new production TSX replicas or require business/TSX dual writes. See the [toolkit contract](design-toolkit.md) for capture and migration.
+These rules define a reusable design library for any ADG consumer. The [toolkit contract](design-toolkit.md) defines TSX syntax, rendering, [component-library kits](design-toolkit.md#component-library-kits) and checks. A consumer owns its design sources, tokens, implementation mappings (`design/implementation.json`), and non-codeable boundaries or approval rules in `AGENTS.md` (a separate local design doc is optional). By default its application does not import `design/` or depend on ADG; when using an optional `kit` configuration for regular UIs, `design/surfaces/` may directly import UI kit primitives (`kit.ui`) and stateless pure presentational views from `kit.roots` while keeping custom-style and irregular UI projects unchanged.
+
+## Source tracks
+
+Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX also owns proposals, new directions, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+
+A scene has `format: "scene"` and a stable `scenes/<id>.scene` path. Classification is independent of format: a scene may use Components, Modules, Surfaces or another category. Unclassified scenes belong to Scenes. The [provider contract](design-toolkit.md#scenes) defines scenario ownership, capture and migration. The placement, imports and bindings below govern TSX sources; scene declarations exercise the application where its components, state and styling already live.
 
 ## Layers and placement
 
+Layers follow assembly level. Components are building blocks, modules assemble them into feature blocks, and surfaces lay feature blocks out. Each layer adds only its own layout, its own presentation and its own states.
+
 | Location | Owns |
 | --- | --- |
-| Application source/styles | Production UI, shared components, state, semantics and motion. |
-| `adg.config.*` and development provider modules | Stable scene catalogue and real runtime scenario setup. |
-| `scene.sources` | Exact project-relative implementation paths for scene selection. |
-| Authoritative tokens, optionally `design/tokens.css` | Semantic color, type, spacing, shape and motion roles. |
-| `design/studies/` | Independent exploratory alternatives awaiting selection. |
-| Project-root `arch/` | Mermaid system/module diagrams and optional notes. |
-| Fixtures/artwork | Deterministic content and local visual resources. |
-| Explicit synthetic acceptance inputs | Constructed toolkit examples, never production UI baselines. |
+| `design/tokens.css` | Values: colors, typography, dimensions, radii, shadows and motion timing. |
+| `design/components/` | Building blocks: controls and single-purpose visual units that more than one feature block embeds, with or without domain meaning, such as a button, a status chip or an entity mark. |
+| `design/modules/<feature>.tsx` or `design/modules/<feature>/` | One feature block per file or folder. A folder's `index.tsx` is its public entry and only frame source; sibling files are internal feature parts and may import each other. Split by feature, not by page: a page can use several features, and a feature can serve several pages. |
+| `design/surfaces/<name>.tsx` | A small set of full-page or full-region layouts. Place modules and components and lay them out; introduce no new controls or visual patterns here. |
+| `design/fixtures/` | Representative content, names, times and state data, separate from visual markup. |
+| `design/art/` | Brand artwork and content images. Declare their display dimensions and a file-size budget in the consumer's asset notes; downscale images before importing them. |
 
-Keep shared components in the application's established layer. Providers invoke that renderer rather than reconstructing markup. A scene-only project needs neither `design/` nor `implementation.json`.
+Place a new asset by the first test that applies:
 
-During this compatibility window, old projects can keep components/modules/surfaces TSX, optional React kit setup, compare adapters and maps while migrating. These are old-project migration compatibility only; this repository uses one production scene track. This is not an announcement of a published breaking release.
+1. A value change goes in tokens.
+2. A visual unit that another feature block embeds goes in components. Domain meaning does not keep it out of components.
+3. A feature block with its own states goes in its owning module. Create a new module for a new feature; keep unrelated features in separate files.
+4. A layout that places several blocks side by side goes in a surface, and only when the full layout needs a frame.
+
+A visual unit used inside one module only stays in that module until a second feature block embeds it. Components mirror the application's shared component layer: a part implemented once and reused across features belongs in components on both sides. The consumer documents its shared implementation location.
+
+Fixtures and artwork support these layers; they are not additional UI layers or gallery sources.
 
 ### Chapters
 
-Scene `layer` chooses the navigation category; `board` groups chapters inside it. Omitted layer defaults to Implementation. Titles, boards and categories can change without changing scene IDs or virtual paths. Chapter-comment moves require explicit `legacyChapters`; split chapters retain unresolved comments for remapping. Independent TSX can use `gallery.json` chapters with configured source paths. Legacy chapters stay within one layer, usually 3–12 sources. Chapter warnings describe authored libraries, not runtime scene coverage.
+`design/gallery.json` groups the sources into chapters, and each chapter is one board. Every component and
+module source belongs to a chapter; surfaces join chapters once there are more than a few. A chapter is one feature
+area or one family of building blocks within one layer, usually 3 to 12 sources, with an English title that names the
+area, such as `Controls` or `Timeline`. Order chapters from general to specific, and sources within a chapter in
+reading order. Split a chapter along feature lines when it grows past about 12 sources. `adg check` warns about
+sources in no chapter and about chapters with more than 12 sources.
 
 ## Tokens
 
-Name values by role (`--surface`, `--text-secondary`, `--radius-control`), not raw value. Production styles consume the authoritative source directly or through generated output. Avoid separately maintained token copies. This repository mirrors `design/tokens.css` into `public/tokens.css` at build.
+Token names state a role, such as `--radius-control` or `--line-reading`, never their value, such as `--radius-6` or `--gray-200`. A numbered series of ordinal steps, such as chart channels, is allowed.
 
-For a Tokens board, define light values in `:root`, dark overrides in `:root[data-theme="dark"]`, required `--font-ui`, `--font-mono`, `--canvas`, `--text`, and one-line group comments. Theme variants are capture choices, not duplicate TSX frames.
+Paint in design sources and in the implementation references tokens. Literal paint is allowed only for named artwork: illustrations, sprites, canvas geometry and brand marks. Record each literal as an exact exception (file, selector and property) with a reason that names the artwork. Interaction states such as hover, focus and selection are not artwork.
 
-Use tokens for interaction states too. Literal artwork exceptions identify exact file/selector/property and artwork reason; hover/focus/selection are not artwork. Keep capture fonts/images local and document resource dimensions/budgets. Consumer checks enforce runtime styles; static TSX checks cannot prove all runtime CSS. Agree on appearance changes before token normalization when the task does not authorize them.
+Keep expressive roles in the same `design/tokens.css` that the implementation mirrors. Use one-line comments in `:root` to group the display family and scale, brand colors beyond accent, gradients, and pattern or texture image roles. Define dark overrides in the existing dark block. Use the existing motion tokens and patterns for motion personality. The [toolkit styling contract](design-toolkit.md#styling) shows the Tailwind mappings and offline image format.
+
+Normalize each literal or new value against the nearest existing token of the same kind:
+
+- A large difference gets its own role-named token.
+- A small difference gets its own token only when three or more declarations use the value. Otherwise the value takes the nearest token, and the visual change is accepted.
+
+A difference is large when:
+
+- lengths differ by more than 2px and by more than 20%;
+- colors differ by more than CIEDE2000 5 in either theme;
+- font weights differ by more than 100;
+- shadows differ in structure, or in any length beyond the length threshold.
+
+Compare radius, font size, line height, stroke and tracking as separate kinds, and compare unitless line heights at the body font size. Font families are discrete roles. Count declarations across the implementation's styles, shared styles included. `adg check` does not read implementation styles, so the consumer enforces these rules there with its own style check.
 
 ## Ownership and imports
 
-Runtime components/styles own production UI. `scene.sources: string[]` associates exact project-relative files with scenes for `--file` selection. It is neither a copied component tree nor inferred transitive dependency analysis. Index matches or misses cannot prove that other scenes may be skipped. Maintain entries when files move; use full scene coverage for final acceptance.
+- Imports go strictly downward. Modules import components. Surfaces import module feature indexes and components.
+- Components may import other components. They never import modules or surfaces.
+- Files inside one module feature folder may import each other and components. A module file never imports another feature, and a surface never imports another surface or a feature-internal file.
+- When a module needs another feature's part, move the part to components if the module embeds it inside its own structure. Compose the two blocks in a surface if they only sit side by side.
+- The defining source owns a part. Import it instead of copying its markup or creating another owner for the same part.
 
-Catalogue imports must not start services or mutate state. Static sources own only their independent content; do not import synthetic fixtures as production components. Old layered TSX keeps downward import checks during migration: components compose components, modules compose components, surfaces compose feature entries/components. Fixtures/artwork support the static graph; custom `sources` and `check.importDirection` do not define application architecture.
+By default, `sources` is `['components', 'modules', 'surfaces']`. Its order is from lower to higher layers. Custom source directory names follow the same order. For example, with `sources: ['primitives', 'features', 'surfaces']`, primitives cannot import features or surfaces, and features cannot import surfaces or other features. Only the lowest layer imports within itself.
+
+`adg check` checks resolved direct source imports against this order. It reports the importing file, the imported source and the offending layer direction. It uses the same resolved edges as the viewer's relationship graph. Imports into fixtures, artwork, tokens and other helper files are outside that graph; type-only imports removed by the build are also outside it. With `check.strictLayers` enabled, same-layer imports above the lowest layer fail the check; when it is disabled, reviewers must still resolve those dependencies during the audit below.
+
+A consumer with an intentional alternative dependency policy can disable only this lint:
+
+```js
+export default {
+  sources: ['components', 'modules', 'surfaces'],
+  check: { importDirection: false },
+};
+```
+
+Record the reason and the replacement policy in `AGENTS.md` (or the consumer's governance documentation). Frame, token, layout and source-format checks still run.
+
+Existing consumers keep `check.strictLayers` and `check.lifecycle` disabled unless they opt in. `check.singleConsumer` defaults on and can be disabled for a deliberate exception. `adg init` enables strict layers and lifecycle checks for a new project.
 
 ## Implementation counterparts
 
-`design/implementation.json` and `adg owner` are legacy migration compatibility. Preserve valid old selectors while needed; never introduce a new map for scene onboarding. No rule requires runtime UI edits to update TSX counterparts. See [implementation mappings](design-toolkit.md#implementation-mappings).
+A library with an implementation keeps every counterpart in `design/implementation.json` (or
+under the configured design root), version 1 or 2. The map is the only counterpart record:
+human documentation links to it and keeps no counterpart rows. Every production part
+has a binding unless it is proposed. A surface binds as a whole source without `part`.
+The [mapping authoring contract](design-toolkit.md#implementation-mappings)
+defines its strict schema, exact file/directory/glob selectors, defining-source parts
+and optional frame subsets. File symbols in JS/TS auto-resolve only when one exported
+declaration line matches the documented lexical rule. Use a unique literal anchor for
+non-exported or other-language symbols. No absolute line ranges are authored; line
+lookup uses export/anchor regions, including unmapped export boundaries.
 
-Before retiring Frames, enumerate exact source/frame identities and declare `sceneProvider.legacyFrames` aliases to real scenes. Do not infer by basename, frame order or appearance. Keep aliases while old URLs/comments need them. Use [comment migration](design-toolkit.md#comment-and-link-migration) before deleting mirrors.
+Update bindings with file/export/frame moves in the same change. A stale selector, locator, source, part,
+frame or part/frame mismatch is an `OWNER_*` check finding; duplicate bindings are also
+findings. Full `check --read-only --json` audits the map, exiting 1 for completed
+findings and 2 for invalid schema or incomplete execution. A library without an implementation may omit the map.
+Lookup excludes stale bindings and exposes their findings; it does not silently repair
+or pick a replacement identity.
+
+Migrate human-readable tables in small checked slices: split `file#Export` into `file`
+and `symbol`, map styles explicitly, omit `part` for inline compositions, and keep
+multi-target/frame bindings intact. Delete each migrated counterpart row from the human
+document in the same slice. Follow the [migration steps](design-toolkit.md#migrate-a-mapping-table).
+
+Feature implementation composes the counterparts of components and adds the feature's
+own layout and presentation. Its paint uses tokens only. It does not restyle a counterpart
+or redraw a visual that a component already defines. A part enters the shared component
+layer when a second feature embeds it; a shared part with a single consumer moves back to
+its feature, on both the implementation and the library side.
+An implementation visual without a library asset is a gap; see below.
+
+Declare Frame `locale` when a language-specific specimen should be discoverable with
+`owner --locale`, for example `<Frame name="ready" locale="en">`. It is an authored
+language annotation, canonicalized as BCP 47, with exact filtering and no translation
+or rendering effects. It does not justify a second frame for another language.
 
 ## States, frame names and fidelity
 
-Production states have stable scene IDs, actual runtime routes, deterministic data and repeatable actions. Cover defaults, meaningful variants and important empty/loading/error states. Declare phone scenarios when the actual form needs separate acceptance. Choose theme at capture time rather than duplicating a scenario only for color scheme.
+- Frame names are scoped to their source file. A single-part file names its states or variants without repeating the file or part name: `components/button.tsx` uses `primary`, `disabled` and `pending`.
+- A multi-part file prefixes each frame with the part: `<part>` or `<part>-<state>`. Name parts after real usage. Give each part one named function and keep source lines under 140 characters.
+- Generic component variants stay in the component source. Feature states and variants stay in their owning module. Crop part frames to their content.
+- Add a surface frame only when the full-page or full-region layout changes, such as a platform layout, a minimum viewport or a banner that changes page geometry. Use full window or region dimensions. Local control states belong to their component or module.
+- A surface preserves the intended production structure, content, order, states and layout. Use the consumer's implementation mapping and the library's visuals; reconcile detailed differences through the consumer's visual acceptance process.
+- Flex, grid, gaps, padding and placement are surface layout glue. Controls and other visuals come from components or modules; fixture data stays separate.
+- Declare frames in reading order: the default state first, then variants, states and edge cases. Declaration order is presentation order on the viewer's boards.
+- A part that sizes itself against its host (the viewport or a layer slot), such as a panel or dialog, declares a frame width at which it reaches its desktop size. Presentation never infers a host.
+- In components and modules, a narrow-viewport form is its own frame driven by props, such as a viewport width. A viewport media query alone does not produce a frame form; boards present each frame at one viewport.
 
-Providers may seed development data but must render application code/semantics. Use explicit readiness, not delays hiding races. `headers`, browser `clock` and ordered `click`/`fill`/`press`/`hover`/`waitFor` actions establish real capture states, not UI replicas.
+Frames show what the implementation renders. Explanatory diagrams, annotated specimens,
+hand-placed illustrations and flow pictures are not production frames. Put mechanism
+diagrams in `arch/` and direction explorations in `studies/`.
 
-Independent TSX frames have source-scoped stable names, default before variants/states, realistic content and tight crops. Single-part names use state; multi-part names prefix part/state. Do not add Frames solely for theme or extra locales. Static markup cannot certify a production interaction.
+Each frame shows one distinct appearance:
+
+- An element appears or disappears, the arrangement changes, or semantic paint changes.
+- Width-only reflow, truncation, wrapping, longer content and translated copy are not distinct appearances. The consumer's layout acceptance covers them, not frames.
+- A viewport frame exists only when the layout changes structure at that viewport, such as a different arrangement or solver.
+- Each source shows one representative language. Do not duplicate frames per locale.
+- Draw one frame per declared state. Draw a combination only when it shows an appearance that neither state shows alone.
+- Both themes render automatically. Do not add separate dark frames.
+
+A gap is an element without an asset, or an asset unable to express a required function or state. Extend the owning asset's props with unchanged defaults. If a new asset is required, stop implementation of that element, add and review the library asset, then continue. Report any remaining omission with its source evidence. Do not silently substitute another pattern or invent a surface-local control.
 
 ## Status and lifecycle
 
-- **Production:** real runtime states reachable through registered scenes. Failed captures remain incomplete evidence; do not substitute plausible TSX.
-- **Study:** an independent proposal, separated from current UI and awaiting selection when introducing a new direction.
-- **Synthetic:** a constructed input for toolkit acceptance, explicitly identified as such.
-- **Legacy:** old-project TSX/compare/maps retained while migrating, not a second production track here.
+A production asset is either current or proposed. There are no other states.
 
-Record approvals and exemplars with the task. Implement selected studies directly in runtime, update scenes and retire completed studies. Do not graduate studies into production TSX. Old `proposed`/lifecycle metadata remains meaningful for compatibility; it is not required on scenes and does not prove implementation status.
+- **Current**: the part has an implementation binding, and each of its frames shows a state the implementation reaches. A surface frame declares the `fixture` and `capture` that reach it, or a [reasoned capture exemption](design-toolkit.md#capture-exemptions) when a faithful capture is unavailable.
+- **Proposed**: a new frame or part under active review, marked with the Frame `proposed` property that names its review scope. It has no binding yet.
+
+Approval of a proposal starts its implementation. When it is implemented, remove the
+marker and add the binding in the same change. When its review closes without
+implementation, delete it.
+
+A frame that no longer matches its implementation is drift, not a status. Fix the
+source or the implementation in the task that found it. After the user accepts an
+implementation change that alters a mapped part's appearance, update the owning source
+in the same task.
+
+Only an implementation binding keeps a part alive. A design surface, a gallery entry or
+a specimen frame does not. When a task removes or replaces an implementation, it deletes
+or rebinds the design counterpart in the same change; a stale `OWNER_IMPLEMENTATION_MISSING`
+binding is that signal. Delete unbound, unproposed assets, abandoned alternatives and
+stale imports as soon as they appear. Do not defer retirement to cleanup rounds.
+
+Starter examples demonstrate authoring: replace or remove them when introducing real assets.
+
+Changes to tokens, components, modules and surfaces follow the [design workflow](design-toolkit.md#workflow).
+`AGENTS.md` (or the consumer's governance documentation) records owners and project-specific acceptance. Work on one surface or one cohesive library family at a time.
+
+ADG checks source structure, rendered frames, import direction and implementation bindings. Reviewers assess placement, frame admission, fidelity and image budgets, and delete assets without a binding.
 
 ## Transition ownership and lifecycle
 
-Production motion belongs to runtime handlers/styles and project tests. Exercise actual flows, including cancellation/reduced motion where relevant, and retain recordings when stills cannot prove behavior. Scene actions reach a capture state; they do not validate timing/continuity.
+Milestone 7 adds one optional [motion sidecar](design-toolkit.md#frame-transitions) beside the source owning the trigger frame. A link names frame data and introduces no TSX import. All production endpoints must be existing configured TSX frames. Paths use the configured layer order.
 
-Existing `*.motion.json` sidecars and version-2 map bindings remain for legacy migration and synthetic acceptance. Keep their IDs/references consistent without requiring a parallel static graph for runtime changes. See [frame transitions](design-toolkit.md#frame-transitions).
+| Declaring layer | Admitted edge |
+| --- | --- |
+| Component | Between two forms in its own source, for a reusable control interaction. |
+| Module | Between states of its own feature entry. A sibling internal file cannot declare edges. |
+| Surface | Between full layouts in its own source or another surface in the same project. Model cross-feature navigation here only when each layout independently qualifies as a surface frame. |
+| Tokens, artwork, fixtures, boards, studies, architecture | No production edge ownership. |
+
+Use motion tokens in both themes for every authored timing value. Add a semantic duration or easing only when the project needs that role. Keep intermediate samples generated. Additional frames still require a distinct reachable appearance.
+
+An edge without `proposed` is current. It connects current frames and names a reachable action. For projects with implementation counterparts, bind that behavior to its implementation handler or motion owner. In **version 2** of `implementation.json`, a mapping's `design` array additionally accepts `{"source":"design/surfaces/layers.tsx","transition":"workspace-show-settings"}`. This is an exact edge target, exclusive of `part` and `frames`. Existing implementation selectors, including symbols and anchors, keep their semantics. Many edges may share a handler. Version 1 remains readable with its strict schema. Upgrade the map version when adding an edge binding and set the project's ADG version requirement to ADG 0.16.0 or newer. Endpoint bindings alone cannot attest that the action exists.
+
+A proposed edge has a nonempty `proposed` review scope and can connect two current frames. Every proposed endpoint must share the edge's scope. A current edge cannot enter or leave a proposal. Approval starts implementation. Once the action exists, bind it and remove its marker in the same change, along with any graduating endpoints. Rejected proposals, removed actions and incident edges of deleted frames retire in that change. On a rename or move, update all references and the binding together and retain the edge ID for the same action. On replacement, retire the old ID. Apply the existing lifecycle opt-in to *missing* bindings. Validate declared bindings whenever a map exists. Libraries without an implementation may omit the map.
+
+**Alternatives considered.** A project-wide flow manifest splits local changes from their source. JSX callbacks and pairing by frame order cannot describe a reusable, reviewable data edge. Peer module imports would weaken feature boundaries. A board-owned graph would give a derived chapter a second authoring role. Inferring current behavior from both endpoint bindings keeps removed actions alive. The sidecar, layer rule and explicit behavior binding address these separately.
 
 ## Crop and part frames
 
-Independent/legacy inputs can retain `<Frame parent={{ source, frame, selector }}>` when extracting parts. The selector names one visible parent instance; metadata does not create an upward source import. Full both-theme `adg diff --base=<rev> --json` supplies existing-frame and parent/part evidence. Restricted/failed runs cannot certify a full structural extraction.
+Extract a part by reusing its defining component/function in the owning module or
+component source. Preserve the full parent composition and add a tightly sized Frame
+with a `parent` declaration pointing at the original instance:
 
-This classifier does not accept runtime scene changes. Use real captures/reviews and application tests for production refactors. Never create part Frames just to mirror production components.
+```tsx
+<Frame name="compact" width={320} height={48} parent={{
+  source: 'design/surfaces/home.tsx',
+  frame: 'ready',
+  selector: '[data-part="toolbar"]',
+}}>
+  <Toolbar />
+</Frame>
+```
+
+Mark that instance in the parent with `data-part="toolbar"`. The relation lives on the
+part; it is metadata and does not import the surface into a lower layer. `check` validates
+only its shape. The selector must resolve to one visible target in both revisions when
+an added part activates the declaration.
+
+Run the full both-theme gate from the project:
+
+```sh
+adg check --read-only
+adg diff --base=HEAD --json
+```
+
+Use the commit before extraction as the base. Every existing frame must keep exact
+pixels and CSS/device sizes in both themes. A new part additionally needs equal
+base/current parent target and standalone-part snapshots: element/text/resource identity,
+exact local geometry, paint, clipping/backdrop and the full token map. Its parent must
+also remain exactly identical in both themes. Device crops round outward without
+resampling. New part roots must fill their Frame and parent targets must fit inside
+their full frame.
+
+Classifier version 1 permits only configured imperceptible, stable-anchor antialiasing,
+proven edge-band external bleed and tightly budgeted same-image resampling differences.
+One isolation capture per parent target/theme attributes outside paint; interior outside
+paint stays `other`. Stable-anchor and near-anchor limits, defaults and validation are
+in the [toolkit contract](design-toolkit.md#git-frame-diff). Snapshot mismatches always
+mean `changed`, including a token edit or hidden/new element that leaves pixels unchanged.
+Unmapped additions, removals, rename candidates and size changes also need review.
+
+An unqualified, both-theme run can return `structural` for a crop/part batch. A source,
+frame or theme restriction reports partial coverage and cannot release a structural
+batch, even if its local rows pass. Read `report.json`, parent support references and
+per-theme before/after/difference images; retain them for review. A `changed` verdict
+requires the consumer's visual review process. Failed or incomplete evidence never
+supplies structural approval. Once a part exists at the chosen base, its retained
+parent declaration is inactive and exact ordinary-frame comparison applies.
 
 ## Studies
 
-Use `design/direction.md` for audience/tasks, adjectives, concept, references/anti-references, signature moves and decisions. Capture real current scenes as baseline; keep third-party images outside Git and evidence in `runs/`.
+Start direction-setting work with the project's persistent `design/direction.md` brief. Keep the audience and context, three adjectives, one visual concept or metaphor, 3–5 reference links with one takeaway each, anti-references, 2–3 signature moves, and a short current Decisions section with chosen and rejected directions and their reasons. Keep reference images outside Git and put local screenshots in the task's runs directory.
 
-Develop distinct alternatives under `design/studies/` with realistic tasks/content. Studies may vary hierarchy, composition, type and interaction model. Scoped literal paint, `<style>`, inline geometry and theme variables are allowed; scripts/events remain forbidden. Build, single-root, name and overflow checks still apply. See [direction exploration](design-toolkit.md#direction-exploration) and [study styling](design-toolkit.md#study-styling).
+Use `design/studies/` for 4–6 divergent options. Give every study a distinct position on typography voice, density, color temperature and contrast, shape language, and metaphor. Render the same 2–3 key frames from the same real fixture content. Follow the toolkit's [direction exploration workflow](design-toolkit.md#direction-exploration) for independent PNG critique, revision, and human selection through `adg review` and board comments.
 
-Default discovery adds studies when a direct TSX study exists; explicit `sources` must include studies intentionally. Render/review studies with explicit source operands so provider defaults cannot replace research selection. Retire completed studies or explicitly retain them as independent references, never production mirrors.
+Studies allow literal paint, `<style>`, arbitrary inline style properties, fractional pixel lengths, and scoped light and dark custom properties. Scripts and event attributes remain forbidden. Build, render, single-root, duplicate-name, and text and frame overflow checks still apply. Studies are excluded from the import-direction lint. The toolkit describes [study styling and offline fonts](design-toolkit.md#study-styling).
+
+With default discovery, ADG adds `studies` only when a direct `design/studies/*.tsx` file exists. An empty directory, a README or nested helpers do not enable it. Explicit `sources` lists are preserved exactly: add `studies` to such a list when the first study exists, and remove it after the last study is deleted or converted. `adg init` does not create a study or an empty studies directory.
+
+Once a direction is chosen, update the brief's Decisions section, translate the direction into expressive tokens and proposed production frames, and delete the studies. Keep routine screens on the kit.
 
 ## Signature moments
 
-Choose distinctive compositions that clarify primary tasks. Explore them in studies, preserve approved exemplars and implement them in runtime components/tokens. Old `expressive` markers remain for independent/legacy reviews without requiring matching production Frames/maps.
+Choose two or three places where the direction needs a distinctive composition. Mark their production frames with `expressive="<moment>"` using a short kebab-case name. Share the name across frames that express the same moment. Set `proposed` on new or changed frames and use the review artifact and board comments to get human approval. Clear `proposed` when the implementation and bindings graduate. Keep the expressive marker for the moment's lifetime.
+
+An expressive frame can use fractional lengths, arbitrary inline style properties and a scoped `<style>` for composition. Paint, static markup, build, bounds, motion, implementation mappings, and compare requirements continue to apply. Use the kit elsewhere.
 
 ## Adopting an existing project
 
 ### 0. Start from an existing codebase without `design/`
 
-Inspect runtime routes, component/style/token ownership, startup and fixture support. Pick one representative pilot and register a provider around the actual application. Do not redraw the app or use `adg init` just to obtain production TSX starters.
+An existing application does not need to model every screen at once. Onboard through one cohesive pilot feature or screen first:
+
+1. Run `adg init` and pin `requires` in `adg.config.mjs` to the installed ADG version. Remove the starter `example.tsx` and `fixtures/example.ts` files once pilot sources are added.
+2. Extract the application's existing palette, typography, radii, shadows and sizing into `design/tokens.css` using role names (`:root` light and `:root[data-theme="dark"]` overrides).
+3. Split the pilot UI into ADG layers using [Layers and placement](#layers-and-placement) (only units embedded by two or more features enter `design/components/`; single-feature parts stay in `design/modules/<feature>`). Keep `design/*.tsx` as static build-time specs never imported by application runtime code.
+4. Bind the pilot in `design/implementation.json` and group its sources in `design/gallery.json`. Keep `check.lifecycle: false` only while authoring the initial pilot bindings; enable `check.lifecycle: true` once the pilot passes `adg check --read-only`.
+5. Adopt the remaining stages incrementally: Stage 1 is boards, `adg check` and `adg review`; Stage 2 adds `implementation.json`, `strictLayers` and `lifecycle`; Stage 3 adds a `compare` adapter, consumer-side style/consumer/token checks and motion adoption when the repository has deterministic local fixtures.
 
 ### 1. Inventory before editing
 
-Inventory runtime states, target viewports, theme behavior and code paths. For an old library, also inventory Frames, compare/maps, URLs and comment anchors. Separate independent studies/arch/synthetic inputs from redundant production mirrors.
+Identify the actual design root, ADG configuration, declared source directories and entry surfaces. Follow imports to inventory the parts that those surfaces use. Include unlisted sources, fixture data, artwork, studies and implementation locations recorded by the consumer.
+
+For each source, record its parts, frames, current layer and owner, direct and transitive consumers, and known implementation mapping. Note missing mappings as unknown. Inventory image dimensions and budgets, declared states, reviewed renders and known implementation gaps. The viewer's Uses / Used by lists and `GET /relationships` can help trace the graph.
+
+Version 0.5.0 adds modules to default discovery. Projects with an explicit `sources` list retain that list. Inspect an existing `modules/` directory before adopting the default: top-level TSX files there become frame sources and need a default frame renderer. Move data-only helpers to their supporting directories in a later review batch.
 
 ### 2. Run a read-only audit
 
+Use the project's installed or chosen toolkit version from inside the consumer:
+
 ```sh
-adg scene list --json
-adg scene check <pilot-id> --theme=both --json
-adg check --read-only --json
-adg comments migrate --json
+adg check --read-only
+# Narrow the same checks to one source when reviewing a finding:
+adg check modules/example --read-only
 ```
 
-Full `adg check` retains source checks and adds both-theme `data.sceneChecks` in provider projects. Explicit source selections preserve independent static checks. List findings as `File | Problem | Suggested fix`, including failed scene/stage and unverified behavior. Comment migration requires explicit aliases and defaults to read-only; it never infers missing mappings.
+`--read-only` skips generated type declarations and build files. It keeps import, frame and theme checks. During this audit, do not edit configuration, move sources, rename frames, change implementation code or delete assets. Review existing renders; if new captures are needed, render a disposable copy outside the consumer checkout and state which copy was inspected.
+
+Audit checklist:
+
+- Placement: values in tokens, building blocks embedded by more than one feature block in components, feature blocks in their own modules, and only layout glue in surfaces. Look for page-named modules that combine unrelated features, components that only one module uses, and feature folders that expose internal files.
+- Feature folders: keep one feature's files together, expose only `index.tsx` to surfaces, and test a new visual unit against the folder's feature boundary before promoting it to components.
+- Dependencies: upward source imports, module-to-module and surface-to-surface imports, copied markup, helper files that hide an upward or same-layer dependency, and type-only imports that cross ownership boundaries. Confirm that reuse preserves the defining owner.
+- Shared parts: consumers are counted per source file, so every export in one file shares one verdict. The consumers are the nearest module or surface source files that import the component directly or through other components; a lowest-layer export reached by fewer than two distinct higher-layer sources is a warning. Move it back to its feature unless a second feature consumer is planned.
+- Frames: duplicate state coverage across layers, module states represented only by surface frames, missing required variants, width-only or locale-only duplicates, needless full-page permutations, explanatory diagrams, incorrect crop sizes and separate dark frames.
+- Names: repeated file/part prefixes in a single-part source, missing part prefixes in a multi-part source, unclear part ownership, unnamed reusable parts and lines over 140 characters.
+- Fidelity and gaps: altered content or order, surface-local visuals, assets with insufficient props, missing elements and stale implementation mappings. Distinguish source evidence from an unobserved implementation.
+- Lifecycle: parts without an implementation binding, frames the implementation cannot reach, proposals without an active review, abandoned alternatives and studies left after a direction was selected. A design surface does not count as a consumer.
+- Tokens: value-named tokens, literal paint outside named artwork, and values a small step from an existing token that fewer than three declarations use.
+- Implementation: literal paint in implementation styles, shared exports with one feature consumer, feature styles that restyle shared visuals, and modules over about 400 lines. Report counts.
+- Supporting data: fixture content embedded in markup, duplicate fixture records, oversized artwork, missing display dimensions and unspecified image budgets.
+- Local process: an identifiable reviewer, approval state, mapping location and acceptance procedure. Missing evidence stays an explicit finding.
+
+Report findings with these columns. Include the relevant frame, export, import target or source line in the problem; suggest a specific next edit without doing it during the audit.
+
+| File | Problem | Suggested fix |
+| --- | --- | --- |
+| `design/components/toolbar.tsx` | Imports `modules/search.tsx`, an upward source dependency. | Move feature composition into the search module and keep the generic toolbar in components. |
+| `design/modules/profile.tsx` | Single-part frames repeat the `profile-` prefix. | Rename frames to their states and update the consumer's references in the same batch. |
+| `design/surfaces/settings.tsx` | An inline control has no mapped library asset. | Add or extend its owning component/module, review it, then compose it here. |
+| `design/modules/unused.tsx` | No implementation binding; only a design surface imports it. | Bind it to its implementation counterpart, or delete it with its surface usage. |
+
+Include the audited scope and the commands actually run, with their results. Report confirmed violations separately from missing evidence when the consumer's review protocol requires that distinction. Record ownership, fidelity and lifecycle findings from the manual audit alongside automated results.
 
 ### 3. Govern in check-decided steps
 
-1. Register stable runtime scene IDs, deterministic setup and accurate `scene.sources`.
-2. Check/render pilots in both themes and phone forms; exercise real interactions.
-3. Add exact `legacyFrames: [{ source, frame, scene }]` aliases for retired Frames. Inspect comment migration before `--apply`.
-4. Verify old links/migrated frame anchors. Legacy element threads are preserved and skipped with `element-requires-remap` even with a frame alias; retain them for explicit remapping. Keep necessary aliases and skipped/unmapped discussions.
-5. Retire redundant production TSX, compare adapters and maps only after replacement evidence and preserved discussions are verified. Retain independent assets and old-project compatibility as needed.
+Audit `MOTION_SOURCE_CSS` warnings before enabling `check.strictMotion: true`. This flag defaults to false and covers active CSS motion and dormant timing declarations in sources. Repair authored sidecar errors independently of the flag.
 
-No mass TSX redraw or fresh map is a prerequisite. Name/service migration is separate from scene/comment migration.
+Enforcement comes first, so that checks decide the remaining work. Each step runs to completion in one agent turn: commit per batch with the cheap checks, run the full validation once at the end, and stop early only for a decision that belongs to the user, such as a visual direction or an appearance change that has not been approved.
+
+1. Enforce. Add the [implementation checks](#4-add-implementation-checks) with exact exception lists and tests, and run them and `adg check` from the project's check script. Current violations form the burn-down list. Enable `check.strictLayers` when Placement clears its findings and `check.lifecycle` when Lifecycle does, so that `adg check` keeps passing.
+2. Placement. Agree on feature owners and naming from the inventory. Move single-consumer shared parts back to their features on both the implementation and library sides, promote a part when a second feature embeds it, and split modules over about 400 lines into feature folders. Preserve part defaults while adding missing capabilities.
+3. Tokens. Normalize literals under [Tokens](#tokens), with a decision table of value, nearest token, difference, uses and decision. The user approves appearance changes once, up front. The report then lists the changed scenarios and the compare review list instead of screenshots.
+4. Lifecycle. Bind every part, remove assets without a binding, and delete or convert completed studies.
+5. Close. Run `npm run check` and `npm run build`, exercise each affected acceptance scenario once, and use `adg compare` on the affected frames as a review list under the [Home verification rule](https://github.com/whzxc/home/blob/main/agents/global.md#verification).
+
+A move, frame rename or extraction includes all affected imports, captures and mapping references in the same batch. Keep new visual proposals in their own review scope rather than mixing them into a structural migration. When a step needs a toolkit change, stop and report a reproduction to the ADG maintainers instead of patching or vendoring ADG; resume once a release fixes it and the project raises `requires`.
+
+Pitfalls seen in practice:
+
+- A rule that a check can satisfy by relocation. A layout-only rule for feature styles moved feature visuals into the shared layer; state the rule's purpose and its allowed form.
+- Literals wrapped in value-named or single-use tokens to pass a literal check.
+- A module and the surface that composes it counted as two consumers of one shared part.
+- Hover, focus or selection paint recorded as an artwork exception.
+- Cleanup started before the checks exist, or check-decided work split into several review rounds.
+- Compare missing or extra counts read as regressions without the same counts at the pre-change commit.
 
 ### 4. Add implementation checks
 
-Use repository checks for runtime tokens/styles, accessibility, state/data and interactions. Scene checks prove capturability, not all behavior or visual quality. Inspect PNGs/HTML and motion evidence where needed. Old-project compare may remain temporarily with its migration-only purpose explicit.
+`adg check` covers the design sources. The consumer adds three checks on its implementation, each with exact exceptions and tests:
+
+- Literal paint: paint properties (color, background, border, radius, shadow, font, line height, letter spacing, fill and stroke) reference tokens. An exception records the file, selector and property, with a reason that names the artwork.
+- Shared consumers: each export of the shared component location has at least two feature consumers. Count each feature directory once, follow re-exports and shared-to-shared imports, and ignore tests and type-only imports. An export with one consumer moves back to its feature.
+- Tokens: names state a role, and small differences follow the [Tokens](#tokens) thresholds and use counts.
+
+[ARC](https://github.com/whzxc/agent-remote-control) implements these checks in `tooling/check-ui-styles.mjs`, `tooling/check-ui-consumers.mjs`, `tooling/check-ui-tokens.mjs` and `tooling/token-distance.mjs`, with tests in `tests/ui-style-policy.test.mjs`. Adapt their paths and feature mapping rather than importing them.
 
 ### 5. Document locally
 
-Keep project agent instructions short: provider/config, runtime/token ownership, scene commands, theme/viewports and exact exceptions. Link public rules; identify independent/synthetic and remaining legacy scope. Remove guidance requiring TSX/map synchronization for every business UI edit.
+Keep code, configuration, and machine-readable files authoritative (`design/tokens.css`, `design/*.tsx`, `design/implementation.json`, `design/motion-patterns.json`, and `adg.config.*`). Projects do not need a separate `docs/design.md` prose file unless they choose to maintain one; record non-codeable local boundaries concisely in `AGENTS.md`:
+
+- Supported platforms, viewports, and locales for review.
+- Any deliberate policy exception, artwork exception, or import-lint opt-out, plus image display dimensions and file-size budgets.
+- Implementation style/consumer/token checks and their exact exception lists.
+- Links to these rules and the [toolkit contract](design-toolkit.md), the required `adg check` and implementation check commands before a commit, and the minimum ADG version.
+- Review batch scope, proposer/reviewer responsibilities, and approval/visual acceptance procedures.
+
+Every implementation counterpart lives exclusively in `design/implementation.json`—never duplicate counterpart rows or mirror declared forms in prose. Link this toolkit standard instead of copying its generic rules into consumer repositories.
 
 ## Adopting motion
 
-Inventory runtime motion and token/pattern roles. Verify a real pilot flow and cancellation/reduced motion before broadening coverage. Keep behavior changes within authorization. `design/motion-patterns.json` may remain authoritative role inventory; static transition coverage is compatibility evidence, not a requirement for parallel production Frames.
+1. **Inventory (design only).** Run `adg motion --coverage` from the consumer root. Map a small shared scale to motion roles. Use durations such as fast, base, slow and loop, easings such as standard, enter, exit and linear, and distance and scale steps where used. Follow the [Tokens rules](#tokens). Put product meaning in pattern names.
+
+   Snap a runtime literal to the nearest existing step in design only if it preserves the effect's character. The literal must lie within the scale's range, the step must change the runtime duration by no more than about 25%, and the easing must stay in the same family. For each snapped value, record the site, runtime value and chosen design value as a round-3 gap. If any condition fails, add a shared step named for its position in the scale and map the site exactly.
+
+   Declare patterns and variants in `design/motion-patterns.json` and use their standard consumer mappings for in-scope sites. Record non-motion sites with an exact locator and a reason in that same file. Record effects outside ADG's scope, such as native Go or AppKit window effects, in `AGENTS.md` (or an optional local design doc if the project maintains one). Keep unused built-ins grouped on the Tokens board. This round is done when coverage reports zero unscanned files, zero unmapped implementation sites, and zero ADG defaults for roles the project uses.
+2. **One pilot flow.** Pick a frequent, contained interaction with a stable anchor. Compare its frames against the implementation and sync any design-source drift before authoring the flow. Keep the flow within one screen composition. Author the states and edges, name each edge for the action the user takes, and declare the flow's anchor and ends. Give each state a next action, a reset path, or a declared end. Bind the current edges to their implementation owners and enable `check.strictMotion`. This round is done when `adg check` is clean and the flow plays end to end on the Playable board.
+3. **Runtime alignment.** List the implementation gaps exposed by the flow and bring them to the project owner. This round is done when the owner has reviewed the gaps and any approved runtime changes have been implemented and verified. Begin runtime changes only after the owner approves them.
+
+See the [motion patterns, transitions and flow syntax](design-toolkit.md#frame-transitions).
 
 ## Architecture assets
 
-Keep Mermaid `.mmd` diagrams under configured project-root `arch/`, with one `default` frame each. Same-basename `.md` notes hold explanation/owners/status. Validate owner paths and review freshness when code changes. Configured TSX architecture inputs also remain independent of production UI. See [architecture sources](design-toolkit.md#architecture-sources).
+Keep one Mermaid diagram per `.mmd` file in the configured project-root `arch`
+directory. Each has one `default` frame. An optional same-basename `.md` records an
+English review note, `owners` mapping to existing project files/globs and a status.
+Keep explanation in that note and preserve the diagram as the structural source.
+
+Use the toolkit's phase/mark vocabulary and project tokens. Architecture assets follow
+the [design workflow](design-toolkit.md#workflow) and its HTML handoff. Check mapped
+diagrams against changes to their owning code paths. ADG checks that owners match files
+and leaves semantic freshness to reviewers.
+
+Architecture is a separate `arch` gallery layer with no source imports. Internal
+layer conventions such as a consumer's L0 system map, L1 components and L2 mechanisms
+belong to that consumer's documentation and directory structure. ADG imposes no such
+hierarchy. See [architecture sources](design-toolkit.md#architecture-sources) for the
+format, sidecar grammar and commands.

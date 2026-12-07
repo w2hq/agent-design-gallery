@@ -1,7 +1,7 @@
 {
   "groups": [
-    {"title": "信号", "assets": ["components/signal.tsx"]},
-    {"title": "观测", "assets": ["modules/observation.tsx"]},
-    {"title": "监测站", "assets": ["surfaces/station.tsx"]}
+    {"title": "Signals", "assets": ["components/signal.tsx"]},
+    {"title": "Observations", "assets": ["modules/observation.tsx"]},
+    {"title": "Station", "assets": ["surfaces/station.tsx"]}
   ]
 }

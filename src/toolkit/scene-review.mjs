@@ -11,7 +11,6 @@ const statuses = ['added', 'removed', 'changed', 'unchanged', 'viewport-changed'
 const encoded = png => png ? 'data:image/png;base64,' + png.toString('base64') : null;
 const size = scene => scene ? { width: scene.width, height: scene.height } : null;
 
-// PNG 数据在空白页中本地解码；不读取业务页面的画布。
 function pixelComparison(timeout, signal) {
   let browser, context, page, closed = false;
   return {
@@ -21,23 +20,23 @@ function pixelComparison(timeout, signal) {
           const { chromium } = await import('playwright');
           browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
         }
-        if (closed) { await browser.close(); throw new Error('像素比较已关闭'); }
+        if (closed) { await browser.close(); throw new Error('Pixel comparison is closed'); }
         context ??= await browser.newContext();
-        if (closed) { await context.close(); throw new Error('像素比较已关闭'); }
+        if (closed) { await context.close(); throw new Error('Pixel comparison is closed'); }
         page ??= await context.newPage();
         const compare = await page.evaluateHandle(pixelComparator);
         try { return await page.evaluate(imageDifference, { before, after, compare }); }
         finally { await compare.dispose(); }
-      }, timeout, '场景像素比较', signal);
+      }, timeout, 'Compare scene pixels', signal);
     },
     async close() {
       closed = true;
       const errors = [];
-      try { await sceneDeadline(() => context?.close(), timeout, '关闭像素比较上下文'); }
+      try { await sceneDeadline(() => context?.close(), timeout, 'Close pixel comparison context'); }
       catch (error) { errors.push(error); }
-      try { await sceneDeadline(() => browser?.close(), timeout, '关闭像素比较浏览器'); }
+      try { await sceneDeadline(() => browser?.close(), timeout, 'Close pixel comparison browser'); }
       catch (error) { errors.push(error); }
-      if (errors.length) throw new AggregateError(errors, '像素比较清理失败');
+      if (errors.length) throw new AggregateError(errors, 'Pixel comparison cleanup failed');
     },
   };
 }
@@ -57,25 +56,25 @@ async function writeReport(data, images) {
 }
 
 export async function sceneReview(config, ids = [], options = {}) {
-  const themes = resolveThemes(options.theme ?? 'both');
-  if (options.exact) throw new CliError('USAGE_INVALID', '场景评审不支持 --exact');
+  const themes = resolveThemes(options.theme ?? 'system');
+  if (options.exact) throw new CliError('USAGE_INVALID', 'Scene review does not support --exact.');
   if (options.format !== undefined && options.format !== 'html')
-    throw new CliError('USAGE_INVALID', '场景评审只支持离线 HTML（--format=html）');
+    throw new CliError('USAGE_INVALID', 'Scene review supports offline HTML (--format=html).');
   if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id.trim()))
-    throw new CliError('USAGE_INVALID', '请提供有效的场景 ID 列表');
+    throw new CliError('USAGE_INVALID', 'Provide a valid list of scene IDs.');
   if (options.layer !== undefined && (!Array.isArray(options.layer) || options.layer.some(layer =>
     typeof layer !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(layer))))
-    throw new CliError('USAGE_INVALID', '请提供有效的场景分类列表');
+    throw new CliError('USAGE_INVALID', 'Provide a valid list of scene categories.');
   for (const field of ['base', 'head']) if (options[field] !== undefined && (typeof options[field] !== 'string' || !options[field].trim()))
-    throw new CliError('USAGE_INVALID', '--' + field + ' 必须是有效的 Git 修订');
+    throw new CliError('USAGE_INVALID', '--' + field + ' must be a Git revision.');
   const timeout = options.timeout ?? 30_000, installTimeout = options.installTimeout ?? 120_000;
   if (![timeout, installTimeout].every(value => Number.isSafeInteger(value) && value > 0 && value <= 2_147_483_647))
-    throw new CliError('USAGE_INVALID', 'timeout 和 installTimeout 必须是有效的正整数毫秒数');
+    throw new CliError('USAGE_INVALID', 'Set timeout and installTimeout to positive integers in milliseconds.');
   const destination = path.resolve(config.root, options.out ?? options['out-dir'] ?? path.join(config.output, 'scene-review'));
   const htmlPath = /\.html?$/i.test(destination) ? destination : path.join(destination, 'index.html');
   const warnings = [], started = performance.now();
   const controller = new AbortController();
-  const abort = signal => controller.abort(new Error('场景评审收到取消信号：' + signal));
+  const abort = signal => controller.abort(new Error('Scene review cancelled by ' + signal));
   const onInterrupt = () => abort('SIGINT'), onTerminate = () => abort('SIGTERM');
   process.once('SIGINT', onInterrupt); process.once('SIGTERM', onTerminate);
   const images = new Map(), assetDirectory = 'scene-review-images-' + randomUUID();
@@ -92,7 +91,7 @@ export async function sceneReview(config, ids = [], options = {}) {
     mode: options.base === undefined ? 'selection' : 'comparison', complete: true,
     base: options.base === undefined ? null : { rev: options.base, sha: null },
     current: options.head === undefined ? { kind: 'working_tree', head: null } : { kind: 'revision', rev: options.head, sha: null },
-    selection: [...new Set(ids)], themes, theme: options.theme ?? 'both',
+    selection: [...new Set(ids)], themes, theme: options.theme ?? 'system',
     generatedAt: new Date().toISOString(), counts: Object.fromEntries(statuses.map(status => [status, 0])),
     scenes: [], comparisons: [], failures: [] };
   const resources = [], comparison = pixelComparison(timeout, controller.signal);
@@ -111,7 +110,7 @@ export async function sceneReview(config, ids = [], options = {}) {
         Object.assign(side === 'before' ? data.base : data.current, { sha: view.sha, dependencies: view.dependencies });
         if (side === 'after') data.current.head = view.sha;
       } else {
-        if (!config.sceneProvider) throw new Error('当前项目没有 sceneProvider，无法捕获场景');
+        if (!config.sceneProvider) throw new Error('The working project has no sceneProvider.');
         view = await openWorkingScene(config, { timeout, signal: controller.signal });
       }
       resources.push({ side, close: () => view.close() });
@@ -125,18 +124,18 @@ export async function sceneReview(config, ids = [], options = {}) {
     const newScenes = new Map((after?.scenes ?? []).map(scene => [scene.id, scene]));
     const candidates = ids.length ? [...new Set(ids)] : [...new Set([...oldScenes.keys(), ...newScenes.keys()])];
     const selected = candidates.filter(id => !oldScenes.has(id) && !newScenes.has(id) || !options.layer?.length ||
-      [oldScenes.get(id), newScenes.get(id)].some(scene => scene && options.layer.includes(scene.layer ?? 'implementation')));
+      [oldScenes.get(id), newScenes.get(id)].some(scene => scene && options.layer.includes(scene.layer)));
     data.selection = selected;
-    if (!selected.length && !data.failures.length) warnings.push({ code: 'SCENE_SELECTION_EMPTY', message: '选集没有场景', next: [] });
+    if (!selected.length && !data.failures.length) warnings.push({ code: 'SCENE_SELECTION_EMPTY', message: 'The selection is empty.', next: [] });
     for (const id of selected) {
       controller.signal.throwIfAborted();
       const old = oldScenes.get(id), current = newScenes.get(id);
-      const classification = { before: old ? { layer: old.layer ?? 'implementation', board: old.board } : null,
-        after: current ? { layer: current.layer ?? 'implementation', board: current.board } : null };
+      const classification = { before: old ? { layer: old.layer, board: old.board } : null,
+        after: current ? { layer: current.layer, board: current.board } : null };
       const summary = { id, title: current?.title ?? old?.title ?? id, classification, status: null, themes: [] };
       data.scenes.push(summary);
       if (!old && !current && after && (options.base === undefined || before))
-        failure('selection', 'select', new Error('找不到场景：' + id), { id });
+        failure('selection', 'select', new Error('Unknown scene: ' + id), { id });
       for (const theme of themes) {
         const row = { id, title: summary.title, classification, theme, status: null, beforeSize: size(old), afterSize: size(current),
           images: { before: null, after: null, difference: null }, pixels: null };
@@ -150,7 +149,7 @@ export async function sceneReview(config, ids = [], options = {}) {
         if (captureFailed) row.status = 'failed';
         else if (!after || options.base !== undefined && !before || !old && !current) {
           row.status = 'not-comparable';
-          row.reason = '一侧场景目录不可用或选集不存在，不能推断新增或删除';
+          row.reason = 'A scene catalogue or selection is unavailable. Addition and removal status is unknown.';
           data.complete = false;
         } else if (options.base === undefined) row.status = 'selected';
         else if (!old) row.status = 'added';
@@ -179,6 +178,6 @@ export async function sceneReview(config, ids = [], options = {}) {
   }
   data.generationMs = performance.now() - started;
   try { await writeReport(data, images); } catch (error) { failure('report', 'write', error); }
-  if (!data.complete) throw new CliError('RENDER_FAILED', '场景评审不完整，请检查报告中的错误详情', { data, warnings });
+  if (!data.complete) throw new CliError('RENDER_FAILED', 'Scene review is incomplete. See the report for errors.', { data, warnings });
   return { data, warnings };
 }

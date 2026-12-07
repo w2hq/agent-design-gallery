@@ -12,7 +12,7 @@ export function commentElement(elements, hit, deepest = false) {
 
 export function placeComment({ source = null, frame = null, layer = null, chapter = null, box,
   frameBox = null, element = null, owner = null, label, scene = null }, point) {
-  scene ??= /(?:^|\/)implementation\/([a-z0-9][a-z0-9._-]{0,95})\.scene$/.exec(source ?? '')?.[1] ?? null;
+  scene ??= /^scenes\/([a-z0-9][a-z0-9._-]{0,95})\.scene$/.exec(source ?? '')?.[1] ?? null;
   if (scene) { element = null; frame = scene; box = frameBox ?? box; }
   const kind = scene ? 'scene' : element ? 'element' : frame ? 'frame' : source ? 'source' : 'chapter';
   const tag = element?.tag ?? null, text = element?.commentText ?? element?.text ?? null;

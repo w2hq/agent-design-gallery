@@ -7,7 +7,7 @@
   }],
   "edges": [{
     "id": "receive-observation",
-    "label": "接收观测",
+    "label": "Receive observation",
     "from": {"source": "design/modules/observation.tsx", "frame": "ready"},
     "to": {"source": "design/modules/observation.tsx", "frame": "received"},
     "trigger": {"on": "click", "target": {"anchor": "receive"}},
