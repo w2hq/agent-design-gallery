@@ -123,6 +123,8 @@ Author frame-to-frame transitions declaratively in design sources alongside `des
 
 A full project check with a provider also captures scenes in both themes and attaches `data.sceneChecks`. Source findings and scene failures both affect the result. Explicit source operands and scoped source, motion or impact checks keep their declared scope.
 
+When changing a check, run it on real consumer repositories with both a compliant and a violating sample before landing; a clean repository alone leaves missed violations and false positives untested. Validate inputs assigned at runtime, such as `compare.port: 0`, separately from their static shape.
+
 #### Scene review
 
 ```sh
