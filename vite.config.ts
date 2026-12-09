@@ -5,7 +5,10 @@ const ignorePatterns = [
   '!**/',
   '!/{src,public,tooling}/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}',
   '!/vite.config.ts',
-  '/{.github,assets,design,docs,fixtures,output,skills}/',
+  '!/adg.config.ts',
+  '!/fixtures/*.ts',
+  '!/fixtures/**/adg.config.ts',
+  '/{.github,assets,design,docs,output,skills}/',
 ];
 
 export default defineConfig({
@@ -17,6 +20,6 @@ export default defineConfig({
   },
   lint: {
     ignorePatterns,
-    options: { typeAware: false, typeCheck: false },
+    options: { typeAware: true, typeCheck: true },
   },
 });

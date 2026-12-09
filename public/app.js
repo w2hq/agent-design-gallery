@@ -793,6 +793,7 @@ function renderFrameView() {
       }
     : null;
   const frames = frameReferences();
+  const card = cards.card.bind(cards);
   if (frameFilter === 'recent') {
     const scope = manifest?.scope;
     const inScope = (source, frame, chapter) =>
@@ -802,11 +803,11 @@ function renderFrameView() {
         (scopeKind(scope) === 'group' &&
           (chapter ?? source.split('/').slice(0, -1).join('/')) === scopeTarget(scope)) ||
         (scopeKind(scope) === 'layer' && source.split('/')[0] === scopeTarget(scope)));
-    recentFilter.render(viewContent, { relative: designSource, frames, inScope, card: cards.card });
+    recentFilter.render(viewContent, { relative: designSource, frames, inScope, card });
   } else {
     const flows = prototypeFlows(manifest?.motionEdges ?? [], frames, designSource);
     if (flows.length) {
-      renderPrototype(viewContent, flows, frames, { card: cards.card, play: startFramePlayer, title: assetTitle });
+      renderPrototype(viewContent, flows, frames, { card, play: startFramePlayer, title: assetTitle });
       const target = pendingFlow && viewContent.querySelector('[data-flow-key="' + CSS.escape(pendingFlow) + '"]');
       if (target)
         requestAnimationFrame(() => {
@@ -2444,7 +2445,7 @@ async function applyManifest(data, force = false) {
           if (a.onlyFrame && !entry.parts.some(part => part.name === a.onlyFrame))
             throw Error(`Frame ${a.onlyFrame} does not exist in ${a.path}.`);
           Object.assign(a, { hash: entry.hash, version: entry.version });
-          persistSource(entry, versionTheme);
+          void persistSource(entry, versionTheme);
           keepSource(sourceKey(entry, versionTheme, data.directory), entry);
         }
         const metadata = measuredMetadata(entry);
@@ -2852,7 +2853,7 @@ if ((tokenManifest || manifest) && !isUnauthorized()) {
   events.addEventListener('comments', refreshComments);
   let connectedOnce = false;
   events.addEventListener('open', () => {
-    refreshComments();
+    void refreshComments();
     if (connectedOnce) void refresh();
     connectedOnce = true;
   });
@@ -2943,7 +2944,7 @@ document.addEventListener('keydown', e => {
   viewport.focus({ preventScroll: true });
 });
 
-initSwitcher();
+void initSwitcher();
 
 $('#token-list-toggle').onclick = () => {
   $('#more-menu').hidePopover();

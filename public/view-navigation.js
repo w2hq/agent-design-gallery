@@ -270,7 +270,7 @@ export function renderRelationships(relationships, source, focusRelated) {
       directories.get(directory).push(entry);
     }
     const nodes = [];
-    for (const directory of [...directories.keys()].sort().reverse()) {
+    for (const directory of [...directories.keys()].sort((a, b) => (b < a ? -1 : Number(b > a)))) {
       const group = document.createElement('section'),
         heading = document.createElement('h5');
       heading.className = 'relationship-directory';

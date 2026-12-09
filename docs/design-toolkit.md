@@ -118,7 +118,7 @@ Scope study CSS inside `<style>` under the frame's single root (`[data-theme="li
 
 ## Frame transitions
 
-Author frame-to-frame transitions declaratively in design sources alongside `design/motion-patterns.json` (`adg check --transitions`, `adg motion --coverage`, `adg inspect --transition=<id>`). CSS motion in existing frames warns by default; `check.strictMotion: true` enforces motion coverage and pattern registration. See `src/toolkit/motion.mjs` and `adg motion --help` for schema details.
+Author frame-to-frame transitions declaratively in design sources alongside `design/motion-patterns.json` (`adg check --transitions`, `adg motion --coverage`, `adg inspect --transition=<id>`). CSS motion in existing frames warns by default; `check.strictMotion: true` enforces motion coverage and pattern registration. See `src/toolkit/motion.ts` and `adg motion --help` for schema details.
 
 ## Check
 

@@ -10,3 +10,5 @@ output/
 **/.adg/
 /public/tokens.css
 /public/favicon.svg
+
+/dist/

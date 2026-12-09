@@ -1,0 +1,39 @@
+import { loadConfig } from './config.ts';
+import type { Theme } from './theme.ts';
+import type { NormalizedSceneProvider } from './scene-provider.ts';
+import { managedSceneCapture, sceneError } from './scene-revision.ts';
+
+type Request = { id: number } & (
+  | { operation: 'init'; root: string; timeout: number }
+  | { operation: 'capture'; scene: string; theme: Theme }
+  | { operation: 'close' }
+);
+let provider: NormalizedSceneProvider | undefined;
+let capture: Awaited<ReturnType<typeof managedSceneCapture>> | undefined;
+process.on('message', async (request: Request) => {
+  const { id } = request;
+  try {
+    let value;
+    if (request.operation === 'init') {
+      const config = await loadConfig(request.root, {
+        discover: false,
+        checkVersion: false,
+        fresh: true,
+        sceneRuntime: true,
+      });
+      provider = config.sceneProvider;
+      if (!provider) throw new Error('The project snapshot has no sceneProvider');
+      capture = await managedSceneCapture(provider, request.timeout);
+      value = provider.scenes;
+    } else if (request.operation === 'capture') {
+      if (!capture || !provider) throw new Error('The scene worker has not been initialized.');
+      const scene = provider.scenes.find(scene => scene.id === request.scene);
+      if (!scene) throw new Error('Scene missing from the project snapshot: ' + request.scene);
+      value = (await capture.capture(scene, request.theme)).toString('base64');
+    } else if (request.operation === 'close') await capture?.close();
+    else throw new Error('Unknown scene worker operation.');
+    process.send?.({ id, value });
+  } catch (error) {
+    process.send?.({ id, error: sceneError(error) });
+  }
+});

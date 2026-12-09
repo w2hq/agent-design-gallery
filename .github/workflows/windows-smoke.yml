@@ -23,7 +23,7 @@ jobs:
         working-directory: fixtures/windows-motion-smoke
         shell: pwsh
         run: |
-          $result = node ../../src/cli.mjs check --read-only --transitions --json
+          $result = node ../../src/cli.ts check --read-only --transitions --json
           Write-Output $result
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $data = ($result | ConvertFrom-Json).data

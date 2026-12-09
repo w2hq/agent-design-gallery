@@ -1,6 +1,6 @@
 # Agent CLI interface
 
-Schema version 2 contract for `adg --json`. Run `adg <command> --help --json` for live flags and inspect `src/cli-output.mjs` / `src/toolkit/inspect.d.ts` for exact TypeScript/JS field definitions. See [design-toolkit.md](design-toolkit.md) for authoring and workflow rules.
+Schema version 2 contract for `adg --json`. Run `adg <command> --help --json` for live flags and inspect `src/cli-output.ts` / `src/toolkit/inspect.d.ts` for exact TypeScript/JS field definitions. See [design-toolkit.md](design-toolkit.md) for authoring and workflow rules.
 
 ## Output discipline
 

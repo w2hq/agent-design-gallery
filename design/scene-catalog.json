@@ -21,7 +21,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -32,8 +32,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/board.mjs",
-        "src/server.mjs"
+        "src/boards/board.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -58,7 +58,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -70,7 +70,7 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "public/view-navigation.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -102,7 +102,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -114,7 +114,7 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "public/view-navigation.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -146,7 +146,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -158,7 +158,7 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "public/view-navigation.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -188,7 +188,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -200,7 +200,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -226,7 +226,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -237,8 +237,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/board.mjs",
-        "src/server.mjs"
+        "src/boards/board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -268,7 +268,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -280,7 +280,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -310,7 +310,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -321,7 +321,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -354,7 +354,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -365,7 +365,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -394,7 +394,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -405,7 +405,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -434,7 +434,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -445,7 +445,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -478,7 +478,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -489,7 +489,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -516,7 +516,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -527,7 +527,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -557,7 +557,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -568,7 +568,7 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.mjs"
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -595,7 +595,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -610,8 +610,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -638,7 +638,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -650,8 +650,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-recent.mjs",
-        "src/server.mjs"
+        "src/server-recent.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -688,7 +688,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -700,8 +700,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-recent.mjs",
-        "src/server.mjs"
+        "src/server-recent.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -732,7 +732,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -748,8 +748,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -780,7 +780,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -796,8 +796,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -834,7 +834,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -850,8 +850,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -885,7 +885,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -901,8 +901,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -933,7 +933,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -949,8 +949,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -987,7 +987,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1003,8 +1003,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1041,7 +1041,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1057,8 +1057,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1089,7 +1089,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1105,8 +1105,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1140,7 +1140,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1156,8 +1156,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/comments.mjs",
-        "src/server.mjs"
+        "src/comments.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1183,7 +1183,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1196,9 +1196,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1232,7 +1232,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1246,9 +1246,9 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "public/view-navigation.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1288,7 +1288,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1301,9 +1301,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1334,7 +1334,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1348,9 +1348,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1378,7 +1378,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1391,9 +1391,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1425,7 +1425,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1438,9 +1438,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1475,7 +1475,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1488,9 +1488,9 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/boards/motion-board.mjs",
-        "src/boards/token-board.mjs",
-        "src/server.mjs"
+        "src/boards/motion-board.ts",
+        "src/boards/token-board.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1524,7 +1524,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1539,8 +1539,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1577,7 +1577,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1592,8 +1592,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1630,7 +1630,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1645,8 +1645,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "modules"
     },
@@ -1695,7 +1695,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1710,8 +1710,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1772,7 +1772,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1787,8 +1787,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1831,7 +1831,7 @@
         "fixtures/ui-project/design/modules/observation.motion.json",
         "fixtures/ui-project/design/modules/observation.tsx",
         "fixtures/ui-project/design/surfaces/station.tsx",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/ui-scenes.ts",
         "public/app.js",
         "public/assets.js",
         "public/boards.js",
@@ -1846,8 +1846,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server-motion.mjs",
-        "src/server.mjs"
+        "src/server-motion.ts",
+        "src/server.ts"
       ],
       "layer": "surfaces"
     },
@@ -1863,9 +1863,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -1876,7 +1876,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -1893,9 +1893,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -1906,7 +1906,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -1929,9 +1929,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -1942,7 +1942,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -1965,9 +1965,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -1978,7 +1978,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -1994,9 +1994,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2007,7 +2007,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2023,9 +2023,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2036,7 +2036,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2056,9 +2056,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2070,7 +2070,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -2091,9 +2091,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2104,7 +2104,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -2130,9 +2130,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2143,7 +2143,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -2169,9 +2169,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2183,7 +2183,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "modules"
     },
@@ -2199,9 +2199,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2213,7 +2213,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2233,9 +2233,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2247,7 +2247,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2273,9 +2273,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2287,7 +2287,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2313,9 +2313,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2327,7 +2327,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2346,9 +2346,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2359,7 +2359,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2388,9 +2388,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2401,7 +2401,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2421,9 +2421,9 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/stable-hub.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
         "public/access.css",
         "public/auth.js",
         "public/hub.css",
@@ -2434,7 +2434,7 @@
         "public/switcher.js",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/hub.mjs"
+        "src/hub.ts"
       ],
       "layer": "surfaces"
     },
@@ -2449,17 +2449,17 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-controls.mjs",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2474,17 +2474,17 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-controls.mjs",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2506,17 +2506,17 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-controls.mjs",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2532,16 +2532,16 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2557,16 +2557,16 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2586,16 +2586,16 @@
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
-        "fixtures/hub-compare.mjs",
-        "fixtures/review-compare.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/hub-compare.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
         "public/tokens.css",
         "public/ui-elements.js",
-        "src/toolkit/review-document.mjs",
-        "src/toolkit/review-embed-document.mjs",
+        "src/toolkit/review-document.ts",
+        "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
-        "src/toolkit/review-specimens.mjs",
-        "src/toolkit/review.mjs"
+        "src/toolkit/review-specimens.ts",
+        "src/toolkit/review.ts"
       ],
       "layer": "surfaces"
     },
@@ -2609,8 +2609,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2629,8 +2629,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2649,8 +2649,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2669,8 +2669,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2696,8 +2696,8 @@
       ],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2729,8 +2729,8 @@
       ],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2749,8 +2749,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",
@@ -2769,8 +2769,8 @@
       "actions": [],
       "sources": [
         "design/scene-catalog.json",
-        "fixtures/component-scenes.mjs",
-        "fixtures/ui-scenes.mjs",
+        "fixtures/component-scenes.ts",
+        "fixtures/ui-scenes.ts",
         "public/ui-elements.js",
         "public/icons.js",
         "public/comment-elements.js",

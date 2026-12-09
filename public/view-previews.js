@@ -33,7 +33,7 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
     cacheWrites++;
     const promise = new Promise(resolve => uploadQueue.push({ url, data, raw, resolve }));
     uploadPromises.add(promise);
-    promise.finally(() => uploadPromises.delete(promise));
+    void promise.finally(() => uploadPromises.delete(promise));
     pumpUploads();
     return promise;
   }
@@ -51,7 +51,7 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
     while (uploadActive < 3 && uploadQueue.length) {
       const task = uploadQueue.shift();
       uploadActive++;
-      uploadCache(task)
+      void uploadCache(task)
         .then(response => {
           if (response.status === 409) return false;
           if (!response.ok) throw Error(`Derived cache HTTP ${response.status}`);
@@ -123,7 +123,7 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
     if (preparingSources.has(key)) return preparingSources.get(key);
     const pending = (async () => {
       const entry = await prepare(asset, theme);
-      persistSource(entry, theme);
+      void persistSource(entry, theme);
       keepSource(sourceKey(entry, theme), entry);
       return entry;
     })();
@@ -196,7 +196,7 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
       const asset = await sourceFor(e.asset, theme);
       if (e.asset.hash && asset.hash !== e.asset.hash)
         throw Object.assign(Error('Preview superseded'), { name: 'AbortError', waitForRevision: true });
-      if (restore) persistSource(asset, theme);
+      if (restore) void persistSource(asset, theme);
       while (readState().moving) await new Promise(resolve => setTimeout(resolve, 16));
       await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
       local = true;

@@ -1,3 +1,5 @@
+const lexical = (a, b) => (a < b ? -1 : Number(a > b));
+
 export function sourceRelationships(assets) {
   const graph = Object.fromEntries(
     assets.filter(a => /\.(tsx|mmd)$/.test(a.path)).map(a => [a.path, { uses: [], usedBy: [] }]),
@@ -5,10 +7,10 @@ export function sourceRelationships(assets) {
   for (const asset of assets) {
     const node = graph[asset.path];
     if (!node) continue;
-    node.uses = [...new Set(asset.imports ?? [])].filter(name => Object.hasOwn(graph, name)).sort();
+    node.uses = [...new Set(asset.imports ?? [])].filter(name => Object.hasOwn(graph, name)).sort(lexical);
     for (const name of node.uses) graph[name].usedBy.push(asset.path);
   }
-  for (const node of Object.values(graph)) node.usedBy.sort();
+  for (const node of Object.values(graph)) node.usedBy.sort(lexical);
   return graph;
 }
 
@@ -18,7 +20,7 @@ export function relatedSources(graph, source, direction = 'uses') {
     queue = [{ path: source, via: [] }];
   for (let i = 0; i < queue.length; i++) {
     const current = queue[i];
-    for (const name of [...(graph[current.path]?.[direction] ?? [])].sort()) {
+    for (const name of [...(graph[current.path]?.[direction] ?? [])].sort(lexical)) {
       if (seen.has(name)) continue;
       seen.add(name);
       const via = current.path === source ? [] : [...current.via, current.path];

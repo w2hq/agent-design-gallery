@@ -5,13 +5,13 @@
   "type": "module",
   "license": "MIT",
   "bin": {
-    "adg": "src/cli.mjs"
+    "adg": "dist/cli.js"
   },
   "engines": {
     "node": ">=22"
   },
   "files": [
-    "src",
+    "dist",
     "public",
     "skills",
     "LICENSE",
@@ -26,15 +26,16 @@
     "access": "public"
   },
   "scripts": {
-    "start": "node src/cli.mjs",
-    "benchmark": "node tooling/benchmark.mjs",
-    "compare": "node tooling/compare.mjs",
+    "start": "node src/cli.ts",
+    "benchmark": "node tooling/benchmark.ts",
+    "compare": "node tooling/compare.ts",
     "fmt": "vp fmt",
     "lint": "vp lint",
     "check:vp": "vp check",
-    "check": "node tooling/check.mjs",
-    "build": "node tooling/package.mjs",
-    "prepack": "npm run build"
+    "check": "node tooling/check.ts",
+    "build": "npm run typecheck && tsc -p tsconfig.build.json && node tooling/package.ts",
+    "prepack": "npm run build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@babel/parser": "7.29.11",
@@ -58,6 +59,10 @@
     "@astrojs/compiler-rs": "0.5.2"
   },
   "devDependencies": {
+    "@babel/types": "7.29.15",
+    "@types/css-tree": "3.2.0",
+    "@types/node": "22.20.7",
+    "typescript": "7.1.1-rc",
     "vite-plus": "1.10.0"
   }
 }
