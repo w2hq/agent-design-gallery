@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0
+
+- Support coexisting TSX and real application scene source tracks (`sceneProvider`, `adg scene`, `adg review --scenes` / `--scene=<id>`) with layer/board classification and scene comment migration.
+- Upgrade standalone and scene HTML review pages with per-frame/pane 2× PNG copy and download, per-frame Light/Dark theme switching, automatic and explicit `<Frame group variant>` variant-set grouping with Zoom variant pills, Hub `/p/<slug>/scene-review/` serving, and structured `data.localUrlUnavailable` diagnostics.
+- Add free art direction exploration (`design/studies/`, expressive tokens, `expressive` signature frames), frame kinds (`screen`, `specimen`, `host`), diff-less frame-set reviews (`source#frame`, `--group`, `--layer`, `--kind`, `--exempt`, `--proposed`), `--head` and multi-commit `--commit` reviews, and unified `system` / `light` / `dark` theme switching with default `system` theme renders.
+- Add zero-browser `adg types`, `adg render` zero-capture diagnostics (`sourcesWithoutCaptures` / `SOURCE_WITHOUT_CAPTURES`), Tailwind v4 relative `@import` resolution in `kit.css`, React 19 hoisted style resource separation in kit mode, `adg compare --out-dir`, symlink-safe `adg skill install`, ephemeral compare ports, and ADG triad brand marks.
+
 ## 0.17.18
 
 - Add opt-in source hygiene to `adg check` for JavaScript, TypeScript, Go, Astro, Vue, CSS and SCSS. Configure per-project file selection and directive exceptions, or run the policy independently with `adg check --source-only`.

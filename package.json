@@ -1,6 +1,6 @@
 {
   "name": "@whzxc/agent-design-gallery",
-  "version": "0.17.18",
+  "version": "0.18.0",
   "description": "Local TSX design toolkit and SVG viewer",
   "type": "module",
   "license": "MIT",
