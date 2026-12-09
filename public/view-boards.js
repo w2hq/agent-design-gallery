@@ -20,31 +20,38 @@ export function playButton(frame, onPlay) {
 }
 
 function intersects(a, b) {
-  return a.x < b.x + b.width && a.x + a.width > b.x &&
-    a.y < b.y + b.height && a.y + a.height > b.y;
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 function nearestPlaySlot(area, anchor, size, blocked) {
-  const maxX = area.x + area.width - size, maxY = area.y + area.height - size;
+  const maxX = area.x + area.width - size,
+    maxY = area.y + area.height - size;
   if (maxX < area.x || maxY < area.y) return;
-  const xs = [Math.max(area.x, Math.min(anchor.x, maxX)),
-    ...blocked.flatMap(box => [box.x - size, box.x + box.width])].filter(x => x >= area.x && x <= maxX);
-  const ys = [Math.max(area.y, Math.min(anchor.y, maxY)),
-    ...blocked.flatMap(box => [box.y - size, box.y + box.height])].filter(y => y >= area.y && y <= maxY);
-  let best, distance = Infinity;
-  for (const x of xs) for (const y of ys) {
-    const candidate = { x, y, width: size, height: size };
-    const score = (x - anchor.x) ** 2 + (y - anchor.y) ** 2;
-    if (score >= distance || blocked.some(box => intersects(candidate, box))) continue;
-    best = candidate;
-    distance = score;
-  }
+  const xs = [
+    Math.max(area.x, Math.min(anchor.x, maxX)),
+    ...blocked.flatMap(box => [box.x - size, box.x + box.width]),
+  ].filter(x => x >= area.x && x <= maxX);
+  const ys = [
+    Math.max(area.y, Math.min(anchor.y, maxY)),
+    ...blocked.flatMap(box => [box.y - size, box.y + box.height]),
+  ].filter(y => y >= area.y && y <= maxY);
+  let best,
+    distance = Infinity;
+  for (const x of xs)
+    for (const y of ys) {
+      const candidate = { x, y, width: size, height: size };
+      const score = (x - anchor.x) ** 2 + (y - anchor.y) ** 2;
+      if (score >= distance || blocked.some(box => intersects(candidate, box))) continue;
+      best = candidate;
+      distance = score;
+    }
   return best;
 }
 
 export function placePlayButton(card, content, size, viewport, toolbars = []) {
   const inset = 4;
-  const right = card.x + card.width, bottom = card.y + card.height;
+  const right = card.x + card.width,
+    bottom = card.y + card.height;
   const visibleRight = viewport ? Math.min(right, viewport.width - inset) : right;
   const visibleTop = viewport ? Math.max(card.y, inset) : card.y;
   const corner = { x: visibleRight - size - inset, y: visibleTop + inset, width: size, height: size };
@@ -56,27 +63,44 @@ export function placePlayButton(card, content, size, viewport, toolbars = []) {
   const bounds = { x: inset, y: inset, width: viewport.width - 2 * inset, height: viewport.height - 2 * inset };
   if (!intersects(card, bounds)) return;
   const blocked = toolbars.map(box => ({
-    x: box.x - inset, y: box.y - inset, width: box.width + 2 * inset, height: box.height + 2 * inset
+    x: box.x - inset,
+    y: box.y - inset,
+    width: box.width + 2 * inset,
+    height: box.height + 2 * inset,
   }));
-  const clear = position => position.x >= bounds.x && position.y >= bounds.y &&
-    position.x + size <= bounds.x + bounds.width && position.y + size <= bounds.y + bounds.height &&
+  const clear = position =>
+    position.x >= bounds.x &&
+    position.y >= bounds.y &&
+    position.x + size <= bounds.x + bounds.width &&
+    position.y + size <= bounds.y + bounds.height &&
     !blocked.some(box => intersects(position, box));
   if (inPadding && clear(corner)) return { ...corner, outside: false };
   const exterior = [above, beside].find(clear);
   if (!inPadding && exterior) return { ...exterior, outside: true };
 
   const clip = (left, top, right, bottom) => {
-    const x = Math.max(bounds.x, left), y = Math.max(bounds.y, top);
-    return { x, y, width: Math.min(bounds.x + bounds.width, right) - x,
-      height: Math.min(bounds.y + bounds.height, bottom) - y };
+    const x = Math.max(bounds.x, left),
+      y = Math.max(bounds.y, top);
+    return {
+      x,
+      y,
+      width: Math.min(bounds.x + bounds.width, right) - x,
+      height: Math.min(bounds.y + bounds.height, bottom) - y,
+    };
   };
   const safe = nearestPlaySlot(bounds, corner, size, [...blocked, content]);
   if (safe) return { ...safe, outside: !intersects(safe, card) };
 
   const visibleContent = clip(content.x, content.y, content.x + content.width, content.y + content.height);
-  const overlay = nearestPlaySlot(visibleContent, {
-    x: visibleContent.x + visibleContent.width - size - inset, y: visibleContent.y + inset
-  }, size, blocked);
+  const overlay = nearestPlaySlot(
+    visibleContent,
+    {
+      x: visibleContent.x + visibleContent.width - size - inset,
+      y: visibleContent.y + inset,
+    },
+    size,
+    blocked,
+  );
   if (overlay) return { ...overlay, outside: false };
 }
 
@@ -94,7 +118,8 @@ export function prototypeFlows(edges, frames, relative) {
     nodes.get(to).incoming.push(from);
     links.push({ ...edge, from, to });
   }
-  const visited = new Set(), flows = [];
+  const visited = new Set(),
+    flows = [];
   for (const seed of nodes.keys()) {
     if (visited.has(seed)) continue;
     const members = [seed];
@@ -109,15 +134,18 @@ export function prototypeFlows(edges, frames, relative) {
     }
     const flow = nodes.get(seed).flow;
     const projectedStart = flow && frameKey(relative(flow.start.source), flow.start.frame);
-    const start = members.includes(projectedStart) ? projectedStart : members.find(id => !nodes.get(id).incoming.length) ?? seed;
+    const start = members.includes(projectedStart)
+      ? projectedStart
+      : (members.find(id => !nodes.get(id).incoming.length) ?? seed);
     const ranks = new Map([[start, 0]]);
     const traverse = root => {
       const pending = [root];
-      for (const current of pending) for (const other of nodes.get(current).outgoing) {
-        if (ranks.has(other)) continue;
-        ranks.set(other, ranks.get(current) + 1);
-        pending.push(other);
-      }
+      for (const current of pending)
+        for (const other of nodes.get(current).outgoing) {
+          if (ranks.has(other)) continue;
+          ranks.set(other, ranks.get(current) + 1);
+          pending.push(other);
+        }
     };
     traverse(start);
     for (const id of members) {
@@ -142,8 +170,11 @@ function triggerLabel({ trigger, label }) {
   return name ? action + ' ' + name : action;
 }
 
-const cardWidth = 248, cardHeight = 230, rowGap = 24;
-const stepY = cardHeight + rowGap, bendStep = 8;
+const cardWidth = 248,
+  cardHeight = 230,
+  rowGap = 24;
+const stepY = cardHeight + rowGap,
+  bendStep = 8;
 
 function groupLinks(links, endpoint) {
   const groups = new Map();
@@ -195,7 +226,8 @@ export function renderPrototype(container, flows, frames, { card, play, title })
       if (!columns.has(rank)) columns.set(rank, []);
       columns.get(rank).push(id);
     }
-    const forward = [], tracks = [];
+    const forward = [],
+      tracks = [];
     for (const edges of groupLinks(flow.links, link => frameKey(link.from, link.to)).values()) {
       const { from, to, id } = edges[0];
       const byTrigger = [...edges].sort((a, b) => Number(a.trigger.on === 'key') - Number(b.trigger.on === 'key'));
@@ -262,7 +294,10 @@ export function renderPrototype(container, flows, frames, { card, play, title })
       label.style.top = (routed ? laneY - 4 : (y + endY) / 2 - 10) + 'px';
       label.title = text;
       if (routed) label.dataset.edge = link.id;
-      label.setAttribute('aria-label', frames.get(link.from).part.name + ' to ' + frames.get(link.to).part.name + ' · ' + text);
+      label.setAttribute(
+        'aria-label',
+        frames.get(link.from).part.name + ' to ' + frames.get(link.to).part.name + ' · ' + text,
+      );
       graph.append(label);
     }
     scroll.append(graph);
@@ -279,12 +314,13 @@ export function createFrameCards(root, { preview, show, play, playable }) {
     for (const { target: well } of entries) {
       const button = well.querySelector('.frame-play');
       const preview = well.querySelector('canvas');
-      const outer = well.getBoundingClientRect(), inner = preview.getBoundingClientRect();
+      const outer = well.getBoundingClientRect(),
+        inner = preview.getBoundingClientRect();
       const size = button.offsetWidth;
       const position = placePlayButton(
         { x: 0, y: 0, width: outer.width, height: outer.height },
         { x: inner.x - outer.x, y: inner.y - outer.y, width: inner.width, height: inner.height },
-        size
+        size,
       );
       button.style.left = position.x + 'px';
       button.style.top = position.y + 'px';
@@ -292,19 +328,23 @@ export function createFrameCards(root, { preview, show, play, playable }) {
       button.toggleAttribute('data-outside', position.outside);
     }
   });
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const canvas = entry.target, ref = pending.get(canvas);
-      if (!ref) continue;
-      observer.unobserve(canvas);
-      pending.delete(canvas);
-      void preview(ref, canvas).then(() => {
-        const well = canvas.parentElement;
-        if (canvas.isConnected && well?.querySelector('.frame-play')) resize.observe(well);
-      });
-    }
-  }, { root, rootMargin: '96px' });
+  const observer = new IntersectionObserver(
+    entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const canvas = entry.target,
+          ref = pending.get(canvas);
+        if (!ref) continue;
+        observer.unobserve(canvas);
+        pending.delete(canvas);
+        void preview(ref, canvas).then(() => {
+          const well = canvas.parentElement;
+          if (canvas.isConnected && well?.querySelector('.frame-play')) resize.observe(well);
+        });
+      }
+    },
+    { root, rootMargin: '96px' },
+  );
   return {
     reset() {
       observer.disconnect();
@@ -341,6 +381,6 @@ export function createFrameCards(root, { preview, show, play, playable }) {
       footer.append(button);
       node.append(well, caption, footer);
       return node;
-    }
+    },
   };
 }

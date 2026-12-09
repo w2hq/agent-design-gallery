@@ -22,9 +22,9 @@ export const boardCss = `
 [data-adg-specimens] figcaption{display:flex;flex-direction:column;gap:2px;font:var(--text-meta,12px)/17px var(--font-mono,monospace);overflow-wrap:anywhere}
 [data-adg-specimens] figcaption small{font:var(--text-meta,12px)/17px var(--font-ui,system-ui,sans-serif);color:var(--adg-muted)}
 `;
-export function boardHeader({title, projectName, layer, number=1, sourceCount, frameCount, countLabel='frames'}) {
-  return `<header data-adg-header><div><p data-adg-eyebrow><span data-adg-number>${String(number).padStart(2,'0')}</span>${escape(projectName)} · ${escape(layer)}</p><h1>${escape(title)}</h1></div><p data-adg-counts>${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'} · ${frameCount} ${countLabel}</p></header>`;
+export function boardHeader({ title, projectName, layer, number = 1, sourceCount, frameCount, countLabel = 'frames' }) {
+  return `<header data-adg-header><div><p data-adg-eyebrow><span data-adg-number>${String(number).padStart(2, '0')}</span>${escape(projectName)} · ${escape(layer)}</p><h1>${escape(title)}</h1></div><p data-adg-counts>${sourceCount} ${sourceCount === 1 ? 'source' : 'sources'} · ${frameCount} ${countLabel}</p></header>`;
 }
-export function sectionMarkup({title, source, content}) {
+export function sectionMarkup({ title, source, content }) {
   return `<section data-adg-section="${escape(source)}"><div data-adg-section-label><h2>${escape(title)}</h2><div data-adg-source><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13l-2 2 2 2m6-4 2 2-2 2"/></svg><span>${escape(source)}</span></div></div><div data-adg-section-content>${content}</div></section>`;
 }

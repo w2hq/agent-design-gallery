@@ -28,12 +28,17 @@ export function compressIndexedPng(pngBuffer) {
   if (!Buffer.isBuffer(pngBuffer) || pngBuffer.length < 33 || !pngBuffer.subarray(0, 8).equals(pngSignature)) {
     return pngBuffer;
   }
-  let pos = 8, width = 0, height = 0, bitDepth = 0, colorType = 0;
+  let pos = 8,
+    width = 0,
+    height = 0,
+    bitDepth = 0,
+    colorType = 0;
   const idats = [];
   while (pos + 12 <= pngBuffer.length) {
     const length = pngBuffer.readUInt32BE(pos);
     const type = pngBuffer.toString('ascii', pos + 4, pos + 8);
-    const start = pos + 8, end = start + length;
+    const start = pos + 8,
+      end = start + length;
     if (end + 4 > pngBuffer.length) return pngBuffer;
     if (type === 'IHDR' && length >= 13) {
       width = pngBuffer.readUInt32BE(start);
@@ -50,9 +55,13 @@ export function compressIndexedPng(pngBuffer) {
   if (!width || !height || bitDepth !== 8 || colorType !== 6 || !idats.length) return pngBuffer;
 
   let raw;
-  try { raw = inflateSync(Buffer.concat(idats)); }
-  catch { return pngBuffer; }
-  const bpp = 4, stride = width * bpp;
+  try {
+    raw = inflateSync(Buffer.concat(idats));
+  } catch {
+    return pngBuffer;
+  }
+  const bpp = 4,
+    stride = width * bpp;
   if (raw.length < height * (stride + 1)) return pngBuffer;
 
   const rgba = Buffer.allocUnsafe(height * stride);
@@ -67,14 +76,16 @@ export function compressIndexedPng(pngBuffer) {
     for (let x = 0; x < stride; x++) {
       const a = x >= bpp ? rgba[dst + x - bpp] : 0;
       const b = y > 0 ? rgba[dst - stride + x] : 0;
-      const c = (x >= bpp && y > 0) ? rgba[dst - stride + x - bpp] : 0;
+      const c = x >= bpp && y > 0 ? rgba[dst - stride + x - bpp] : 0;
       let val = raw[src + x];
       if (filter === 1) val = (val + a) & 0xff;
       else if (filter === 2) val = (val + b) & 0xff;
       else if (filter === 3) val = (val + ((a + b) >> 1)) & 0xff;
       else if (filter === 4) {
         const p = a + b - c;
-        const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+        const pa = Math.abs(p - a),
+          pb = Math.abs(p - b),
+          pc = Math.abs(p - c);
         val = (val + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 0xff;
       } else {
         return pngBuffer;
@@ -94,7 +105,7 @@ export function compressIndexedPng(pngBuffer) {
     for (let x = 0; x < width; x++) {
       const off = rowOff + x * 4;
       const alpha = rgba[off + 3];
-      const key = alpha === 0 ? 0 : (((rgba[off] << 24) | (rgba[off + 1] << 16) | (rgba[off + 2] << 8) | alpha) >>> 0);
+      const key = alpha === 0 ? 0 : ((rgba[off] << 24) | (rgba[off + 1] << 16) | (rgba[off + 2] << 8) | alpha) >>> 0;
       let index = paletteMap.get(key);
       if (index === undefined) {
         index = palette.length;

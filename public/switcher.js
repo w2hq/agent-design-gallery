@@ -4,7 +4,12 @@ import { instanceCloseButton } from './instance-actions.js';
 
 const route = location.pathname.match(/^\/(p|i)\/([^/]+)\//);
 if (route) document.documentElement.dataset.hubViewer = 'true';
-let current, kind, targets = [], triggers = [], opener, refreshingTargets = null;
+let current,
+  kind,
+  targets = [],
+  triggers = [],
+  opener,
+  refreshingTargets = null;
 const menu = document.createElement('nav');
 menu.id = 'project-switcher';
 menu.setAttribute('popover', 'auto');
@@ -48,7 +53,8 @@ function close() {
 }
 async function loadTargets() {
   const responses = await Promise.all(['/api/projects', '/api/instances'].map(url => dataFetch(url)));
-  for (const response of responses) if (!response.ok) throw new Error(`Cannot load project switcher: HTTP ${response.status}`);
+  for (const response of responses)
+    if (!response.ok) throw new Error(`Cannot load project switcher: HTTP ${response.status}`);
   const [projects, instances] = await Promise.all(responses.map(response => response.json()));
   return {
     projects,
@@ -67,9 +73,16 @@ function makeSearchField() {
   clear.setAttribute('aria-label', 'Clear project search');
   clear.append(glyph('x'));
   clear.hidden = true;
-  clear.onclick = () => { input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); };
+  clear.onclick = () => {
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  };
   field.append(glyph('search'), input, clear);
-  input.oninput = () => { clear.hidden = !input.value; renderTargets(input.value); };
+  input.oninput = () => {
+    clear.hidden = !input.value;
+    renderTargets(input.value);
+  };
   return field;
 }
 async function refreshOpenMenu() {
@@ -98,7 +111,8 @@ async function refreshOpenMenu() {
       if (!searchFocused && activeHref) {
         menu.querySelector(`a[href="${CSS.escape(activeHref)}"]`)?.focus({ preventScroll: true });
       }
-    } catch {} finally {
+    } catch {
+    } finally {
       refreshingTargets = null;
     }
   })();
@@ -142,9 +156,15 @@ function renderTargets(query) {
   if (!container) return;
   container.replaceChildren();
   const normalized = query.trim().toLowerCase();
-  const matches = targets.filter(item => [item.name, item.design, item.path, item.directory, item.branch, item.port != null ? `:${item.port}` : '']
-    .some(value => value?.toLowerCase().includes(normalized)));
-  for (const [type, title] of [['p', 'Projects'], ['i', 'Live instances']]) {
+  const matches = targets.filter(item =>
+    [item.name, item.design, item.path, item.directory, item.branch, item.port != null ? `:${item.port}` : ''].some(
+      value => value?.toLowerCase().includes(normalized),
+    ),
+  );
+  for (const [type, title] of [
+    ['p', 'Projects'],
+    ['i', 'Live instances'],
+  ]) {
     const items = matches.filter(item => item.kind === type);
     if (!items.length) continue;
     if (container.childElementCount) container.append(element('div', 'switcher-rule'));
@@ -162,25 +182,45 @@ function renderTargets(query) {
       row.append(glyph(type === 'i' ? 'radio' : 'folder'));
       const labels = element('span', 'switcher-labels');
       labels.append(element('span', 'switcher-name', item.name ?? item.projectName ?? item.id));
-      const detail = item.compatibility?.compatible === false
-        ? `Requires ADG ${item.compatibility.requires?.replace(/>=/g, '≥')} · hub ${item.compatibility.version}`
-        : item.proxyable === false ? proxyReason(item.reason) : type === 'i' ? [item.port != null ? `:${item.port}` : null, item.directory].filter(Boolean).join(' · ')
-        : item.error ?? item.design ?? item.path ?? item.directory;
+      const detail =
+        item.compatibility?.compatible === false
+          ? `Requires ADG ${item.compatibility.requires?.replace(/>=/g, '≥')} · hub ${item.compatibility.version}`
+          : item.proxyable === false
+            ? proxyReason(item.reason)
+            : type === 'i'
+              ? [item.port != null ? `:${item.port}` : null, item.directory].filter(Boolean).join(' · ')
+              : (item.error ?? item.design ?? item.path ?? item.directory);
       const meta = element('span', `switcher-detail${disabled ? ' switcher-danger' : ''}`, detail);
       meta.title = detail ?? '';
-      labels.append(meta); row.append(labels);
+      labels.append(meta);
+      row.append(labels);
       if (selected) row.append(glyph('check', 14));
-      if (disabled) { const alert = glyph('circle-alert', 14); alert.classList.add('switcher-danger'); row.append(alert); }
-      if (type !== 'i' || !item.stoppable) { section.append(row); continue; }
+      if (disabled) {
+        const alert = glyph('circle-alert', 14);
+        alert.classList.add('switcher-danger');
+        row.append(alert);
+      }
+      if (type !== 'i' || !item.stoppable) {
+        section.append(row);
+        continue;
+      }
       const instance = element('div', 'switcher-instance');
       if (selected) instance.classList.add('switcher-instance-current');
-      const stop = instanceCloseButton(item, 'icon-button switcher-close', () => {
-        if (selected) { location.replace('/'); return; }
-        showSwitcherError('');
-        targets = targets.filter(target => target !== item);
-        renderTargets(menu.querySelector('input')?.value ?? '');
-        (menu.querySelector('a[aria-current="page"]') ?? menu.querySelector('a'))?.focus({ preventScroll: true });
-      }, failure => showSwitcherError(failure.message));
+      const stop = instanceCloseButton(
+        item,
+        'icon-button switcher-close',
+        () => {
+          if (selected) {
+            location.replace('/');
+            return;
+          }
+          showSwitcherError('');
+          targets = targets.filter(target => target !== item);
+          renderTargets(menu.querySelector('input')?.value ?? '');
+          (menu.querySelector('a[aria-current="page"]') ?? menu.querySelector('a'))?.focus({ preventScroll: true });
+        },
+        failure => showSwitcherError(failure.message),
+      );
       instance.append(row, stop);
       section.append(instance);
     }
@@ -216,33 +256,56 @@ export async function initSwitcher() {
       chevron.innerHTML = icon('chevron-down', 12);
       chevron.hidden = false;
       trigger.append(chevron);
-      trigger.onclick = () => menu.matches(':popover-open') ? close() : open(trigger);
+      trigger.onclick = () => (menu.matches(':popover-open') ? close() : open(trigger));
       trigger.onkeydown = event => {
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); open(trigger); }
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          open(trigger);
+        }
       };
     }
     updateSwitcherLabels();
     menu.addEventListener('toggle', event => {
-      for (const trigger of triggers) trigger.setAttribute('aria-expanded', String(event.newState === 'open' && trigger === opener));
+      for (const trigger of triggers)
+        trigger.setAttribute('aria-expanded', String(event.newState === 'open' && trigger === opener));
     });
     window.addEventListener('resize', position);
-    document.addEventListener('keydown', event => {
-      if (!menu.matches(':popover-open') || document.querySelector('dialog[open]')) return;
-      if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); close(); return; }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
-        const input = menu.querySelector('input');
-        if (input) { event.preventDefault(); event.stopImmediatePropagation(); input.focus(); }
-        return;
-      }
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-      if (event.target.matches('input') && ['Home', 'End'].includes(event.key)) return;
-      const actions = [...menu.querySelectorAll('a, .switcher-close:not(:disabled)')];
-      if (!actions.length) return;
-      const index = actions.indexOf(document.activeElement);
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? actions.length - 1
-        : (index + (event.key === 'ArrowDown' ? 1 : -1) + actions.length) % actions.length;
-      event.preventDefault(); event.stopImmediatePropagation(); actions[next]?.focus();
-    }, true);
+    document.addEventListener(
+      'keydown',
+      event => {
+        if (!menu.matches(':popover-open') || document.querySelector('dialog[open]')) return;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          close();
+          return;
+        }
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+          const input = menu.querySelector('input');
+          if (input) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            input.focus();
+          }
+          return;
+        }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        if (event.target.matches('input') && ['Home', 'End'].includes(event.key)) return;
+        const actions = [...menu.querySelectorAll('a, .switcher-close:not(:disabled)')];
+        if (!actions.length) return;
+        const index = actions.indexOf(document.activeElement);
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? actions.length - 1
+              : (index + (event.key === 'ArrowDown' ? 1 : -1) + actions.length) % actions.length;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        actions[next]?.focus();
+      },
+      true,
+    );
   } catch (failure) {
     if (isUnauthorized()) return;
     window.dispatchEvent(new CustomEvent('adg-switcher-error', { detail: failure }));

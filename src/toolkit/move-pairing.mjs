@@ -3,22 +3,30 @@ import { relative, sourceDirectories, sourceFeature } from './project.mjs';
 import { frameOwners } from './source-facts.mjs';
 
 function sourcePaths(config) {
-  const design = relative(config, config.design), layers = sourceDirectories(config);
+  const design = relative(config, config.design),
+    layers = sourceDirectories(config);
   const designPath = source => path.posix.relative(design, source);
   return { designPath, featurePath: source => sourceFeature(designPath(source), layers) };
 }
 
 function sourceRelations(inputs) {
   const renames = new Map(inputs.renames?.map(rename => [rename.before, rename.after]));
-  const before = sourcePaths(inputs.before.config), after = sourcePaths(inputs.after.config);
+  const before = sourcePaths(inputs.before.config),
+    after = sourcePaths(inputs.after.config);
   const owned = new Map();
   const partNames = (row, { designPath, featurePath }, frame) => {
     if (!owned.has(row)) {
-      const source = designPath(row.source), feature = featurePath(row.source);
+      const source = designPath(row.source),
+        feature = featurePath(row.source);
       const owners = frame.owners ?? frameOwners(frame.html ?? '');
-      owned.set(row, new Set(owners.filter(owner =>
-        owner.source === source || (feature !== source && owner.source.startsWith(feature + '/')),
-      ).map(owner => owner.export)));
+      owned.set(
+        row,
+        new Set(
+          owners
+            .filter(owner => owner.source === source || (feature !== source && owner.source.startsWith(feature + '/')))
+            .map(owner => owner.export),
+        ),
+      );
     }
     return owned.get(row);
   };
@@ -39,7 +47,8 @@ export async function pairFrameMoves(rows, inputs, fingerprint, themes = ['light
   const additions = rows.filter(row => row.status === 'added');
   const removals = rows.filter(row => row.status === 'removed');
   if (!additions.length || !removals.length) return rows;
-  const added = new Map(), pending = new Set();
+  const added = new Map(),
+    pending = new Set();
   for (const row of additions) {
     const group = added.get(row.frame) ?? [];
     group.push(row);
@@ -50,7 +59,9 @@ export async function pairFrameMoves(rows, inputs, fingerprint, themes = ['light
       if (old.source !== current.source) pending.add({ old, current });
     }
   }
-  const removed = new Set(), paired = new Map(), ambiguous = new Map();
+  const removed = new Set(),
+    paired = new Map(),
+    ambiguous = new Map();
   const addCandidate = (row, candidate) => {
     const candidates = ambiguous.get(row) ?? [];
     candidates.push({ source: candidate.source, frame: candidate.frame });
@@ -58,7 +69,8 @@ export async function pairFrameMoves(rows, inputs, fingerprint, themes = ['light
   };
   function resolve(edges, related) {
     const candidates = [...edges].filter(({ old, current }) => related(old, current));
-    const left = new Map(), right = new Map();
+    const left = new Map(),
+      right = new Map();
     for (const { old, current } of candidates) {
       left.set(old, (left.get(old) ?? 0) + 1);
       right.set(current, (right.get(current) ?? 0) + 1);
@@ -67,8 +79,13 @@ export async function pairFrameMoves(rows, inputs, fingerprint, themes = ['light
       if (left.get(old) === 1 && right.get(current) === 1) {
         removed.add(old);
         paired.set(current, {
-          ...current, before: old.before, previousSource: old.source, previousFrame: old.frame, status: 'matched',
-          matchKind: 'exact', matchCandidates: [],
+          ...current,
+          before: old.before,
+          previousSource: old.source,
+          previousFrame: old.frame,
+          status: 'matched',
+          matchKind: 'exact',
+          matchCandidates: [],
           change: { kind: 'direct', causes: [old.source, current.source].sort() },
         });
       } else {
@@ -131,8 +148,16 @@ export async function pairFrameMoves(rows, inputs, fingerprint, themes = ['light
     if (removed.has(row)) return [];
     if (paired.has(row)) return [paired.get(row)];
     const entries = [...row.matchCandidates, ...(ambiguous.get(row) ?? [])];
-    const candidates = new Map(entries.map(candidate => [identity(candidate), candidate]).filter(([key]) => !moved.has(key)));
+    const candidates = new Map(
+      entries.map(candidate => [identity(candidate), candidate]).filter(([key]) => !moved.has(key)),
+    );
     if (!ambiguous.has(row) && candidates.size === row.matchCandidates.length) return [row];
-    return [{ ...row, matchCandidates: [...candidates.values()], matchKind: candidates.size ? 'renamed_or_unknown' : 'unmatched' }];
+    return [
+      {
+        ...row,
+        matchCandidates: [...candidates.values()],
+        matchKind: candidates.size ? 'renamed_or_unknown' : 'unmatched',
+      },
+    ];
   });
 }

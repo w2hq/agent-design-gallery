@@ -10,18 +10,11 @@ import { collectProject } from './server-project.mjs';
 import { changeComment, commentFile, commentRevision, listComments, readComment } from './comments.mjs';
 import { randomUUID, createHash } from 'node:crypto';
 import { directLocal, viewerFile, shell, json } from './http.mjs';
-import { createServer } from "node:http";
-import {
-  readFile,
-  writeFile,
-  mkdir,
-  readdir,
-  stat,
-  realpath,
-} from "node:fs/promises";
-import { watch, existsSync } from "node:fs";
-import path from "node:path";
-import os from "node:os";
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir, readdir, stat, realpath } from 'node:fs/promises';
+import { watch, existsSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
 import { perfSpan } from './perf.mjs';
 
 import { createBuildStore } from './toolkit/build-store.mjs';
@@ -44,8 +37,12 @@ function tokenSourcePath(directory, project) {
   return path.relative(base, path.join(directory, tokenFile)).split(path.sep).join('/');
 }
 const decompress = promisify(gunzip);
-const viewerVersion = Promise.all(['assets.js','frame-identity.js','layout.js','selection.js','arrangement.js','arrangement-worker.js'].map(file => readFile(new URL('../public/'+file,import.meta.url)))).then(parts => digest(Buffer.concat(parts)));
-const defaultState = path.join(os.homedir(), ".agent-design-gallery");
+const viewerVersion = Promise.all(
+  ['assets.js', 'frame-identity.js', 'layout.js', 'selection.js', 'arrangement.js', 'arrangement-worker.js'].map(file =>
+    readFile(new URL('../public/' + file, import.meta.url)),
+  ),
+).then(parts => digest(Buffer.concat(parts)));
+const defaultState = path.join(os.homedir(), '.agent-design-gallery');
 export async function startServer({
   directory,
   port = 0,
@@ -54,16 +51,22 @@ export async function startServer({
   fixtures = null,
   readOnly = false,
   instanceId = randomUUID(),
-  onDiagnostic, onFatal, watchDirectory = watch,
+  onDiagnostic,
+  onFatal,
+  watchDirectory = watch,
 } = {}) {
   const endStartup = perfSpan('viewer-startup');
-  let state = { recent: [], views: {}, selections: {}, theme: "system" };
-  const statePath = path.join(stateDirectory, "state.json");
+  let state = { recent: [], views: {}, selections: {}, theme: 'system' };
+  const statePath = path.join(stateDirectory, 'state.json');
   try {
-    state = { ...state, ...JSON.parse(await readFile(statePath, "utf8")) };
+    state = { ...state, ...JSON.parse(await readFile(statePath, 'utf8')) };
   } catch (e) {
-    if (e.code !== "ENOENT")
-      throw new CliError(e instanceof SyntaxError ? 'STATE_INVALID' : 'IO_FAILED', `Cannot read preferences: ${e.message}`, { cause: e });
+    if (e.code !== 'ENOENT')
+      throw new CliError(
+        e instanceof SyntaxError ? 'STATE_INVALID' : 'IO_FAILED',
+        `Cannot read preferences: ${e.message}`,
+        { cause: e },
+      );
   }
   let root,
     cacheRoot,
@@ -71,20 +74,32 @@ export async function startServer({
     sources = sourceDirectories(),
     files = new Map(),
     groups = [],
-    watcher, archWatcher, activeProject,
+    watcher,
+    archWatcher,
+    activeProject,
     kitWatchers = [],
     refreshTimer,
     revision = 0,
     closing = false,
-    buildStore, viewerCache, codePaths=new Set();
+    buildStore,
+    viewerCache,
+    codePaths = new Set();
   const cacheDirectoryFor = directory => path.join(stateDirectory, 'cache', digest(directory));
   const readProject = () => ({ root, activeProject, sources, codePaths });
   const recent = createRecentRoutes({ readProject, baseManifest: () => baseManifest(), cacheDirectoryFor });
   const motion = createServerMotion({ readProject, readOnly, sourceBuild, cacheDirectoryFor });
-  const overlayStores = new Map(), overlayHashes = new Set();
+  const overlayStores = new Map(),
+    overlayHashes = new Set();
   let resettingOverlays = false;
-  const knownBuilds = new Map(), legacyDependencies = new Map(), failedSources=new Set(), dirtyBuilds=new Set();
-  const describe=built=>({...built,css:undefined,frames:built.frames.map(({html: _html,...frame})=>frame)});
+  const knownBuilds = new Map(),
+    legacyDependencies = new Map(),
+    failedSources = new Set(),
+    dirtyBuilds = new Set();
+  const describe = built => ({
+    ...built,
+    css: undefined,
+    frames: built.frames.map(({ html: _html, ...frame }) => frame),
+  });
   const clients = new Set(),
     svgCache = new Map(),
     frameCounts = new Map(),
@@ -103,10 +118,11 @@ export async function startServer({
   };
   const emit = (data, event) => {
     const type = event ? `event: ${event}\n` : '';
-    for (const client of clients)
-      client.write(`${type}data: ${JSON.stringify(data)}\n\n`);
+    for (const client of clients) client.write(`${type}data: ${JSON.stringify(data)}\n\n`);
   };
-  let commentsFile, commentStamp, checkingComments = false;
+  let commentsFile,
+    commentStamp,
+    checkingComments = false;
   async function readCommentStamp(file) {
     try {
       const info = await stat(file, { bigint: true });
@@ -125,67 +141,108 @@ export async function startServer({
         commentStamp = next;
         emit({ comments: true }, 'comments');
       }
-    } finally { checkingComments = false; }
+    } finally {
+      checkingComments = false;
+    }
   }, 400);
   commentTimer.unref?.();
   const diagnostic = (error, name = null, fallback = 'SOURCE_BUILD_FAILED') => {
     if (error.name === 'AbortError') return;
     const at = error.location ?? error.errors?.[0]?.location ?? error.cause?.errors?.[0]?.location;
-    const source = name && activeProject ? (name.endsWith('.mmd') ? name : path.relative(activeProject.root,path.join(root,name)).split(path.sep).join('/')) : null;
-    onDiagnostic?.(asCliError(error,fallback),source ? {source,frame:null,theme:null,line:Number.isInteger(at?.line)&&at.line>0?at.line:null,column:Number.isInteger(at?.column)?at.column+1:null} : null);
+    const source =
+      name && activeProject
+        ? name.endsWith('.mmd')
+          ? name
+          : path.relative(activeProject.root, path.join(root, name)).split(path.sep).join('/')
+        : null;
+    onDiagnostic?.(
+      asCliError(error, fallback),
+      source
+        ? {
+            source,
+            frame: null,
+            theme: null,
+            line: Number.isInteger(at?.line) && at.line > 0 ? at.line : null,
+            column: Number.isInteger(at?.column) ? at.column + 1 : null,
+          }
+        : null,
+    );
   };
   const refreshError = error => {
     if (error.name === 'AbortError') return;
-    emit({error:error.message}); diagnostic(error,null,'WATCH_FAILED');
+    emit({ error: error.message });
+    diagnostic(error, null, 'WATCH_FAILED');
   };
-  const watcherError = (error,kind) => {
-    const failure = new CliError('WATCH_FAILED',`${kind} watcher: ${error.message}`,{cause:error});
-    emit({error:failure.message}); onFatal?.(failure);
+  const watcherError = (error, kind) => {
+    const failure = new CliError('WATCH_FAILED', `${kind} watcher: ${error.message}`, { cause: error });
+    emit({ error: failure.message });
+    onFatal?.(failure);
   };
   async function closeOverlays() {
     resettingOverlays = true;
-    try { await Promise.all([...overlayStores.values()].map(async pending=>(await pending).close())); }
-    finally { overlayStores.clear();overlayHashes.clear();resettingOverlays = false; }
+    try {
+      await Promise.all([...overlayStores.values()].map(async pending => (await pending).close()));
+    } finally {
+      overlayStores.clear();
+      overlayHashes.clear();
+      resettingOverlays = false;
+    }
   }
   async function overlayStore(base) {
-    if(closing || resettingOverlays)throw Object.assign(Error('Overlay build superseded; retry after refresh.'),{name:'AbortError'});
-    const key=base.sha+'\0'+base.rev;
-    if(!overlayStores.has(key)) {
-      const pending=createBuildStore({stateDirectory,config:{...activeProject,design:root,sources,sourceFiles:[...codePaths].sort(),overlay:base},
-        cacheDirectory:path.join(stateDirectory,'cache',digest(root),'overlay',base.sha,digest(base.rev))}).then(async store=>{
-          for(const built of await store.metadata())overlayHashes.add(built.hash);
-          return store;
-        });
-      overlayStores.set(key,pending);
-      pending.catch(()=>{if(overlayStores.get(key)===pending)overlayStores.delete(key);});
+    if (closing || resettingOverlays)
+      throw Object.assign(Error('Overlay build superseded; retry after refresh.'), { name: 'AbortError' });
+    const key = base.sha + '\0' + base.rev;
+    if (!overlayStores.has(key)) {
+      const pending = createBuildStore({
+        stateDirectory,
+        config: { ...activeProject, design: root, sources, sourceFiles: [...codePaths].sort(), overlay: base },
+        cacheDirectory: path.join(stateDirectory, 'cache', digest(root), 'overlay', base.sha, digest(base.rev)),
+      }).then(async store => {
+        for (const built of await store.metadata()) overlayHashes.add(built.hash);
+        return store;
+      });
+      overlayStores.set(key, pending);
+      pending.catch(() => {
+        if (overlayStores.get(key) === pending) overlayStores.delete(key);
+      });
     }
     return overlayStores.get(key);
   }
   async function invalidateBuilds(paths) {
-    const affected=new Set(buildStore?.invalidate(paths)??[]);
-    for(const pending of overlayStores.values())for(const name of (await pending).invalidate(paths))affected.add(name);
+    const affected = new Set(buildStore?.invalidate(paths) ?? []);
+    for (const pending of overlayStores.values())
+      for (const name of (await pending).invalidate(paths)) affected.add(name);
     return [...affected];
   }
-  async function overlayBuild(name,base) {
+  async function overlayBuild(name, base) {
     let built;
-    try { built=await (await overlayStore(base)).get(name); }
-    catch(error) { diagnostic(error,name); throw error; }
-    overlayHashes.add(built.hash);frameCounts.set(name,built.frames.length);
+    try {
+      built = await (await overlayStore(base)).get(name);
+    } catch (error) {
+      diagnostic(error, name);
+      throw error;
+    }
+    overlayHashes.add(built.hash);
+    frameCounts.set(name, built.frames.length);
     return built;
   }
-  function watchArch(project,base) {
-    archWatcher?.close();archWatcher=null;
-    const directory=project.archDirectory;
-    if(project.design!==base || !directory || !existsSync(directory)) return;
-    archWatcher=watchDirectory(directory,{recursive:true},(_event,filename)=>{
-      if(!filename || !/\.(mmd|md)$/.test(String(filename)))return;
-      const file=path.join(directory,String(filename));
-      const dependency=path.relative(base,file).split(path.sep).join('/');
-      const name=path.relative(project.root,file).split(path.sep).join('/');
-      touched.add(dependency);touched.add(name);invalidateBuilds([dependency,name]).catch(refreshError);
-      clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>refresh().catch(refreshError),80);
+  function watchArch(project, base) {
+    archWatcher?.close();
+    archWatcher = null;
+    const directory = project.archDirectory;
+    if (project.design !== base || !directory || !existsSync(directory)) return;
+    archWatcher = watchDirectory(directory, { recursive: true }, (_event, filename) => {
+      if (!filename || !/\.(mmd|md)$/.test(String(filename))) return;
+      const file = path.join(directory, String(filename));
+      const dependency = path.relative(base, file).split(path.sep).join('/');
+      const name = path.relative(project.root, file).split(path.sep).join('/');
+      touched.add(dependency);
+      touched.add(name);
+      invalidateBuilds([dependency, name]).catch(refreshError);
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => refresh().catch(refreshError), 80);
     });
-    archWatcher.on('error',e=>watcherError(e,'Architecture'));
+    archWatcher.on('error', e => watcherError(e, 'Architecture'));
   }
   function watchKit(project, base) {
     for (const entry of kitWatchers) entry.close();
@@ -200,9 +257,11 @@ export async function startServer({
         const file = path.join(directory, text);
         const dependency = path.relative(base, file).split(path.sep).join('/');
         const name = path.relative(project.root, file).split(path.sep).join('/');
-        touched.add(dependency); touched.add(name);
+        touched.add(dependency);
+        touched.add(name);
         invalidateBuilds([dependency, name]).catch(refreshError);
-        clearTimeout(refreshTimer); refreshTimer = setTimeout(() => refresh().catch(refreshError), 80);
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => refresh().catch(refreshError), 80);
       });
       entry.on('error', e => watcherError(e, 'Kit'));
       kitWatchers.push(entry);
@@ -216,81 +275,117 @@ export async function startServer({
   }
   async function openDirectory(input) {
     let next;
-    try { next = await realpath(path.resolve(input.replace(/^~(?=$|[\\/])/, os.homedir()))); }
-    catch (error) {
-      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new CliError('DIRECTORY_NOT_FOUND', `Directory not found: ${input}; choose an existing directory.`, { cause: error });
+    try {
+      next = await realpath(path.resolve(input.replace(/^~(?=$|[\\/])/, os.homedir())));
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+        throw new CliError('DIRECTORY_NOT_FOUND', `Directory not found: ${input}; choose an existing directory.`, {
+          cause: error,
+        });
       throw error;
     }
     if (!(await stat(next)).isDirectory())
-      throw new CliError('DIRECTORY_NOT_FOUND', "Choose a directory containing SVG files.");
+      throw new CliError('DIRECTORY_NOT_FOUND', 'Choose a directory containing SVG files.');
     const project = await loadConfig(next);
     const scenesOnly = project.sceneProvider && next === project.root && !existsSync(project.design);
     const hasTokens = !scenesOnly && (await readdir(next)).includes(tokenFile);
     if (hasTokens && !readOnly) refreshTypes(project.design === next ? project : { design: next });
-    const nextSources = scenesOnly ? [] : project.design === next ? project.sources : sourceDirectories({design:next});
+    const nextSources = scenesOnly
+      ? []
+      : project.design === next
+        ? project.sources
+        : sourceDirectories({ design: next });
     const cacheDirectory = path.join(stateDirectory, 'cache');
     await mkdir(cacheDirectory, { recursive: true });
     cacheRoot = await realpath(cacheDirectory);
-    const { files: nextFiles, codePaths: nextCode, sidecars } = scenesOnly ? { files: new Map(), codePaths: new Set(), sidecars: new Set() } : await collectProject(next, {
-      project, sourceNames: nextSources, cacheRoot, previousFiles: files, reuseAssets: next === root,
-    }),
+    const {
+        files: nextFiles,
+        codePaths: nextCode,
+        sidecars,
+      } = scenesOnly
+        ? { files: new Map(), codePaths: new Set(), sidecars: new Set() }
+        : await collectProject(next, {
+            project,
+            sourceNames: nextSources,
+            cacheRoot,
+            previousFiles: files,
+            reuseAssets: next === root,
+          }),
       nextGroups = scenesOnly ? [] : await readGroups(next, nextSources);
 
-    const cacheBase=path.join(cacheRoot,digest(next));
-    const nextStore=await createBuildStore({stateDirectory,config:{...project,design:next,sources:nextSources,sourceFiles:[...nextCode].sort()},cacheDirectory:path.join(cacheBase,'build')});
-    const nextViewerCache=await createViewerCache(path.join(cacheBase,'viewer'));
-    await buildStore?.close();await closeOverlays();await viewerCache?.close();
-    buildStore=nextStore;viewerCache=nextViewerCache;knownBuilds.clear();dirtyBuilds.clear();failedSources.clear();frameCounts.clear();
-    for(const built of await buildStore.metadata()) {
-      if(nextFiles.has(built.path)) {knownBuilds.set(built.path,built);Object.assign(nextFiles.get(built.path),{hash:built.hash,version:built.hash});frameCounts.set(built.path,built.frames.length);}
+    const cacheBase = path.join(cacheRoot, digest(next));
+    const nextStore = await createBuildStore({
+      stateDirectory,
+      config: { ...project, design: next, sources: nextSources, sourceFiles: [...nextCode].sort() },
+      cacheDirectory: path.join(cacheBase, 'build'),
+    });
+    const nextViewerCache = await createViewerCache(path.join(cacheBase, 'viewer'));
+    await buildStore?.close();
+    await closeOverlays();
+    await viewerCache?.close();
+    buildStore = nextStore;
+    viewerCache = nextViewerCache;
+    knownBuilds.clear();
+    dirtyBuilds.clear();
+    failedSources.clear();
+    frameCounts.clear();
+    for (const built of await buildStore.metadata()) {
+      if (nextFiles.has(built.path)) {
+        knownBuilds.set(built.path, built);
+        Object.assign(nextFiles.get(built.path), { hash: built.hash, version: built.hash });
+        frameCounts.set(built.path, built.frames.length);
+      }
     }
     const cachePrefix = path.relative(next, cacheRoot).split(path.sep).join('/');
-    const nextWatcher = scenesOnly ? null : watchDirectory(next, { recursive: true }, (_event, filename) => {
-      if (filename && String(filename).split(path.sep).some(part => part.startsWith("."))) return;
-      if (filename) {
-        const name=String(filename).split(path.sep).join('/');
-        if (cachePrefix && (name === cachePrefix || name.startsWith(cachePrefix + '/'))) return;
-        touched.add(name);
-        invalidateBuilds([name]).catch(refreshError);
-      }
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(
-        () => refresh().catch(refreshError),
-        80,
-      );
-    });
-    nextWatcher?.on("error", (e) =>
-      watcherError(e,'File'),
-    );
+    const nextWatcher = scenesOnly
+      ? null
+      : watchDirectory(next, { recursive: true }, (_event, filename) => {
+          if (
+            filename &&
+            String(filename)
+              .split(path.sep)
+              .some(part => part.startsWith('.'))
+          )
+            return;
+          if (filename) {
+            const name = String(filename).split(path.sep).join('/');
+            if (cachePrefix && (name === cachePrefix || name.startsWith(cachePrefix + '/'))) return;
+            touched.add(name);
+            invalidateBuilds([name]).catch(refreshError);
+          }
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => refresh().catch(refreshError), 80);
+        });
+    nextWatcher?.on('error', e => watcherError(e, 'File'));
     watcher?.close();
     watcher = nextWatcher;
     recent.reset();
-    activeProject=project;
-    if (!scenesOnly) { watchArch(project,next); watchKit(project,next); }
+    activeProject = project;
+    if (!scenesOnly) {
+      watchArch(project, next);
+      watchKit(project, next);
+    }
     root = next;
     motion.reset();
     await motion.indexMotion(project, next, sidecars, sidecars, true);
     commentsFile = await commentFile(project.root, commentStateDirectory);
     commentStamp = await readCommentStamp(commentsFile);
     tokenSource = hasTokens ? tokenSourcePath(next, project) : null;
-    codePaths=nextCode;
+    codePaths = nextCode;
     sources = nextSources;
     touched.clear();
     files = nextFiles;
     groups = nextGroups;
     revision++;
     svgCache.clear();
-    state.recent = [root, ...state.recent.filter((p) => p !== root)].slice(
-      0,
-      12,
-    );
+    state.recent = [root, ...state.recent.filter(p => p !== root)].slice(0, 12);
     await persist();
     emit({ revision });
   }
   let refreshing = false,
     refreshAgain = false;
   async function refresh() {
-    if(closing)return;
+    if (closing) return;
     if (refreshing) {
       refreshAgain = true;
       return;
@@ -298,14 +393,24 @@ export async function startServer({
     refreshing = true;
     try {
       const observed = [...touched];
-      const motionSources = observed.filter(name=>name.endsWith('.motion.json')).map(name=>name.replace(/\.motion\.json$/,'.tsx'));
+      const motionSources = observed
+        .filter(name => name.endsWith('.motion.json'))
+        .map(name => name.replace(/\.motion\.json$/, '.tsx'));
 
       touched.clear();
       const base = root,
         project = await loadConfig(base),
-        nextSources = project.design===base ? project.sources : sourceDirectories({design:base}),
-        { files: next, codePaths: nextCode, sidecars } = await collectProject(base, {
-          project, sourceNames: nextSources, cacheRoot, previousFiles: files, reuseAssets: base === root,
+        nextSources = project.design === base ? project.sources : sourceDirectories({ design: base }),
+        {
+          files: next,
+          codePaths: nextCode,
+          sidecars,
+        } = await collectProject(base, {
+          project,
+          sourceNames: nextSources,
+          cacheRoot,
+          previousFiles: files,
+          reuseAssets: base === root,
         }),
         nextGroups = await readGroups(base, nextSources);
       const tokensChanged = observed.includes(tokenFile);
@@ -314,54 +419,94 @@ export async function startServer({
       const nextTokenSource = hasTokens ? tokenSourcePath(base, project) : null;
       if (root !== base) return;
       const changedMotion = motion.changedSources(motionSources, sidecars, patternsChanged || tokensChanged);
-      if(changedMotion.size) {
-        await motion.indexMotion(project,base,changedMotion,sidecars);
+      if (changedMotion.size) {
+        await motion.indexMotion(project, base, changedMotion, sidecars);
         revision++;
         const edges = motion.boardMotionEdges(activeProject, root, nextCode);
         const assets = [...next.values()].filter(asset => !isFeatureInternal(asset.path, nextSources));
         const sourcePrefix = path.relative(project.root, base).split(path.sep).join('/');
-        emit({ revision, motionSources: [...changedMotion], motionFrames: motion.frames, motionEdges: edges,
-          playableLayers: playableLayers(assets, edges, sourcePrefix) });
+        emit({
+          revision,
+          motionSources: [...changedMotion],
+          motionFrames: motion.frames,
+          motionEdges: edges,
+          playableLayers: playableLayers(assets, edges, sourcePrefix),
+        });
       }
-      const stamps=[...new Set([...files.keys(),...next.keys()])].filter(name=>files.get(name)?.stamp!==next.get(name)?.stamp);
-      const grouping=JSON.stringify(groups)!==JSON.stringify(nextGroups);
-      const kitChanged=JSON.stringify(activeProject.kit??null)!==JSON.stringify(project.kit??null);
-      const configChanged=JSON.stringify(sources)!==JSON.stringify(nextSources)||activeProject.arch!==project.arch||kitChanged;
-      const structural=configChanged || [...new Set([...codePaths,...nextCode])].some(name=>codePaths.has(name)!==nextCode.has(name));
-      if(structural){await closeOverlays();await buildStore.close();buildStore=await createBuildStore({stateDirectory,config:{...project,design:base,sources:nextSources,sourceFiles:[...nextCode].sort()},cacheDirectory:path.join(stateDirectory,'cache',digest(base),'build')});}
-      const observedPaths=[...new Set([...observed,...stamps])];
-      const affected=new Set(await invalidateBuilds(structural?[...knownBuilds.keys(),...observedPaths]:observedPaths));
-      for(const name of failedSources)affected.add(name);
-      for(const name of stamps)if(/\.(tsx|mmd)$/.test(name)&&next.has(name))affected.add(name);
-      const legacyDirty=[...legacyDependencies.values()].some(dependencies=>dependencies.some(name=>observedPaths.includes(name)));
-      if(!stamps.length&&!affected.size&&!grouping&&!legacyDirty&&!configChanged&&!tokensChanged&&!patternsChanged&&nextTokenSource===tokenSource)return;
-      const changed=[...new Set([...stamps,...affected])];
+      const stamps = [...new Set([...files.keys(), ...next.keys()])].filter(
+        name => files.get(name)?.stamp !== next.get(name)?.stamp,
+      );
+      const grouping = JSON.stringify(groups) !== JSON.stringify(nextGroups);
+      const kitChanged = JSON.stringify(activeProject.kit ?? null) !== JSON.stringify(project.kit ?? null);
+      const configChanged =
+        JSON.stringify(sources) !== JSON.stringify(nextSources) || activeProject.arch !== project.arch || kitChanged;
+      const structural =
+        configChanged ||
+        [...new Set([...codePaths, ...nextCode])].some(name => codePaths.has(name) !== nextCode.has(name));
+      if (structural) {
+        await closeOverlays();
+        await buildStore.close();
+        buildStore = await createBuildStore({
+          stateDirectory,
+          config: { ...project, design: base, sources: nextSources, sourceFiles: [...nextCode].sort() },
+          cacheDirectory: path.join(stateDirectory, 'cache', digest(base), 'build'),
+        });
+      }
+      const observedPaths = [...new Set([...observed, ...stamps])];
+      const affected = new Set(
+        await invalidateBuilds(structural ? [...knownBuilds.keys(), ...observedPaths] : observedPaths),
+      );
+      for (const name of failedSources) affected.add(name);
+      for (const name of stamps) if (/\.(tsx|mmd)$/.test(name) && next.has(name)) affected.add(name);
+      const legacyDirty = [...legacyDependencies.values()].some(dependencies =>
+        dependencies.some(name => observedPaths.includes(name)),
+      );
+      if (
+        !stamps.length &&
+        !affected.size &&
+        !grouping &&
+        !legacyDirty &&
+        !configChanged &&
+        !tokensChanged &&
+        !patternsChanged &&
+        nextTokenSource === tokenSource
+      )
+        return;
+      const changed = [...new Set([...stamps, ...affected])];
       for (const name of affected) {
         if (knownBuilds.delete(name)) dirtyBuilds.add(name);
         frameCounts.delete(name);
-        if (!next.has(name)) { dirtyBuilds.delete(name); failedSources.delete(name); continue; }
+        if (!next.has(name)) {
+          dirtyBuilds.delete(name);
+          failedSources.delete(name);
+          continue;
+        }
         if (!/\.(tsx|mmd)$/.test(name)) continue;
         const entry = next.get(name);
-        next.set(name, {...entry, hash:undefined, version:`${entry.stamp}-${revision+1}`});
+        next.set(name, { ...entry, hash: undefined, version: `${entry.stamp}-${revision + 1}` });
       }
-      for (const [name,entry] of next) {
+      for (const [name, entry] of next) {
         const built = knownBuilds.get(name);
-        if (built) Object.assign(entry,{hash:built.hash,version:built.hash});
+        if (built) Object.assign(entry, { hash: built.hash, version: built.hash });
       }
-      const dirty=new Set(observedPaths);
-      for(const [name,dependencies] of legacyDependencies) {
-        if(!next.has(name)){legacyDependencies.delete(name);continue;}
-        if(dependencies.some(dependency=>dirty.has(dependency))) {
-          for(const theme of ['light','dark'])svgCache.delete(`${name}\0${theme}`);
-          next.set(name,{...next.get(name),version:`${next.get(name).stamp}-${revision+1}`});changed.push(name);
+      const dirty = new Set(observedPaths);
+      for (const [name, dependencies] of legacyDependencies) {
+        if (!next.has(name)) {
+          legacyDependencies.delete(name);
+          continue;
+        }
+        if (dependencies.some(dependency => dirty.has(dependency))) {
+          for (const theme of ['light', 'dark']) svgCache.delete(`${name}\0${theme}`);
+          next.set(name, { ...next.get(name), version: `${next.get(name).stamp}-${revision + 1}` });
+          changed.push(name);
         }
       }
-      if(activeProject.arch!==project.arch)watchArch(project,base);
-      if(kitChanged)watchKit(project,base);
-      activeProject=project;
+      if (activeProject.arch !== project.arch) watchArch(project, base);
+      if (kitChanged) watchKit(project, base);
+      activeProject = project;
       files = next;
       tokenSource = nextTokenSource;
-      codePaths=nextCode;
+      codePaths = nextCode;
       if (structural) motion.invalidate();
       sources = nextSources;
       groups = nextGroups;
@@ -375,17 +520,24 @@ export async function startServer({
       }
     }
   }
-  const sceneProvider = () => activeProject?.design === root || activeProject?.root === root ? activeProject?.sceneProvider : undefined;
+  const sceneProvider = () =>
+    activeProject?.design === root || activeProject?.root === root ? activeProject?.sceneProvider : undefined;
   const baseManifest = () => ({
     directory: root ?? null,
     projectRoot: activeProject?.root ?? null,
     sourcePrefix: activeProject && root ? path.relative(activeProject.root, root).split(path.sep).join('/') : '',
     label: root
-      ? path.basename(root) === "design" ? path.basename(path.dirname(root)) : path.basename(root)
-      : "Agent Design Gallery",
-    assets: [...files.values()].filter(asset => !isFeatureInternal(asset.path, sources)).sort((a, b) => a.path.localeCompare(b.path)),
+      ? path.basename(root) === 'design'
+        ? path.basename(path.dirname(root))
+        : path.basename(root)
+      : 'Agent Design Gallery',
+    assets: [...files.values()]
+      .filter(asset => !isFeatureInternal(asset.path, sources))
+      .sort((a, b) => a.path.localeCompare(b.path)),
     groups,
-    ...(motion.hasOwners ? { motionFrames: motion.frames, motionEdges: motion.boardMotionEdges(activeProject, root, codePaths) } : {}),
+    ...(motion.hasOwners
+      ? { motionFrames: motion.frames, motionEdges: motion.boardMotionEdges(activeProject, root, codePaths) }
+      : {}),
     revision,
     recent: state.recent,
     theme: state.theme,
@@ -393,19 +545,39 @@ export async function startServer({
     inspector: false,
     tokenSource,
   });
-  const preferenceKey = (scope,base) => base ? JSON.stringify([root,scope??'all','base',base]) : !scope || scope === 'all' ? root : JSON.stringify([root, scope]);
-  function applyFixtureManifest(data,name) {
+  const preferenceKey = (scope, base) =>
+    base
+      ? JSON.stringify([root, scope ?? 'all', 'base', base])
+      : !scope || scope === 'all'
+        ? root
+        : JSON.stringify([root, scope]);
+  function applyFixtureManifest(data, name) {
     if (!fixtures || !name) return data;
-    if (Number.isFinite(fixtures.assetModifiedAt)) data.assets = data.assets.map(a => ({...a,modifiedAt:fixtures.assetModifiedAt}));
+    if (Number.isFinite(fixtures.assetModifiedAt))
+      data.assets = data.assets.map(a => ({ ...a, modifiedAt: fixtures.assetModifiedAt }));
     const preset = fixtures.states[name];
     if (!preset) throw new Error(`Unknown fixture ${name}; choose a declared ADG fixture.`);
-    return { ...data, ...(preset.empty ? { directory: null, projectRoot: null, sourcePrefix: '', assets: [], groups: [] } : {}),
-      label: fixtures.label ?? 'agent-remote-control', recent: fixtures.recent, view: null, theme: preset.themeChoice ?? preset.theme,
-      sidebar: preset.sidebar, inspector: !!preset.inspector, fixture: { name, ...preset } };
+    return {
+      ...data,
+      ...(preset.empty ? { directory: null, projectRoot: null, sourcePrefix: '', assets: [], groups: [] } : {}),
+      label: fixtures.label ?? 'agent-remote-control',
+      recent: fixtures.recent,
+      view: null,
+      theme: preset.themeChoice ?? preset.theme,
+      sidebar: preset.sidebar,
+      inspector: !!preset.inspector,
+      fixture: { name, ...preset },
+    };
   }
-  const contextFor=async url=>(await viewerVersion)+'|'+(url.searchParams.get('context')??'')+(url.searchParams.has('base')?'|base:'+url.searchParams.get('base'):'');
+  const contextFor = async url =>
+    (await viewerVersion) +
+    '|' +
+    (url.searchParams.get('context') ?? '') +
+    (url.searchParams.has('base') ? '|base:' + url.searchParams.get('base') : '');
   async function manifest(url) {
-    const data=baseManifest(),context=await contextFor(url), requested=url.searchParams.get('scope');
+    const data = baseManifest(),
+      context = await contextFor(url),
+      requested = url.searchParams.get('scope');
     const catalogue = sceneCatalog(sceneProvider());
     data.assets.push(...catalogue.assets);
     data.groups = [...data.groups, ...catalogue.groups];
@@ -421,9 +593,10 @@ export async function startServer({
       if (mapped) {
         data.legacyTarget = { asset: scenePath(mapped), frame: mapped };
         legacyScope = 'asset:' + scenePath(mapped);
-      } else if (matches.length) throw new Error('This source now uses real scenes. Choose an exact legacy frame or open the Scenes board.');
+      } else if (matches.length)
+        throw new Error('This source now uses real scenes. Choose an exact legacy frame or open the Scenes board.');
     }
-    const fixtureScope=fixtures?.states[url.searchParams.get('fixture')]?.scope;
+    const fixtureScope = fixtures?.states[url.searchParams.get('fixture')]?.scope;
     const desired = legacyScope ?? fixtureScope ?? requested ?? 'all';
     if (data.tokenSource) {
       try {
@@ -435,19 +608,26 @@ export async function startServer({
         if (desired === 'tokens' || desired === 'all') {
           data.tokens = [...light].map(([name, value]) => [name, value, dark.get(name) ?? null]);
           let patterns, inventory;
-          if (desired === 'tokens') try {
-            const config = { ...activeProject, design: data.directory };
-            patterns = loadMotionPatterns(config, { light, dark });
-            inventory = scanMotion(config, patterns, undefined, { mappedOnly: true });
-            data.motionPatternCount = [...patterns.patterns.values()].filter(pattern => !pattern.extends).length;
-          } catch (error) {
-            patterns = null;
-            data.motionPatternError = error.message;
-            diagnostic(error);
-          }
+          if (desired === 'tokens')
+            try {
+              const config = { ...activeProject, design: data.directory };
+              patterns = loadMotionPatterns(config, { light, dark });
+              inventory = scanMotion(config, patterns, undefined, { mappedOnly: true });
+              data.motionPatternCount = [...patterns.patterns.values()].filter(pattern => !pattern.extends).length;
+            } catch (error) {
+              patterns = null;
+              data.motionPatternError = error.message;
+              diagnostic(error);
+            }
           const prefix = data.sourcePrefix;
-          data.tokenBoard = tokenBoard(data.tokenSource, css, { projectName: data.label, patterns, inventory, prefix, patternError: data.motionPatternError,
-            patternSource: prefix ? prefix + '/' + motionPatternFile : motionPatternFile });
+          data.tokenBoard = tokenBoard(data.tokenSource, css, {
+            projectName: data.label,
+            patterns,
+            inventory,
+            prefix,
+            patternError: data.motionPatternError,
+            patternSource: prefix ? prefix + '/' + motionPatternFile : motionPatternFile,
+          });
         }
       } catch (error) {
         data.tokenError = error.code ? `Cannot read ${data.tokenSource}.` : error.message;
@@ -462,129 +642,184 @@ export async function startServer({
     let scoped = resolveScope(data, sources, desired === 'tokens' ? 'default' : desired);
     if (data.motionEdges?.length) {
       data.playableLayers = playableLayers(data.assets, data.motionEdges, data.sourcePrefix);
-      if (desired === 'default' && !fixtureScope && !url.searchParams.has('strict') &&
-          url.searchParams.get('view') === 'playable' && data.playableLayers.length &&
-          !data.playableLayers.some(name => scoped.scope === 'layer:' + name)) {
+      if (
+        desired === 'default' &&
+        !fixtureScope &&
+        !url.searchParams.has('strict') &&
+        url.searchParams.get('view') === 'playable' &&
+        data.playableLayers.length &&
+        !data.playableLayers.some(name => scoped.scope === 'layer:' + name)
+      ) {
         const scope = data.playableLayers.length === 1 ? 'layer:' + data.playableLayers[0] : 'all';
         scoped = resolveScope(data, sources, scope);
       }
     }
     if (url.searchParams.has('strict') && desired !== scoped.scope) throw Error('Design link target does not exist.');
-    Object.assign(data,scoped);
+    Object.assign(data, scoped);
     let base;
-    if(url.searchParams.has('base')&&data.assets.some(asset=>asset.path.endsWith('.mmd'))) {
-      base=await (await import('./toolkit/arch-git.mjs')).resolveBase(activeProject,url.searchParams.get('base'));
-      data.base={rev:base.rev,sha:base.sha};
-      const cached=new Map((await (await overlayStore(base)).metadata()).map(built=>[built.path,built]));
-      data.assets=data.assets.map(asset=>asset.path.endsWith('.mmd')?{...asset,hash:cached.get(asset.path)?.hash,version:cached.get(asset.path)?.hash??`${asset.stamp}-${base.sha}-${base.rev}`}:{...asset});
+    if (url.searchParams.has('base') && data.assets.some(asset => asset.path.endsWith('.mmd'))) {
+      base = await (await import('./toolkit/arch-git.mjs')).resolveBase(activeProject, url.searchParams.get('base'));
+      data.base = { rev: base.rev, sha: base.sha };
+      const cached = new Map((await (await overlayStore(base)).metadata()).map(built => [built.path, built]));
+      data.assets = data.assets.map(asset =>
+        asset.path.endsWith('.mmd')
+          ? {
+              ...asset,
+              hash: cached.get(asset.path)?.hash,
+              version: cached.get(asset.path)?.hash ?? `${asset.stamp}-${base.sha}-${base.rev}`,
+            }
+          : { ...asset },
+      );
     }
-    const key=preferenceKey(data.scope,url.searchParams.get('base'));
-    data.view=state.views[key] ?? null;
-    data.selection=state.selections[key] ?? null;
+    const key = preferenceKey(data.scope, url.searchParams.get('base'));
+    data.view = state.views[key] ?? null;
+    data.selection = state.selections[key] ?? null;
     if (requested) {
-      const rebuild = data.assets.filter(asset=>dirtyBuilds.has(asset.path)&&!(base&&asset.path.endsWith('.mmd')));
-      let index=0;
-      await Promise.all(Array.from({length:Math.min(2,rebuild.length)},async()=>{
-        while(index<rebuild.length) {
-          const asset=rebuild[index++];
-          try {const built=await sourceBuild(asset.path);Object.assign(asset,{hash:built.hash,version:built.hash});}
-          catch(error) {if(error.name==='AbortError')throw error;dirtyBuilds.delete(asset.path);}
-        }
-      }));
-    }
-    data.sourceImports=Object.fromEntries([...knownBuilds].map(([name,built])=>[name,built.imports]));
-    const frameOnly = data.scope.startsWith('asset:') && url.searchParams.has('frame');
-    if(viewerCache && !frameOnly) {
-      const mode=url.searchParams.get('metadata');
-      const requestedTheme=url.searchParams.get('initial')==='1'&&['light','dark'].includes(state.theme)?state.theme:(url.searchParams.get('theme')==='light'?'light':'dark');
-      const includeLayout=mode==='layout' && data.view && data.assets.every(asset=>
-        asset.hash && viewerCache.hasLayout(asset.hash,requestedTheme,context));
-      data.metadataTheme=requestedTheme;
-      data.assets=await Promise.all(data.assets.map(async asset=>{
-        if(!asset.hash)return {...asset};
-        const metadata={},metadataRefs={},previewIds={};
-        let layout;
-        for(const theme of ['light','dark']) {
-          const reference=viewerCache.reference(asset.hash,theme,context);
-          if(reference){metadataRefs[theme]=true;previewIds[theme]=reference.previewIds;}
-          if(theme===requestedTheme && reference) {
-            if(includeLayout)layout=await viewerCache.layout(asset.hash,theme,context);
-            if(mode==='1')metadata[theme]=(await viewerCache.get(asset.hash,theme,context))?.metadata;
+      const rebuild = data.assets.filter(
+        asset => dirtyBuilds.has(asset.path) && !(base && asset.path.endsWith('.mmd')),
+      );
+      let index = 0;
+      await Promise.all(
+        Array.from({ length: Math.min(2, rebuild.length) }, async () => {
+          while (index < rebuild.length) {
+            const asset = rebuild[index++];
+            try {
+              const built = await sourceBuild(asset.path);
+              Object.assign(asset, { hash: built.hash, version: built.hash });
+            } catch (error) {
+              if (error.name === 'AbortError') throw error;
+              dirtyBuilds.delete(asset.path);
+            }
           }
-        }
-        return {...asset,metadata,metadataRefs,previewIds,layout};
-      }));
+        }),
+      );
     }
-    data.features={compactSources:1,persistedMetadata:1,incrementalHashes:1};
-    return applyFixtureManifest(data,url.searchParams.get('fixture'));
+    data.sourceImports = Object.fromEntries([...knownBuilds].map(([name, built]) => [name, built.imports]));
+    const frameOnly = data.scope.startsWith('asset:') && url.searchParams.has('frame');
+    if (viewerCache && !frameOnly) {
+      const mode = url.searchParams.get('metadata');
+      const requestedTheme =
+        url.searchParams.get('initial') === '1' && ['light', 'dark'].includes(state.theme)
+          ? state.theme
+          : url.searchParams.get('theme') === 'light'
+            ? 'light'
+            : 'dark';
+      const includeLayout =
+        mode === 'layout' &&
+        data.view &&
+        data.assets.every(asset => asset.hash && viewerCache.hasLayout(asset.hash, requestedTheme, context));
+      data.metadataTheme = requestedTheme;
+      data.assets = await Promise.all(
+        data.assets.map(async asset => {
+          if (!asset.hash) return { ...asset };
+          const metadata = {},
+            metadataRefs = {},
+            previewIds = {};
+          let layout;
+          for (const theme of ['light', 'dark']) {
+            const reference = viewerCache.reference(asset.hash, theme, context);
+            if (reference) {
+              metadataRefs[theme] = true;
+              previewIds[theme] = reference.previewIds;
+            }
+            if (theme === requestedTheme && reference) {
+              if (includeLayout) layout = await viewerCache.layout(asset.hash, theme, context);
+              if (mode === '1') metadata[theme] = (await viewerCache.get(asset.hash, theme, context))?.metadata;
+            }
+          }
+          return { ...asset, metadata, metadataRefs, previewIds, layout };
+        }),
+      );
+    }
+    data.features = { compactSources: 1, persistedMetadata: 1, incrementalHashes: 1 };
+    return applyFixtureManifest(data, url.searchParams.get('fixture'));
   }
   async function sourceBuild(name) {
     const endBuild = perfSpan('build', name);
     let built;
-    try{built=await buildStore.get(name);}catch(error){if(error.name!=='AbortError'){failedSources.add(name);diagnostic(error,name);}throw error;}
-    finally {endBuild?.();}
-    knownBuilds.set(name,describe(built));dirtyBuilds.delete(name);failedSources.delete(name);frameCounts.set(name,built.frames.length);
-    if(files.has(name))Object.assign(files.get(name),{hash:built.hash,version:built.hash});
+    try {
+      built = await buildStore.get(name);
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        failedSources.add(name);
+        diagnostic(error, name);
+      }
+      throw error;
+    } finally {
+      endBuild?.();
+    }
+    knownBuilds.set(name, describe(built));
+    dirtyBuilds.delete(name);
+    failedSources.delete(name);
+    frameCounts.set(name, built.frames.length);
+    if (files.has(name)) Object.assign(files.get(name), { hash: built.hash, version: built.hash });
     return built;
   }
   async function svg(name, theme, chain = [], onlyFrame = null, base = null) {
-    if (chain.includes(name))
-      throw new Error(`Circular SVG reference: ${name}`);
+    if (chain.includes(name)) throw new Error(`Circular SVG reference: ${name}`);
     const asset = files.get(name);
     if (!asset) throw new Error(`Unknown SVG: ${name}`);
     const key = `${name}\0${theme}`,
       cached = svgCache.get(key);
     if (cached?.version === asset.version) return cached;
     if (/\.(tsx|mmd)$/.test(name)) {
-      const built=base&&name.endsWith('.mmd')?await overlayBuild(name,base):await sourceBuild(name);
+      const built = base && name.endsWith('.mmd') ? await overlayBuild(name, base) : await sourceBuild(name);
       const frames = onlyFrame ? built.frames.filter(frame => frame.name === onlyFrame) : built.frames;
-      if (!frames.length && onlyFrame) throw new CliError('FRAME_NOT_FOUND', `Frame ${onlyFrame} does not exist in ${name}.`);
-      const projectSource = activeProject ? path.relative(activeProject.root, path.join(root, name)).split(path.sep).join('/') : name;
-      return {version:built.hash,imports:built.imports,dependencies:built.dependencies,
-        body:JSON.stringify({format:'tsx',hash:built.hash,projectSource,css:built.css,imports:built.imports,component:!onlyFrame && name.endsWith('.tsx') && !name.startsWith('surfaces/'),frames})};
+      if (!frames.length && onlyFrame)
+        throw new CliError('FRAME_NOT_FOUND', `Frame ${onlyFrame} does not exist in ${name}.`);
+      const projectSource = activeProject
+        ? path.relative(activeProject.root, path.join(root, name)).split(path.sep).join('/')
+        : name;
+      return {
+        version: built.hash,
+        imports: built.imports,
+        dependencies: built.dependencies,
+        body: JSON.stringify({
+          format: 'tsx',
+          hash: built.hash,
+          projectSource,
+          css: built.css,
+          imports: built.imports,
+          component: !onlyFrame && name.endsWith('.tsx') && !name.startsWith('surfaces/'),
+          frames,
+        }),
+      };
     }
-    let content = await readFile(path.join(root, name), "utf8");
+    let content = await readFile(path.join(root, name), 'utf8');
     content = content.replace(
       /<svg\b([^>]*)>/,
-      (_, attrs) =>
-        `<svg${attrs.replace(/\sdata-theme\s*=\s*(['"]).*?\1/g, "")} data-theme="${theme}">`,
+      (_, attrs) => `<svg${attrs.replace(/\sdata-theme\s*=\s*(['"]).*?\1/g, '')} data-theme="${theme}">`,
     );
     const dependencies = [name];
-    const matches = [
-      ...content.matchAll(/\b(?:xlink:)?href\s*=\s*(["'])([^"']+)\1/g),
-    ];
+    const matches = [...content.matchAll(/\b(?:xlink:)?href\s*=\s*(["'])([^"']+)\1/g)];
     for (const match of matches) {
       const target = match[2];
       if (/^(?:#|data:|https?:|\/)/.test(target)) continue;
-      const [relative, fragment] = target.split("#");
-      const dependency = path.posix.normalize(
-        path.posix.join(path.posix.dirname(name), decodeURIComponent(relative)),
-      );
-      if (dependency.startsWith("../"))
-        throw new Error(`SVG reference leaves design directory: ${target}`);
+      const [relative, fragment] = target.split('#');
+      const dependency = path.posix.normalize(path.posix.join(path.posix.dirname(name), decodeURIComponent(relative)));
+      if (dependency.startsWith('../')) throw new Error(`SVG reference leaves design directory: ${target}`);
       let data, type;
       if (/\.svg$/i.test(dependency)) {
         const nested = await svg(dependency, theme, [...chain, name]);
         data = nested.body;
-        type = "image/svg+xml";
+        type = 'image/svg+xml';
         dependencies.push(...nested.dependencies);
       } else {
         const resolved = await realpath(path.join(root, dependency));
-        if (!resolved.startsWith(root + path.sep))
-          throw new Error("Asset reference leaves design directory.");
+        if (!resolved.startsWith(root + path.sep)) throw new Error('Asset reference leaves design directory.');
         data = await readFile(resolved);
         dependencies.push(dependency);
         type = {
-          ".png": "image/png",
-          ".jpg": "image/jpeg",
-          ".jpeg": "image/jpeg",
-          ".webp": "image/webp",
+          '.png': 'image/png',
+          '.jpg': 'image/jpeg',
+          '.jpeg': 'image/jpeg',
+          '.webp': 'image/webp',
         }[path.extname(dependency).toLowerCase()];
         if (!type) continue;
       }
       content = content.replace(
         match[0],
-        `href="data:${type};base64,${Buffer.from(data).toString("base64")}${fragment ? "#" + fragment : ""}"`,
+        `href="data:${type};base64,${Buffer.from(data).toString('base64')}${fragment ? '#' + fragment : ''}"`,
       );
     }
     const entry = {
@@ -592,20 +827,30 @@ export async function startServer({
       body: Buffer.from(content),
       dependencies: [...new Set(dependencies)],
     };
-    legacyDependencies.set(name,entry.dependencies);
-    svgCache.delete(key);svgCache.set(key,entry);
-    let bytes=[...svgCache.values()].reduce((n,item)=>n+item.body.length,0);
-    while(svgCache.size>128||bytes>32*1024*1024){const first=svgCache.keys().next().value;bytes-=svgCache.get(first).body.length;svgCache.delete(first);}
+    legacyDependencies.set(name, entry.dependencies);
+    svgCache.delete(key);
+    svgCache.set(key, entry);
+    let bytes = [...svgCache.values()].reduce((n, item) => n + item.body.length, 0);
+    while (svgCache.size > 128 || bytes > 32 * 1024 * 1024) {
+      const first = svgCache.keys().next().value;
+      bytes -= svgCache.get(first).body.length;
+      svgCache.delete(first);
+    }
     return entry;
   }
-  async function body(request,limit=16384,raw=false,compressed=false) {
-    const chunks=[];let size=0;
-    for await(const chunk of request){size+=chunk.length;if(size>limit)throw Error('Request too large.');chunks.push(chunk);}
-    let bytes=Buffer.concat(chunks);
-    if(compressed && request.headers['content-encoding']==='gzip')
-      bytes=await decompress(bytes,{maxOutputLength:limit});
-    const text=bytes.toString('utf8');
-    return raw?text:JSON.parse(text||'{}');
+  async function body(request, limit = 16384, raw = false, compressed = false) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) {
+      size += chunk.length;
+      if (size > limit) throw Error('Request too large.');
+      chunks.push(chunk);
+    }
+    let bytes = Buffer.concat(chunks);
+    if (compressed && request.headers['content-encoding'] === 'gzip')
+      bytes = await decompress(bytes, { maxOutputLength: limit });
+    const text = bytes.toString('utf8');
+    return raw ? text : JSON.parse(text || '{}');
   }
   const server = createServer(async (request, response) => {
     try {
@@ -618,13 +863,23 @@ export async function startServer({
       if (request.method === 'GET' && (url.pathname === '/api/motion-code' || url.pathname === '/api/play'))
         return await motion.handle(url, response);
       if (url.pathname === '/api/comments') {
-        if (request.method !== 'GET' && request.method !== 'POST') return json(response,405,{error:'Use GET or POST.'});
-        if (request.method === 'POST' && request.headers.origin && ![`http://${host}`,`https://${host}`].includes(request.headers.origin)) return json(response,403,{error:'Cross-origin request refused.'});
+        if (request.method !== 'GET' && request.method !== 'POST')
+          return json(response, 405, { error: 'Use GET or POST.' });
+        if (
+          request.method === 'POST' &&
+          request.headers.origin &&
+          ![`http://${host}`, `https://${host}`].includes(request.headers.origin)
+        )
+          return json(response, 403, { error: 'Cross-origin request refused.' });
         if (!activeProject) return json(response, 404, { error: 'No project is open.' });
         const { root: projectRoot } = activeProject;
         if (request.method === 'GET') {
           if (url.searchParams.has('id'))
-            return json(response, 200, await readComment(projectRoot, commentStateDirectory, url.searchParams.get('id')));
+            return json(
+              response,
+              200,
+              await readComment(projectRoot, commentStateDirectory, url.searchParams.get('id')),
+            );
           const [result, revision] = await Promise.all([
             listComments(projectRoot, commentStateDirectory, { status: url.searchParams.get('status') ?? 'all' }),
             commentRevision(projectRoot),
@@ -634,47 +889,65 @@ export async function startServer({
         const input = await body(request, 256 * 1024);
         return json(response, 200, await changeComment(projectRoot, commentStateDirectory, input, { viewer: true }));
       }
-      if(url.pathname==='/api/cache-stats'&&request.method==='GET')return json(response,200,{process:process.memoryUsage(),builds:buildStore?.stats(),viewer:viewerCache?.stats()});
-      if (url.pathname === '/api/health' && request.method === 'GET') return json(response, 200, { id: instanceId, capabilities: { keyAuth: 1 } });
-      if (request.method === "POST") {
+      if (url.pathname === '/api/cache-stats' && request.method === 'GET')
+        return json(response, 200, {
+          process: process.memoryUsage(),
+          builds: buildStore?.stats(),
+          viewer: viewerCache?.stats(),
+        });
+      if (url.pathname === '/api/health' && request.method === 'GET')
+        return json(response, 200, { id: instanceId, capabilities: { keyAuth: 1 } });
+      if (request.method === 'POST') {
         if (
           request.headers.origin &&
-          request.headers.origin !== `http://${host}` && request.headers.origin !== `https://${host}`
+          request.headers.origin !== `http://${host}` &&
+          request.headers.origin !== `https://${host}`
         ) {
           response.writeHead(403);
-          response.end("Cross-origin request refused.");
+          response.end('Cross-origin request refused.');
           return;
         }
-        const cacheRoute=url.pathname.match(/^\/(metadata|preview)\/([a-f0-9]{64})$/);
-        if(cacheRoute) {
-          const [,kind,hash]=cacheRoute,theme=url.searchParams.get('theme')==='dark'?'dark':'light',context=await contextFor(url);
-          if(![...knownBuilds.values()].some(built=>built.hash===hash)&&!overlayHashes.has(hash))return json(response,409,{error:'Source changed; reload its metadata.'});
-          if(kind==='metadata') {
-            const data=await body(request,32*1024*1024,false,true),metadata=data.metadata;
-            if(!metadata||!Array.isArray(metadata.parts)||!metadata.full||!Number.isFinite(metadata.full.width)||!Number.isFinite(metadata.full.height))throw Error('Invalid measured source metadata.');
-            await viewerCache.save(hash,theme,context,metadata);
+        const cacheRoute = url.pathname.match(/^\/(metadata|preview)\/([a-f0-9]{64})$/);
+        if (cacheRoute) {
+          const [, kind, hash] = cacheRoute,
+            theme = url.searchParams.get('theme') === 'dark' ? 'dark' : 'light',
+            context = await contextFor(url);
+          if (![...knownBuilds.values()].some(built => built.hash === hash) && !overlayHashes.has(hash))
+            return json(response, 409, { error: 'Source changed; reload its metadata.' });
+          if (kind === 'metadata') {
+            const data = await body(request, 32 * 1024 * 1024, false, true),
+              metadata = data.metadata;
+            if (
+              !metadata ||
+              !Array.isArray(metadata.parts) ||
+              !metadata.full ||
+              !Number.isFinite(metadata.full.width) ||
+              !Number.isFinite(metadata.full.height)
+            )
+              throw Error('Invalid measured source metadata.');
+            await viewerCache.save(hash, theme, context, metadata);
           } else {
-            const source=await body(request,32*1024*1024,true,true),crop=url.searchParams.get('crop')??'overview';
-            if(!/^\s*<svg\b/.test(source))throw Error('Expected an SVG preview.');
-            await viewerCache.savePreview(hash,theme,context,crop,source);
+            const source = await body(request, 32 * 1024 * 1024, true, true),
+              crop = url.searchParams.get('crop') ?? 'overview';
+            if (!/^\s*<svg\b/.test(source)) throw Error('Expected an SVG preview.');
+            await viewerCache.savePreview(hash, theme, context, crop, source);
           }
-          return json(response,200,{ok:true});
+          return json(response, 200, { ok: true });
         }
         const data = await body(request);
-        if (url.pathname === "/preferences") {
-          if (typeof data.sidebar === "boolean") state.sidebar = data.sidebar;
-          const key = preferenceKey(data.scope,url.searchParams.get('base'));
-          if (["system", "light", "dark"].includes(data.theme))
-            state.theme = data.theme;
+        if (url.pathname === '/preferences') {
+          if (typeof data.sidebar === 'boolean') state.sidebar = data.sidebar;
+          const key = preferenceKey(data.scope, url.searchParams.get('base'));
+          if (['system', 'light', 'dark'].includes(data.theme)) state.theme = data.theme;
+          if (root && data.view && ['x', 'y', 'scale'].every(k => Number.isFinite(data.view[k])) && data.view.scale > 0)
+            state.views[key] = data.view;
           if (
             root &&
-            data.view &&
-            ["x", "y", "scale"].every((k) => Number.isFinite(data.view[k])) &&
-            data.view.scale > 0
-          )
-            state.views[key] = data.view;
-          if (root && data.selection &&
-              (data.selection.path === null || (files.has(data.selection.path) || sceneProvider()?.scenes.some(scene => scenePath(scene.id) === data.selection.path)))) {
+            data.selection &&
+            (data.selection.path === null ||
+              files.has(data.selection.path) ||
+              sceneProvider()?.scenes.some(scene => scenePath(scene.id) === data.selection.path))
+          ) {
             state.selections[key] = {
               path: data.selection.path,
               form: typeof data.selection.form === 'string' ? data.selection.form : null,
@@ -690,150 +963,218 @@ export async function startServer({
         }
         return json(response, 200, { ok: true });
       }
-      if (!["GET", "HEAD"].includes(request.method)) {
+      if (!['GET', 'HEAD'].includes(request.method)) {
         response.writeHead(405);
         response.end();
         return;
       }
-      if (url.pathname === "/events") {
+      if (url.pathname === '/events') {
         response.writeHead(200, {
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-store",
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-store',
         });
         response.write(`data: ${JSON.stringify({ revision })}\n\n`);
         clients.add(response);
-        response.on("close", () => clients.delete(response));
+        response.on('close', () => clients.delete(response));
         return;
       }
-      const metadataRoute=url.pathname.match(/^\/metadata\/([a-f0-9]{64})$/);
-      if(metadataRoute) {
-        const saved=await viewerCache?.readMetadata(metadataRoute[1],url.searchParams.get('theme')==='dark'?'dark':'light',await contextFor(url));
-        if(!saved)return json(response,404,{error:'Source metadata is not cached.'});
-        response.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      const metadataRoute = url.pathname.match(/^\/metadata\/([a-f0-9]{64})$/);
+      if (metadataRoute) {
+        const saved = await viewerCache?.readMetadata(
+          metadataRoute[1],
+          url.searchParams.get('theme') === 'dark' ? 'dark' : 'light',
+          await contextFor(url),
+        );
+        if (!saved) return json(response, 404, { error: 'Source metadata is not cached.' });
+        response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         response.end(`{"metadata":${saved.text},"previewIds":${JSON.stringify(saved.previewIds)}}`);
         return;
       }
-      const previewRoute=url.pathname.match(/^\/preview\/([a-f0-9]{64})$/);
-      if(previewRoute) {
-        const content=await viewerCache?.preview(previewRoute[1],url.searchParams.get('theme')==='dark'?'dark':'light',await contextFor(url),url.searchParams.get('crop')??'overview');
-        if(!content){response.writeHead(404);response.end('Preview is not cached.');return;}
-        response.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'private, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'});
-        response.end(request.method==='HEAD'?undefined:content);return;
+      const previewRoute = url.pathname.match(/^\/preview\/([a-f0-9]{64})$/);
+      if (previewRoute) {
+        const content = await viewerCache?.preview(
+          previewRoute[1],
+          url.searchParams.get('theme') === 'dark' ? 'dark' : 'light',
+          await contextFor(url),
+          url.searchParams.get('crop') ?? 'overview',
+        );
+        if (!content) {
+          response.writeHead(404);
+          response.end('Preview is not cached.');
+          return;
+        }
+        response.writeHead(200, {
+          'Content-Type': 'image/svg+xml',
+          'Cache-Control': 'private, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        response.end(request.method === 'HEAD' ? undefined : content);
+        return;
       }
       let content, type, etag;
       const sceneRoute = /^\/scene-preview\/([a-z0-9][a-z0-9._-]{0,95})$/.exec(url.pathname);
       if (sceneRoute && request.method === 'GET') {
-        if (request.headers['sec-fetch-site'] === 'cross-site') return json(response, 403, { error: 'Cross-site scene capture refused.' });
+        if (request.headers['sec-fetch-site'] === 'cross-site')
+          return json(response, 403, { error: 'Cross-site scene capture refused.' });
         const provider = sceneProvider();
         const scene = provider?.scenes.find(entry => entry.id === sceneRoute[1]);
         if (!scene) return json(response, 404, { error: 'Scene not found.' });
         const theme = url.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
         if (closing) return json(response, 409, { error: 'The viewer is closing.' });
-        const pending = sceneWorker ??= openWorkingScene(activeProject);
+        const pending = (sceneWorker ??= openWorkingScene(activeProject));
         const worker = await pending.catch(error => {
           if (sceneWorker === pending) sceneWorker = undefined;
           throw error;
         });
         const png = await worker.capture(scene, theme);
         if (response.destroyed) return;
-        response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        response.writeHead(200, {
+          'Content-Type': 'image/png',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
         response.end(png);
         return;
       }
-      if (url.pathname === "/manifest") {
+      if (url.pathname === '/manifest') {
         content = JSON.stringify(await manifest(url));
-        type = "application/json";
-      } else if (url.pathname === "/relationships") {
-        const assets = await Promise.all([...files.keys()].filter(name => /\.(tsx|mmd)$/.test(name)).map(async name => ({path:name, imports:(await sourceBuild(name)).imports})));
+        type = 'application/json';
+      } else if (url.pathname === '/relationships') {
+        const assets = await Promise.all(
+          [...files.keys()]
+            .filter(name => /\.(tsx|mmd)$/.test(name))
+            .map(async name => ({ path: name, imports: (await sourceBuild(name)).imports })),
+        );
         content = JSON.stringify(sourceRelationships(assets));
-        type = "application/json";
-      } else if (url.pathname.startsWith("/asset/")) {
+        type = 'application/json';
+      } else if (url.pathname.startsWith('/asset/')) {
         const name = decodeURIComponent(url.pathname.slice(7));
         if (!files.has(name) || isFeatureInternal(name, sources)) {
           response.writeHead(404);
-          response.end("Unknown SVG.");
+          response.end('Unknown SVG.');
           return;
         }
-        const theme =
-          url.searchParams.get("theme") === "dark" ? "dark" : "light";
-        const base=name.endsWith('.mmd')&&url.searchParams.has('base')?await (await import('./toolkit/arch-git.mjs')).resolveBase(activeProject,url.searchParams.get('base')):null;
+        const theme = url.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
+        const base =
+          name.endsWith('.mmd') && url.searchParams.has('base')
+            ? await (await import('./toolkit/arch-git.mjs')).resolveBase(activeProject, url.searchParams.get('base'))
+            : null;
         const onlyFrame = url.searchParams.get('frame');
         const variant = onlyFrame ? `-${digest(onlyFrame)}` : '';
         etag = `"${files.get(name).version}-${theme}${variant}"`;
-        if (!base && request.headers["if-none-match"] === etag) {
+        if (!base && request.headers['if-none-match'] === etag) {
           response.writeHead(304);
           response.end();
           return;
         }
-        const rendered=await svg(name,theme,[],onlyFrame,base);
-        content=rendered.body;etag=`"${rendered.version}-${theme}${variant}"`;
-        type = /\.(tsx|mmd)$/.test(name) ? "application/json" : "image/svg+xml";
+        const rendered = await svg(name, theme, [], onlyFrame, base);
+        content = rendered.body;
+        etag = `"${rendered.version}-${theme}${variant}"`;
+        type = /\.(tsx|mmd)$/.test(name) ? 'application/json' : 'image/svg+xml';
       } else {
-        response.writeHead(404); response.end('Not found.'); return;
+        response.writeHead(404);
+        response.end('Not found.');
+        return;
       }
       response.writeHead(200, {
-        "Content-Type": `${type}; charset=utf-8`,
-        "Cache-Control": "no-cache",
-        "X-Content-Type-Options": "nosniff",
+        'Content-Type': `${type}; charset=utf-8`,
+        'Cache-Control': 'no-cache',
+        'X-Content-Type-Options': 'nosniff',
         ...(etag ? { ETag: etag } : {}),
       });
-      response.end(request.method === "HEAD" ? undefined : content);
+      response.end(request.method === 'HEAD' ? undefined : content);
     } catch (error) {
       if (response.destroyed) return;
-      const status = { COMMENT_NOT_FOUND: 404, COMMENT_FORBIDDEN: 403 }[error.code] ?? (error.name === 'AbortError' ? 409 : 400);
+      const status =
+        { COMMENT_NOT_FOUND: 404, COMMENT_FORBIDDEN: 403 }[error.code] ?? (error.name === 'AbortError' ? 409 : 400);
       return json(response, status, { error: error.message });
     }
   });
   let closePromise;
-  const close = () => closePromise ??= (async () => {
-    closing = true;
-    await recent.close();
-    clearTimeout(refreshTimer);
-    clearInterval(commentTimer);
-    let primary;
-    for (const step of [
-      async () => { watcher?.close(); },
-      closeScenes,
-      async () => { archWatcher?.close(); },
-      async () => { for (const entry of kitWatchers) entry.close(); kitWatchers = []; },
-      async () => {
-        for (const client of clients) client.end();
-        const disconnected = server.listening ? new Promise(resolve => server.close(resolve)) : Promise.resolve();
-        server.closeAllConnections(); await disconnected;
-      },
-      async () => { await writes; },
-      async () => { await buildStore?.close(); },
-      closeOverlays,
-      async () => { await viewerCache?.close(); },
-    ]) {
-      try { await cleanup(step,primary); }
-      catch (error) { primary=error; }
-    }
-    if (primary) throw primary;
-  })();
+  const close = () =>
+    (closePromise ??= (async () => {
+      closing = true;
+      await recent.close();
+      clearTimeout(refreshTimer);
+      clearInterval(commentTimer);
+      let primary;
+      for (const step of [
+        async () => {
+          watcher?.close();
+        },
+        closeScenes,
+        async () => {
+          archWatcher?.close();
+        },
+        async () => {
+          for (const entry of kitWatchers) entry.close();
+          kitWatchers = [];
+        },
+        async () => {
+          for (const client of clients) client.end();
+          const disconnected = server.listening ? new Promise(resolve => server.close(resolve)) : Promise.resolve();
+          server.closeAllConnections();
+          await disconnected;
+        },
+        async () => {
+          await writes;
+        },
+        async () => {
+          await buildStore?.close();
+        },
+        closeOverlays,
+        async () => {
+          await viewerCache?.close();
+        },
+      ]) {
+        try {
+          await cleanup(step, primary);
+        } catch (error) {
+          primary = error;
+        }
+      }
+      if (primary) throw primary;
+    })());
   try {
     if (directory) await openDirectory(directory);
-    await new Promise((resolve,reject) => {
-      const startupError = error => { server.off('listening',listening); reject(error); };
+    await new Promise((resolve, reject) => {
+      const startupError = error => {
+        server.off('listening', listening);
+        reject(error);
+      };
       const listening = () => {
-        server.off('error',startupError);
-        server.on('error',error => { if (!closing) onFatal?.(asCliError(error)); });
+        server.off('error', startupError);
+        server.on('error', error => {
+          if (!closing) onFatal?.(asCliError(error));
+        });
         resolve();
       };
-      server.once('error',startupError);
-      server.listen(port,'127.0.0.1',listening);
+      server.once('error', startupError);
+      server.listen(port, '127.0.0.1', listening);
     });
   } catch (cause) {
-    const primary=asCliError(cause);
-    await cleanup(close,primary);
+    const primary = asCliError(cause);
+    await cleanup(close, primary);
     throw primary;
   }
   endStartup?.();
-  return { id: instanceId, directory: root, stateDirectory:path.resolve(stateDirectory), url: `http://127.0.0.1:${server.address().port}/`, port: server.address().port, close,
-    cacheStats:()=>({builds:buildStore?.stats(),viewer:viewerCache?.stats()}),
+  return {
+    id: instanceId,
+    directory: root,
+    stateDirectory: path.resolve(stateDirectory),
+    url: `http://127.0.0.1:${server.address().port}/`,
+    port: server.address().port,
+    close,
+    cacheStats: () => ({ builds: buildStore?.stats(), viewer: viewerCache?.stats() }),
     stats: () => {
       const entries = [...files.keys()].filter(name => /\.(tsx|mmd)$/.test(name) && !isFeatureInternal(name, sources));
       const sceneCount = sceneProvider()?.scenes.length ?? 0;
-      return { sourceCount: entries.length + sceneCount, frameCount: entries.every(name => frameCounts.has(name)) ? entries.reduce((n, name) => n + frameCounts.get(name), sceneCount) : null };
-    } };
+      return {
+        sourceCount: entries.length + sceneCount,
+        frameCount: entries.every(name => frameCounts.has(name))
+          ? entries.reduce((n, name) => n + frameCounts.get(name), sceneCount)
+          : null,
+      };
+    },
+  };
 }

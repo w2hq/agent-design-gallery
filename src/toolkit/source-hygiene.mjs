@@ -18,7 +18,8 @@ const extensions = {
   scss: ['.scss'],
 };
 const lintDirectives = ['eslint', 'oxlint'].flatMap(linter =>
-  ['', '-line', '-next-line', '-file'].map(suffix => linter + '-disable' + suffix));
+  ['', '-line', '-next-line', '-file'].map(suffix => linter + '-disable' + suffix),
+);
 const directives = new Set([...lintDirectives, '@ts-ignore', '@ts-expect-error', '@ts-nocheck', 'nolint']);
 const tsDirective = /^@ts-(?:ignore|expect-error|nocheck(?=[:\s]|$))/i;
 const lintDirective = /^(?:eslint|oxlint)-disable(?:-next-line|-line|-file)?(?=\s|$)/;
@@ -27,21 +28,44 @@ const lineBreak = /\r\n|[\n\r\u2028\u2029]/;
 const goScanner = fileURLToPath(new URL('./source-comments.go', import.meta.url));
 
 const plainObject = value => value && typeof value === 'object' && !Array.isArray(value);
-const projectPath = value => typeof value === 'string' && value.trim() && !/[\\\0]/.test(value) &&
-  !path.posix.isAbsolute(value) && !path.win32.isAbsolute(value) && !value.split('/').includes('..');
+const projectPath = value =>
+  typeof value === 'string' &&
+  value.trim() &&
+  !/[\\\0]/.test(value) &&
+  !path.posix.isAbsolute(value) &&
+  !path.win32.isAbsolute(value) &&
+  !value.split('/').includes('..');
 
 export function normalizeSourceHygiene(value) {
   if (value === undefined) return undefined;
-  const invalid = field => { throw new CliError('CONFIG_INVALID', 'Invalid check.sourceHygiene' + (field ? '.' + field : '') + ' in ADG config.'); };
+  const invalid = field => {
+    throw new CliError(
+      'CONFIG_INVALID',
+      'Invalid check.sourceHygiene' + (field ? '.' + field : '') + ' in ADG config.',
+    );
+  };
   if (!plainObject(value)) invalid();
   const { languages, files = 'git', include, exclude = [], allow = [] } = value;
-  for (const key of Object.keys(value)) if (!['languages', 'files', 'include', 'exclude', 'allow'].includes(key)) invalid(key);
-  if (!Array.isArray(languages) || !languages.length || !languages.every(name => Object.hasOwn(extensions, name))) invalid('languages');
+  for (const key of Object.keys(value))
+    if (!['languages', 'files', 'include', 'exclude', 'allow'].includes(key)) invalid(key);
+  if (!Array.isArray(languages) || !languages.length || !languages.every(name => Object.hasOwn(extensions, name)))
+    invalid('languages');
   if (!['git', 'tracked', 'filesystem'].includes(files)) invalid('files');
-  if (include !== undefined && (!Array.isArray(include) || !include.length || !include.every(projectPath))) invalid('include');
+  if (include !== undefined && (!Array.isArray(include) || !include.length || !include.every(projectPath)))
+    invalid('include');
   if (!Array.isArray(exclude) || !exclude.every(projectPath)) invalid('exclude');
-  if (!Array.isArray(allow) || !allow.every(entry => plainObject(entry) && projectPath(entry.file) &&
-    directives.has(entry.directive) && typeof entry.reason === 'string' && entry.reason.trim())) invalid('allow');
+  if (
+    !Array.isArray(allow) ||
+    !allow.every(
+      entry =>
+        plainObject(entry) &&
+        projectPath(entry.file) &&
+        directives.has(entry.directive) &&
+        typeof entry.reason === 'string' &&
+        entry.reason.trim(),
+    )
+  )
+    invalid('allow');
   return { languages, files, include, exclude, allow };
 }
 
@@ -51,19 +75,33 @@ function sourceFiles(root, policy) {
   const matches = (file, patterns) => patterns.some(pattern => path.posix.matchesGlob(file, pattern));
   const gitArgs = ['ls-files', '-z', '--cached', '--deduplicate'];
   if (files === 'git') gitArgs.push('--others', '--exclude-standard');
-  const candidates = files === 'filesystem'
-    ? globSync(include ?? ['**/*'], { cwd: root })
-    : execFileSync('git', [...gitArgs, '--', '.'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0');
-  return [...new Set(candidates.map(file => file.split(path.sep).join('/')))].sort().filter(file =>
-    suffixes.has(path.posix.extname(file)) && (files === 'filesystem' || !include || matches(file, include)) &&
-    !matches(file, exclude) && lstatSync(path.join(root, file), { throwIfNoEntry: false })?.isFile());
+  const candidates =
+    files === 'filesystem'
+      ? globSync(include ?? ['**/*'], { cwd: root })
+      : execFileSync('git', [...gitArgs, '--', '.'], {
+          cwd: root,
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+        }).split('\0');
+  return [...new Set(candidates.map(file => file.split(path.sep).join('/')))]
+    .sort()
+    .filter(
+      file =>
+        suffixes.has(path.posix.extname(file)) &&
+        (files === 'filesystem' || !include || matches(file, include)) &&
+        !matches(file, exclude) &&
+        lstatSync(path.join(root, file), { throwIfNoEntry: false })?.isFile(),
+    );
 }
 
 function commentDirective(line, kind) {
   const content = kind === 'block' ? line.replace(/^\s*\**\s*/, '') : line.trimStart();
   const decorated = content.replace(/^[/*][/*\s]*/, '');
-  const match = kind === 'go' ? noLint.exec(decorated) : lintDirective.exec(content) ??
-    (kind === 'markup' ? null : tsDirective.exec(decorated) ?? noLint.exec(decorated));
+  const match =
+    kind === 'go'
+      ? noLint.exec(decorated)
+      : (lintDirective.exec(content) ??
+        (kind === 'markup' ? null : (tsDirective.exec(decorated) ?? noLint.exec(decorated))));
   if (match) return { directive: match[0].toLowerCase(), columnOffset: line.length - match.input.length };
 }
 
@@ -77,10 +115,11 @@ function inspectComment(raw, position, report, language) {
   const lines = content.split(language === 'go' ? '\n' : lineBreak);
   for (const [index, line] of lines.entries()) {
     const result = commentDirective(line, kind);
-    if (result) report(result.directive, {
-      line: position.line + index,
-      column: (index ? 1 : position.column + open) + result.columnOffset,
-    });
+    if (result)
+      report(result.directive, {
+        line: position.line + index,
+        column: (index ? 1 : position.column + open) + result.columnOffset,
+      });
   }
 }
 
@@ -88,7 +127,8 @@ function positionAt(source) {
   const starts = [0];
   for (const match of source.matchAll(new RegExp(lineBreak.source, 'g'))) starts.push(match.index + match[0].length);
   return offset => {
-    let low = 0, high = starts.length;
+    let low = 0,
+      high = starts.length;
     while (high - low > 1) {
       const middle = (low + high) >>> 1;
       if (starts[middle] <= offset) low = middle;
@@ -104,8 +144,12 @@ function scriptComments(source, extension, declaration, comment, parseProblem) {
   if (extension.endsWith('x')) plugins.push('jsx');
   try {
     const parsed = parseJs(source, {
-      sourceType: 'unambiguous', plugins, attachComment: false, errorRecovery: true,
-      allowReturnOutsideFunction: true, allowUndeclaredExports: true,
+      sourceType: 'unambiguous',
+      plugins,
+      attachComment: false,
+      errorRecovery: true,
+      allowReturnOutsideFunction: true,
+      allowUndeclaredExports: true,
     });
     for (const error of parsed.errors) parseProblem(error.message, error.pos);
     for (const { start, end } of parsed.comments) {
@@ -113,7 +157,8 @@ function scriptComments(source, extension, declaration, comment, parseProblem) {
       if (raw.startsWith('//') || raw.startsWith('/*')) comment(raw, start);
     }
   } catch (error) {
-    if (error.code !== 'BABEL_PARSER_SYNTAX_ERROR' && error.code !== 'BABEL_PARSER_SOURCETYPE_MODULE_REQUIRED') throw error;
+    if (error.code !== 'BABEL_PARSER_SYNTAX_ERROR' && error.code !== 'BABEL_PARSER_SOURCETYPE_MODULE_REQUIRED')
+      throw error;
     parseProblem(error.message, error.pos);
   }
 }
@@ -141,17 +186,28 @@ function styleComments(source, extension, comment, parseProblem) {
 
 function vueComments({ NodeTypes, parse }, source, comment, parseProblem) {
   const root = parse(source, {
-    parseMode: 'sfc', comments: true,
+    parseMode: 'sfc',
+    comments: true,
     onError: error => parseProblem(error.message, error.loc?.start.offset),
   });
   const nodes = [...root.children];
   for (const node of nodes) {
     if (node.type === NodeTypes.COMMENT) comment(node.loc.source, node.loc.start.offset);
     if (node.type !== NodeTypes.ELEMENT) continue;
-    const attribute = name => node.props.find(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === name)?.value?.content;
-    const script = node.tag === 'script', style = node.tag === 'style';
-    if (!script && !style) { nodes.push(...node.children); continue; }
-    if (script && attribute('type') && !/^(?:module|(?:application|text)\/(?:java|ecma)script)$/.test(attribute('type'))) continue;
+    const attribute = name =>
+      node.props.find(prop => prop.type === NodeTypes.ATTRIBUTE && prop.name === name)?.value?.content;
+    const script = node.tag === 'script',
+      style = node.tag === 'style';
+    if (!script && !style) {
+      nodes.push(...node.children);
+      continue;
+    }
+    if (
+      script &&
+      attribute('type') &&
+      !/^(?:module|(?:application|text)\/(?:java|ecma)script)$/.test(attribute('type'))
+    )
+      continue;
     const extension = '.' + (attribute('lang') ?? (script ? 'js' : 'css'));
     const supported = script ? [...extensions.javascript, ...extensions.typescript] : ['.css', '.scss'];
     if (!supported.includes(extension)) continue;
@@ -191,23 +247,40 @@ export async function scanSourceHygiene(root, policy) {
   const allowed = new Set(policy.allow.map(({ file, directive }) => JSON.stringify([file, directive])));
   const add = (source, directive, position) => {
     if (!allowed.has(JSON.stringify([source, directive]))) {
-      findings.push({ code: 'SOURCE_SUPPRESSION', source, directive, ...position, message: 'Remove suppression directive ' + directive + '.' });
+      findings.push({
+        code: 'SOURCE_SUPPRESSION',
+        source,
+        directive,
+        ...position,
+        message: 'Remove suppression directive ' + directive + '.',
+      });
     }
   };
   const problem = (source, message, position) => {
-    findings.push({ code: 'SOURCE_HYGIENE_PARSE_FAILED', source, ...position, message: 'Cannot scan source comments: ' + message });
+    findings.push({
+      code: 'SOURCE_HYGIENE_PARSE_FAILED',
+      source,
+      ...position,
+      message: 'Cannot scan source comments: ' + message,
+    });
   };
   try {
     const files = sourceFiles(root, policy);
-    const parseAstro = files.some(file => file.endsWith('.astro')) ? (await import('@astrojs/compiler-rs')).parse : null;
+    const parseAstro = files.some(file => file.endsWith('.astro'))
+      ? (await import('@astrojs/compiler-rs')).parse
+      : null;
     const vue = files.some(file => file.endsWith('.vue')) ? await import('@vue/compiler-dom') : null;
     const goFiles = [];
     for (const file of files) {
       const extension = path.posix.extname(file);
-      if (extension === '.go') { goFiles.push(file); continue; }
+      if (extension === '.go') {
+        goFiles.push(file);
+        continue;
+      }
       const source = readFileSync(path.join(root, file), 'utf8');
       const location = positionAt(source);
-      const comment = (raw, offset) => inspectComment(raw, location(offset), (directive, position) => add(file, directive, position));
+      const comment = (raw, offset) =>
+        inspectComment(raw, location(offset), (directive, position) => add(file, directive, position));
       const parseProblem = (message, offset = 0) => problem(file, message, location(offset));
       if (extension === '.vue') vueComments(vue, source, comment, parseProblem);
       else if (extension === '.astro') astroComments(parseAstro, source, comment, parseProblem);
@@ -216,8 +289,12 @@ export async function scanSourceHygiene(root, policy) {
     }
     if (goFiles.length) {
       const scanned = execFileSync('go', ['run', goScanner], {
-        cwd: root, env: { ...process.env, GO111MODULE: 'off', GOWORK: 'off' },
-        input: JSON.stringify(goFiles), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
+        cwd: root,
+        env: { ...process.env, GO111MODULE: 'off', GOWORK: 'off' },
+        input: JSON.stringify(goFiles),
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'pipe'],
       });
       for (const line of scanned.trimEnd().split('\n').filter(Boolean)) {
         const { file, text, message, ...position } = JSON.parse(line);
@@ -225,10 +302,13 @@ export async function scanSourceHygiene(root, policy) {
         else inspectComment(text, position, (directive, location) => add(file, directive, location), 'go');
       }
     }
-    findings.sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0) ||
-      a.line - b.line || a.column - b.column);
+    findings.sort(
+      (a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0) || a.line - b.line || a.column - b.column,
+    );
     return { files: files.length, findings };
   } catch (cause) {
-    throw new CliError('SOURCE_HYGIENE_UNAVAILABLE', 'Cannot scan project source comments: ' + cause.message, { cause });
+    throw new CliError('SOURCE_HYGIENE_UNAVAILABLE', 'Cannot scan project source comments: ' + cause.message, {
+      cause,
+    });
   }
 }

@@ -26,13 +26,19 @@ for (const directory of directories) {
 }
 
 const javascript = /\.[cm]?js$/;
-const moduleSourceNodes = new Set(['ImportDeclaration', 'ExportNamedDeclaration', 'ExportAllDeclaration', 'ImportExpression']);
+const moduleSourceNodes = new Set([
+  'ImportDeclaration',
+  'ExportNamedDeclaration',
+  'ExportAllDeclaration',
+  'ImportExpression',
+]);
 function fail(message) {
   console.error(message);
   process.exitCode = 1;
 }
 function importBindings(ast) {
-  return ast.program.body.filter(node => node.type === 'ImportDeclaration')
+  return ast.program.body
+    .filter(node => node.type === 'ImportDeclaration')
     .flatMap(node => node.specifiers.map(specifier => specifier.local));
 }
 function checkRelativeImports(file, program) {
@@ -40,11 +46,15 @@ function checkRelativeImports(file, program) {
   for (const node of nodes) {
     if (moduleSourceNodes.has(node.type) && node.source) {
       const { source } = node;
-      const specifier = source.type === 'TemplateLiteral' && source.expressions.length === 0
-        ? source.quasis[0].value.cooked : source.value;
+      const specifier =
+        source.type === 'TemplateLiteral' && source.expressions.length === 0
+          ? source.quasis[0].value.cooked
+          : source.value;
       const pathname = typeof specifier === 'string' ? modulePathname(specifier) : '';
       if (/^\.\.?(\/|$)/.test(pathname) && path.posix.extname(pathname).length < 2) {
-        fail(`${file}:${source.loc.start.line}: relative import ${JSON.stringify(specifier)} must include a file extension.`);
+        fail(
+          `${file}:${source.loc.start.line}: relative import ${JSON.stringify(specifier)} must include a file extension.`,
+        );
       }
     }
     for (const value of Object.values(node)) {
@@ -83,7 +93,10 @@ for (const file of files.sort()) {
   }
 }
 
-const sourceCheck = spawnSync(process.execPath, ['src/cli.mjs', 'check', '--source-only'], { cwd: root, stdio: 'inherit' });
+const sourceCheck = spawnSync(process.execPath, ['src/cli.mjs', 'check', '--source-only'], {
+  cwd: root,
+  stdio: 'inherit',
+});
 if (sourceCheck.error) throw sourceCheck.error;
 if (sourceCheck.status !== 0) process.exitCode = 1;
 
@@ -93,7 +106,8 @@ function moduleEntries(shell) {
   const origin = 'http://localhost';
   for (const node of nodes) {
     nodes.push(...(node.childNodes ?? []));
-    if (node.tagName !== 'script' || !node.attrs.some(({ name, value }) => name === 'type' && value === 'module')) continue;
+    if (node.tagName !== 'script' || !node.attrs.some(({ name, value }) => name === 'type' && value === 'module'))
+      continue;
     const source = node.attrs.find(({ name }) => name === 'src')?.value;
     if (!source) continue;
     const url = new URL(source, origin);
@@ -104,8 +118,13 @@ function moduleEntries(shell) {
 }
 
 const linkOptions = {
-  absWorkingDir: root, bundle: true, format: 'esm', outdir: 'output/check',
-  packages: 'external', splitting: true, write: false,
+  absWorkingDir: root,
+  bundle: true,
+  format: 'esm',
+  outdir: 'output/check',
+  packages: 'external',
+  splitting: true,
+  write: false,
 };
 try {
   await build({
@@ -119,7 +138,9 @@ try {
     ['public/hub.html', hubFile, []],
   ]) {
     const { metafile } = await build({
-      ...linkOptions, platform: 'browser', metafile: true,
+      ...linkOptions,
+      platform: 'browser',
+      metafile: true,
       entryPoints: [...moduleEntries(shell), ...extraEntries],
     });
     for (const input of Object.keys(metafile.inputs)) {
@@ -146,7 +167,9 @@ for (const code of new Set([...Object.keys(errorCatalog), ...findingsCodes])) {
 const inspectStyleFingerprints = {
   1: 'b297f0a9243032cb33451d3147e949f435aaae184781740cd9bc35973912c2c9',
 };
-const fingerprint = createHash('sha256').update(JSON.stringify(Object.entries(styleDefaults).sort())).digest('hex');
+const fingerprint = createHash('sha256')
+  .update(JSON.stringify(Object.entries(styleDefaults).sort()))
+  .digest('hex');
 if (fingerprint !== inspectStyleFingerprints[inspectVersion]) {
   console.error(`Inspect v${inspectVersion} style defaults changed. Preserve the wire defaults or version the change.`);
   process.exitCode = 1;
@@ -163,4 +186,7 @@ const vp = fileURLToPath(import.meta.resolve('vite-plus/bin'));
 const vpCheck = spawnSync(process.execPath, [vp, 'check'], { cwd: root, stdio: 'inherit' });
 if (vpCheck.error) throw vpCheck.error;
 if (vpCheck.status !== 0) process.exitCode = 1;
-if (!process.exitCode) console.log(`Checked ${files.length} JavaScript, TypeScript and JSON files, module links, unused imports, diagnostic suppressions, browser shell routes, diagnostic exits, the Inspect defaults and the favicon budget.`);
+if (!process.exitCode)
+  console.log(
+    `Checked ${files.length} JavaScript, TypeScript and JSON files, module links, unused imports, diagnostic suppressions, browser shell routes, diagnostic exits, the Inspect defaults and the favicon budget.`,
+  );

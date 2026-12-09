@@ -1,14 +1,16 @@
 import { embeddedArtStylesheet } from './art-styles.js';
 
-export const nativeTextEntry = 'textarea,input:is(:not([type]),[type="text" i],[type="search" i],[type="email" i],[type="tel" i],[type="url" i],[type="password" i])';
+export const nativeTextEntry =
+  'textarea,input:is(:not([type]),[type="text" i],[type="search" i],[type="email" i],[type="tel" i],[type="url" i],[type="password" i])';
 
-const paintGuard = '*,*::before,*::after {animation:none!important;transition:none!important;caret-color:transparent!important} [data-player-text-entry]:read-write {caret-color:auto!important}';
+const paintGuard =
+  '*,*::before,*::after {animation:none!important;transition:none!important;caret-color:transparent!important} [data-player-text-entry]:read-write {caret-color:auto!important}';
 
 export async function createStage(parent) {
   const frame = document.createElement('iframe');
   frame.title = 'Transition specimen';
   frame.setAttribute('sandbox', 'allow-same-origin');
-  const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+  const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
   frame.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'"><style></style><style>${paintGuard}</style><body></body>`;
   parent.append(frame);
   await loaded;
@@ -30,7 +32,7 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
     artwork.push(style);
   }
   for (const el of fragment.querySelectorAll(
-    'script,style,meta,base,link,iframe,frame,object,embed,portal,fencedframe,foreignObject,template,audio,video,animate,animateTransform,animateMotion,set'
+    'script,style,meta,base,link,iframe,frame,object,embed,portal,fencedframe,foreignObject,template,audio,video,animate,animateTransform,animateMotion,set',
   ))
     el.remove();
   for (const el of fragment.querySelectorAll('*')) {
@@ -55,7 +57,7 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
           'popover',
           'popovertarget',
           'contenteditable',
-          'is'
+          'is',
         ].includes(name) ||
         (['href', 'xlink:href', 'src'].includes(name) &&
           !(
@@ -79,7 +81,7 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
   stage.dataset.adgFrame = endpoint.frame;
   Object.assign(stage.style, {
     width: endpoint.width ? endpoint.width + 'px' : 'max-content',
-    height: endpoint.height ? endpoint.height + 'px' : ''
+    height: endpoint.height ? endpoint.height + 'px' : '',
   });
   if (offset) {
     const [x, y] = offset;
@@ -87,7 +89,7 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
   }
   stage.append(fragment);
   parent.replaceChildren(stage);
-  await Promise.all([doc.fonts.ready, ...[...doc.images].map((img) => img.decode().catch(() => {}))]);
+  await Promise.all([doc.fonts.ready, ...[...doc.images].map(img => img.decode().catch(() => {}))]);
   return stage;
 }
 
@@ -105,25 +107,25 @@ export function observeScene(stage, design, freeze = false) {
       parent: indexes.get(el.parentElement) ?? -1,
       box: [rect.x, rect.y, rect.width, rect.height],
       parts: JSON.parse(el.dataset.adgOwners ?? '[]').map(
-        (o) => (design ? design + '/' : '') + o.source + '#' + o.export
+        o => (design ? design + '/' : '') + o.source + '#' + o.export,
       ),
       keys: JSON.parse(el.dataset.adgKeys ?? '[]'),
       anchor: el.dataset.adgId ?? null,
-      opacity: Number(css.opacity)
+      opacity: Number(css.opacity),
     };
     if (freeze) {
       row.paint = el.cloneNode(false);
       for (const name of ['data-adg-id', 'data-adg-owners', 'data-adg-keys']) row.paint.removeAttribute(name);
       if (el.localName === 'input') row.paint.value = el.value;
-      const cssText = (style) => Array.from(style, (prop) => prop + ':' + style.getPropertyValue(prop) + ';').join('');
+      const cssText = style => Array.from(style, prop => prop + ':' + style.getPropertyValue(prop) + ';').join('');
       row.paint.style.cssText = cssText(css);
       row.pseudos = [];
       for (const pseudo of ['before', 'after']) {
         const style = doc.defaultView.getComputedStyle(el, '::' + pseudo);
         if (!['none', 'normal'].includes(style.content)) row.pseudos.push({ pseudo, css: cssText(style) });
       }
-      row.children = [...el.childNodes].map((n) =>
-        n.nodeType === 1 ? indexes.get(n) : n.nodeType === 3 ? n.textContent : ''
+      row.children = [...el.childNodes].map(n =>
+        n.nodeType === 1 ? indexes.get(n) : n.nodeType === 3 ? n.textContent : '',
       );
       row.runs = [];
       for (const [index, n] of [...el.childNodes].entries())
@@ -156,9 +158,9 @@ export function observeScene(stage, design, freeze = false) {
         Math.max(0, clip[1] - rect.top),
         Math.max(0, rect.right - clip[2]),
         Math.max(0, rect.bottom - clip[3]),
-        Math.max(0, clip[0] - rect.left)
+        Math.max(0, clip[0] - rect.left),
       ];
-      row.clipped ||= row.clip.some((x) => x > 0) || !Number.isFinite(row.matrix.inverse().a);
+      row.clipped ||= row.clip.some(x => x > 0) || !Number.isFinite(row.matrix.inverse().a);
     }
     return row;
   });
@@ -169,11 +171,18 @@ export async function readySceneResources(doc = document) {
   await Promise.all([...doc.images].map(image => image.decode()));
   const urls = new Set();
   for (const element of doc.querySelectorAll('*')) {
-    for (const match of doc.defaultView.getComputedStyle(element).backgroundImage.matchAll(/url\(["']?(.+?)["']?\)/g)) urls.add(match[1]);
+    for (const match of doc.defaultView.getComputedStyle(element).backgroundImage.matchAll(/url\(["']?(.+?)["']?\)/g))
+      urls.add(match[1]);
   }
   for (const element of doc.querySelectorAll('svg image')) {
     const href = element.getAttribute('href') ?? element.getAttribute('xlink:href');
     if (href) urls.add(href);
   }
-  await Promise.all([...urls].map(async url => { const image = new doc.defaultView.Image(); image.src = url; await image.decode(); }));
+  await Promise.all(
+    [...urls].map(async url => {
+      const image = new doc.defaultView.Image();
+      image.src = url;
+      await image.decode();
+    }),
+  );
 }

@@ -10,14 +10,24 @@ async function recentHistory({
   since,
   environment,
   visual,
-  onProgress
+  onProgress,
 }) {
   const [
-    { createHash }, { release }, { loadConfig }, { openDiffRevision }, { createIndexStore },
-    { trackedHash, inputBytes }, { dirtyGeneration, emptyTree, historyPeriods, visitRevision }
+    { createHash },
+    { release },
+    { loadConfig },
+    { openDiffRevision },
+    { createIndexStore },
+    { trackedHash, inputBytes },
+    { dirtyGeneration, emptyTree, historyPeriods, visitRevision },
   ] = await Promise.all([
-    import('node:crypto'), import('node:os'), import('./toolkit/config.mjs'), import('./toolkit/diff-inputs.mjs'),
-    import('./toolkit/index-store.mjs'), import('./toolkit/input-generation.mjs'), import('./recent-history.mjs')
+    import('node:crypto'),
+    import('node:os'),
+    import('./toolkit/config.mjs'),
+    import('./toolkit/diff-inputs.mjs'),
+    import('./toolkit/index-store.mjs'),
+    import('./toolkit/input-generation.mjs'),
+    import('./recent-history.mjs'),
   ]);
   async function validDependencies(entries) {
     for (const [file, hash] of entries) if (trackedHash(await inputBytes(file)) !== hash) return false;
@@ -40,10 +50,10 @@ async function recentHistory({
   const store = await createIndexStore({ directory, diskLimit: 32 * 1024 * 1024 });
   try {
     const inputs = createHash('sha256').update(
-      JSON.stringify([environment, process.version, process.arch, release(), config.diff])
+      JSON.stringify([environment, process.version, process.arch, release(), config.diff]),
     );
     const toolkit = new URL('./toolkit/', import.meta.url);
-    for (const file of (await readdir(toolkit)).sort().filter((name) => name.endsWith('.mjs')))
+    for (const file of (await readdir(toolkit)).sort().filter(name => name.endsWith('.mjs')))
       inputs.update(await readFile(new URL(file, toolkit)));
     for (const name of ['./recent-worker.mjs', '../package.json'])
       inputs.update(await readFile(new URL(name, import.meta.url)));
@@ -56,7 +66,7 @@ async function recentHistory({
         'bun.lock',
         'bun.lockb',
         'npm-shrinkwrap.json',
-        'node_modules/.package-lock.json'
+        'node_modules/.package-lock.json',
       ]) {
         const bytes = await inputBytes(path.join(d, name));
         if (bytes) inputs.update(bytes);
@@ -67,7 +77,7 @@ async function recentHistory({
     let dirtyCache;
     for (const period of periods) period.base ??= await emptyTree(root);
     const selected = visual
-      ? periods.filter((p) => (p.base ?? '') === visual.base && (p.head ?? '') === visual.head)
+      ? periods.filter(p => (p.base ?? '') === visual.base && (p.head ?? '') === visual.head)
       : periods;
     if (visual && (selected.length !== 1 || (!visual.head && visual.generation !== dirty.generation)))
       throw Error('Period changed. Refresh Recently updated.');
@@ -77,14 +87,7 @@ async function recentHistory({
         continue;
       }
       const key = visual
-        ? JSON.stringify([
-            'visual',
-            root,
-            period.base,
-            period.head,
-            period.head ? null : dirty.generation,
-            context
-          ])
+        ? JSON.stringify(['visual', root, period.base, period.head, period.head ? null : dirty.generation, context])
         : JSON.stringify([
             1,
             root,
@@ -94,19 +97,21 @@ async function recentHistory({
             period.head ? null : dirty.generation,
             day,
             week,
-            context
+            context,
           ]);
       let result = await store.get(key);
       const cached = !!result && (await validDependencies(result.dependencies));
       if (!cached) {
         try {
-          const compare = visual ? (await import('./toolkit/review.mjs')).reviewFrameChanges : (await import('./toolkit/recent-structure.mjs')).structuralChanges;
+          const compare = visual
+            ? (await import('./toolkit/review.mjs')).reviewFrameChanges
+            : (await import('./toolkit/recent-structure.mjs')).structuralChanges;
           result = await compare(config, {
             onProgress,
             base: period.base,
             head: period.head ?? undefined,
             openRevision,
-            temporaryDirectory
+            temporaryDirectory,
           });
           if (result.complete) {
             if (period.head) await store.put(key, result);
@@ -130,7 +135,7 @@ async function recentHistory({
         complete: false,
         stale: true,
         periods: [],
-        notice: 'Project changed. Refreshing recent frames…'
+        notice: 'Project changed. Refreshing recent frames…',
       };
     if (dirtyCache) await store.put(dirtyCache.key, dirtyCache.result);
     return {
@@ -140,25 +145,27 @@ async function recentHistory({
       generation: dirty.generation,
       notice,
       periods: selected,
-      complete: selected.every((p) => p.complete)
+      complete: selected.every(p => p.complete),
     };
   } finally {
     try {
       await store.close();
     } finally {
-      await Promise.all([...pool.values()].map((rev) => rev.close()));
+      await Promise.all([...pool.values()].map(rev => rev.close()));
     }
   }
 }
 if (process.send)
-  process.once('message', async (args) => {
+  process.once('message', async args => {
     let reply;
     try {
       reply = {
-        result: args.feed ? await (await import('./recent-frames.mjs')).recentFrames(args) : await recentHistory({
-          ...args,
-          onProgress: args.visual ? (progress) => process.send({ progress }) : undefined
-        })
+        result: args.feed
+          ? await (await import('./recent-frames.mjs')).recentFrames(args)
+          : await recentHistory({
+              ...args,
+              onProgress: args.visual ? progress => process.send({ progress }) : undefined,
+            }),
       };
     } catch (error) {
       reply = { error: error.message };

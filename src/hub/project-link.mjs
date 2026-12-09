@@ -9,8 +9,15 @@ export function hubPublicOrigin(value, setting = 'ADG_PUBLIC_ORIGIN') {
   if (value === undefined) return null;
   try {
     const url = new URL(value);
-    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password &&
-        url.pathname === '/' && !url.search && !url.hash) return url.origin;
+    if (
+      ['http:', 'https:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/' &&
+      !url.search &&
+      !url.hash
+    )
+      return url.origin;
   } catch {}
   throw new CliError('USAGE_INVALID', `Set ${setting} to an HTTP(S) origin, for example https://design.example.com.`);
 }
@@ -24,17 +31,21 @@ export async function publishHubAddress(stateDirectory, address) {
 
 async function liveHub(stateDirectory) {
   let hub;
-  try { hub = JSON.parse(await readFile(hubFile(stateDirectory), 'utf8')); }
-  catch (error) {
+  try {
+    hub = JSON.parse(await readFile(hubFile(stateDirectory), 'utf8'));
+  } catch (error) {
     if (error.code === 'ENOENT' || error instanceof SyntaxError) return null;
     throw error;
   }
-  if (!hub || !Number.isInteger(hub.port) || hub.port < 1 || hub.port > 65535 || typeof hub.id !== 'string') return null;
+  if (!hub || !Number.isInteger(hub.port) || hub.port < 1 || hub.port > 65535 || typeof hub.id !== 'string')
+    return null;
   const localOrigin = `http://127.0.0.1:${hub.port}`;
   try {
     const response = await fetch(localOrigin + '/api/health', { signal: AbortSignal.timeout(750), redirect: 'error' });
     if (!response.ok || (await response.json()).id !== hub.id) return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   return { localOrigin, publicOrigin: hub.publicOrigin ?? localOrigin };
 }
 
@@ -82,14 +93,18 @@ export function hubReviewURL(location, filePath, outputDirectory) {
 async function sceneReviewDirectoryIsLocal(output) {
   try {
     const root = await realpath(output);
-    return await realpath(path.join(root, 'scene-review')) === path.join(root, 'scene-review');
+    return (await realpath(path.join(root, 'scene-review'))) === path.join(root, 'scene-review');
   } catch (error) {
     if (error.code === 'ENOENT') return true;
     throw error;
   }
 }
 
-export async function hubReviewLocation(config, filePath, { stateDirectory = defaultStateDirectory, scenes = false } = {}) {
+export async function hubReviewLocation(
+  config,
+  filePath,
+  { stateDirectory = defaultStateDirectory, scenes = false } = {},
+) {
   const unavailable = (code, message, argv, viewer = null) => {
     const detail = { code, message, next: [{ argv, reason: message }] };
     return { viewer, data: { localUrlUnavailable: detail }, warnings: [detail] };
@@ -97,13 +112,25 @@ export async function hubReviewLocation(config, filePath, { stateDirectory = def
   const hub = await liveHub(stateDirectory);
   if (!hub) return unavailable('HUB_NOT_RUNNING', 'No running ADG Hub was found.', ['adg', 'serve']);
   const project = await registeredProject(config.root, stateDirectory);
-  if (!project?.slug) return unavailable('PROJECT_NOT_REGISTERED', 'The project is not registered with the ADG Hub.', ['adg', 'root', 'scan']);
+  if (!project?.slug)
+    return unavailable('PROJECT_NOT_REGISTERED', 'The project is not registered with the ADG Hub.', [
+      'adg',
+      'root',
+      'scan',
+    ]);
   const location = projectLocation(project, hub);
   const localUrl = hubReviewURL(location, filePath, config.output);
-  if (!localUrl || localUrl.endsWith('/scene-review/') && !await sceneReviewDirectoryIsLocal(config.output))
-    return unavailable('OUTPUT_OUTSIDE_HUB_ROOT',
+  if (!localUrl || (localUrl.endsWith('/scene-review/') && !(await sceneReviewDirectoryIsLocal(config.output))))
+    return unavailable(
+      'OUTPUT_OUTSIDE_HUB_ROOT',
       'Write review HTML directly under config.output, or use config.output/scene-review/index.html for the default Scene review.',
-      ['adg', 'review', ...(scenes ? ['--scenes'] : []), '--out=' + path.join(config.output, scenes ? 'scenes.html' : 'review.html')],
-      location.url);
+      [
+        'adg',
+        'review',
+        ...(scenes ? ['--scenes'] : []),
+        '--out=' + path.join(config.output, scenes ? 'scenes.html' : 'review.html'),
+      ],
+      location.url,
+    );
   return { viewer: location.url, data: { localUrl }, warnings: [] };
 }

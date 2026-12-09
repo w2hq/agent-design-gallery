@@ -1,35 +1,59 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const reads = new AsyncLocalStorage();
-const mark = () => { const observation = reads.getStore(); if (observation) observation.dynamic = true; };
-const observe = fn => function (...args) { mark(); return Reflect.apply(fn, this, args); };
+const mark = () => {
+  const observation = reads.getStore();
+  if (observation) observation.dynamic = true;
+};
+const observe = fn =>
+  function (...args) {
+    mark();
+    return Reflect.apply(fn, this, args);
+  };
 const methods = (object, names, properties = []) => {
   const wrappers = new Map(names.map(name => [name, observe(object[name].bind(object))]));
-  return new Proxy(object, { get(target, key) {
-    if (wrappers.has(key)) return wrappers.get(key);
-    if (properties.includes(key)) mark();
-    const value = Reflect.get(target, key, target);
-    return typeof value === 'function' ? value.bind(target) : value;
-  } });
+  return new Proxy(object, {
+    get(target, key) {
+      if (wrappers.has(key)) return wrappers.get(key);
+      if (properties.includes(key)) mark();
+      const value = Reflect.get(target, key, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 };
 
 const ADG_READS = '__adgBuildDynamicReads';
-const now = observe(Date.now), random = observe(Math.random);
+const now = observe(Date.now),
+  random = observe(Math.random);
 const environment = new Proxy(process.env, {
-  get(target, key) { mark(); return Reflect.get(target, key); },
-  has(target, key) { mark(); return Reflect.has(target, key); },
-  ownKeys(target) { mark(); return Reflect.ownKeys(target); },
+  get(target, key) {
+    mark();
+    return Reflect.get(target, key);
+  },
+  has(target, key) {
+    mark();
+    return Reflect.has(target, key);
+  },
+  ownKeys(target) {
+    mark();
+    return Reflect.ownKeys(target);
+  },
 });
 const clockAndRandom = {
   Date: new Proxy(Date, {
-    apply(target, self, args) { mark(); return Reflect.apply(target, self, args); },
+    apply(target, self, args) {
+      mark();
+      return Reflect.apply(target, self, args);
+    },
     construct(target, args, newTarget) {
       if (!args.length) mark();
       return Reflect.construct(target, args, newTarget);
     },
-    get(target, key) { return key === 'now' ? now : Reflect.get(target, key); },
+    get(target, key) {
+      return key === 'now' ? now : Reflect.get(target, key);
+    },
   }),
-  Math: new Proxy(Math, { get: (target, key) => key === 'random' ? random : Reflect.get(target, key) }),
+  Math: new Proxy(Math, { get: (target, key) => (key === 'random' ? random : Reflect.get(target, key)) }),
   performance: methods(performance, ['now'], ['timeOrigin']),
   crypto: methods(crypto, ['randomUUID', 'getRandomValues']),
 };
@@ -43,8 +67,14 @@ const hostGlobal = new Proxy(globalThis, {
     if (key !== '__adgKitVendor' && (!browserGlobals.has(key) || value !== undefined)) mark();
     return value;
   },
-  set(target, key, value) { mark(); return Reflect.set(target, key, value); },
-  has(target, key) { mark(); return Reflect.has(target, key); },
+  set(target, key, value) {
+    mark();
+    return Reflect.set(target, key, value);
+  },
+  has(target, key) {
+    mark();
+    return Reflect.has(target, key);
+  },
 });
 const hostProcess = new Proxy(process, {
   get(target, key) {
@@ -58,7 +88,8 @@ globalThis[ADG_READS] ??= Object.freeze({ ...clockAndRandom, environment, hostGl
 // Why: esbuild define replaces only unshadowed globals, keeping the wrappers attached to vendor closures after load.
 export const dynamicDefines = Object.fromEntries(
   ['Date', 'Math', 'performance', 'crypto'].flatMap(name =>
-    ['', 'globalThis.', 'global.'].map(prefix => [prefix + name, `globalThis.${ADG_READS}.${name}`]))
+    ['', 'globalThis.', 'global.'].map(prefix => [prefix + name, `globalThis.${ADG_READS}.${name}`]),
+  ),
 );
 
 export const sourceDynamicDefines = {

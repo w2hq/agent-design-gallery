@@ -2,7 +2,20 @@ import { decodeHTML } from 'entities';
 import { escape } from '../html.mjs';
 
 const VOID_TAGS = new Set([
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
 ]);
 
 function readAttr(attrsText, attrName) {
@@ -74,7 +87,10 @@ export function unwrapAdgMarkers(html) {
         out.push(html.slice(lt));
         break;
       }
-      const tagName = html.slice(lt + 2, end).trim().toLowerCase();
+      const tagName = html
+        .slice(lt + 2, end)
+        .trim()
+        .toLowerCase();
       if (tagName === 'adg-owner' || tagName === 'adg-key') {
         const expectedKind = tagName === 'adg-owner' ? 'owner' : 'key';
         for (let i = stack.length - 1; i >= 0; i--) {

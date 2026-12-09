@@ -11,10 +11,10 @@ function targetName(html, design, target) {
     ids = new Map();
   function visit(node, parent) {
     if (!node.tagName) return;
-    const attrs = Object.fromEntries(node.attrs.map((a) => [a.name, a.value]));
+    const attrs = Object.fromEntries(node.attrs.map(a => [a.name, a.value]));
     const i = rows.length;
     const parts = JSON.parse(attrs['data-adg-owners'] ?? '[]').map(
-      (o) => [design, o.source].filter(Boolean).join('/') + '#' + o.export
+      o => [design, o.source].filter(Boolean).join('/') + '#' + o.export,
     );
     rows.push({
       i,
@@ -23,7 +23,7 @@ function targetName(html, design, target) {
       attrs,
       parts,
       keys: JSON.parse(attrs['data-adg-keys'] ?? '[]'),
-      anchor: attrs['data-adg-id']
+      anchor: attrs['data-adg-id'],
     });
     if (attrs.id) ids.set(attrs.id, node);
     for (const child of node.childNodes) visit(child, i);
@@ -35,26 +35,29 @@ function targetName(html, design, target) {
   function contents(node, referenced = false) {
     if (!node) return '';
     if (!node.tagName) return node.value ?? '';
-    const attrs = Object.fromEntries(node.attrs.map((attr) => [attr.name, attr.value]));
+    const attrs = Object.fromEntries(node.attrs.map(attr => [attr.name, attr.value]));
     if (!referenced && (attrs.hidden !== undefined || attrs['aria-hidden'] === 'true')) return '';
     if (attrs['aria-label']) return attrs['aria-label'];
     if (node.tagName === 'img') return attrs.alt ?? '';
-    return node.childNodes.map((child) => contents(child, referenced)).join('');
+    return node.childNodes.map(child => contents(child, referenced)).join('');
   }
   const a = row.attrs;
   const labelled = (a['aria-labelledby'] ?? '')
     .split(/\s+/)
-    .map((id) => contents(ids.get(id), true))
+    .map(id => contents(ids.get(id), true))
     .join(' ')
     .trim();
-  const labels = a.id ? rows.filter((r) => r.node.tagName === 'label' && r.attrs.for === a.id) : [];
+  const labels = a.id ? rows.filter(r => r.node.tagName === 'label' && r.attrs.for === a.id) : [];
   for (let p = rows[row.parent]; p; p = rows[p.parent]) {
-    if (p.node.tagName === 'label' && !p.attrs.for) { labels.push(p); break; }
+    if (p.node.tagName === 'label' && !p.attrs.for) {
+      labels.push(p);
+      break;
+    }
   }
   return (
     labelled ||
     a['aria-label'] ||
-    labels.map((r) => contents(r.node)).join(' ') ||
+    labels.map(r => contents(r.node)).join(' ') ||
     a.alt ||
     (row.node.tagName === 'input' && ['button', 'submit', 'reset'].includes(a.type) ? a.value : '') ||
     contents(row.node) ||
@@ -77,24 +80,24 @@ export function edgePresentation(edge, html, design) {
       ArrowDown: 'Down Arrow',
       ArrowRight: 'Right Arrow',
       ArrowLeft: 'Left Arrow',
-      ' ': 'Space'
+      ' ': 'Space',
     }[t.key] ?? t.key;
   const gesture = {
     click: 'Click ' + target,
     hover: 'Hover over ' + target,
     focus: 'Focus ' + target,
     key: 'Press ' + key,
-    input: 'Enter “' + (t.value ?? '') + '” in ' + target
+    input: 'Enter “' + (t.value ?? '') + '” in ' + target,
   }[t.on];
   return { label: edge.label ?? gesture, gesture };
 }
 
 export function labelResolver(
   config,
-  getBuild = (source) => buildSource(config, path.join(config.root, source), { write: false })
+  getBuild = source => buildSource(config, path.join(config.root, source), { write: false }),
 ) {
   const builds = new Map();
-  return async (record) => {
+  return async record => {
     if (!record?.valid) return record?.edge?.label;
     const e = record.edge;
     if (e.label) return e.label;
@@ -102,10 +105,7 @@ export function labelResolver(
       return edgePresentation(e, null, '').label;
     if (!builds.has(e.from.source)) builds.set(e.from.source, getBuild(e.from.source));
     const built = await builds.get(e.from.source);
-    return edgePresentation(
-      e,
-      built?.frames.find((f) => f.name === e.from.frame)?.html,
-      relative(config, config.design)
-    ).label;
+    return edgePresentation(e, built?.frames.find(f => f.name === e.from.frame)?.html, relative(config, config.design))
+      .label;
   };
 }

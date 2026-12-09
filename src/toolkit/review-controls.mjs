@@ -1,17 +1,33 @@
-export const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
+export const escape = value =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    char =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;',
+      })[char],
+  );
 
-const icon = paths => '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+const icon = paths =>
+  '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  paths +
+  '</svg>';
 export const icons = {
   expand: icon('<path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/>'),
   external: icon('<path d="M7 17 17 7M7 7h10v10"/>'),
   close: icon('<path d="m6 6 12 12M6 18 18 6"/>'),
   monitor: icon('<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8m-4-4v4"/>'),
-  sun: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'),
+  sun: icon(
+    '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  ),
   moon: icon('<path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/>'),
   check: icon('<path d="M20 6 9 17l-5-5"/>'),
-  copy: icon('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  copy: icon(
+    '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  ),
   download: icon('<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>'),
 };
 
@@ -58,7 +74,7 @@ export function reviewControls(pngMarkup, themeIcons) {
   const output = document.getElementById('zoom-scale');
   const title = document.getElementById('zoom-title');
   const sideNames = { compare: 'Compare', before: 'Before', after: 'After', difference: 'Difference' };
-  const opposite = theme => theme === 'dark' ? 'light' : 'dark';
+  const opposite = theme => (theme === 'dark' ? 'light' : 'dark');
   const statusTimers = new WeakMap();
   let state, returnFocus;
 
@@ -73,7 +89,9 @@ export function reviewControls(pngMarkup, themeIcons) {
   }
 
   function embeddedPng(uri) {
-    return new Blob([Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), char => char.charCodeAt(0))], { type: 'image/png' });
+    return new Blob([Uint8Array.from(atob(uri.slice(uri.indexOf(',') + 1)), char => char.charCodeAt(0))], {
+      type: 'image/png',
+    });
   }
 
   function exportPng(button, getBlob, filename) {
@@ -83,7 +101,12 @@ export function reviewControls(pngMarkup, themeIcons) {
       clearTimeout(statusTimers.get(status));
       status.hidden = false;
       status.textContent = message;
-      statusTimers.set(status, setTimeout(() => { status.hidden = true; }, 3200));
+      statusTimers.set(
+        status,
+        setTimeout(() => {
+          status.hidden = true;
+        }, 3200),
+      );
     }
     if (copy && (!navigator.clipboard?.write || !window.ClipboardItem)) {
       feedback('PNG clipboard is unavailable. Use Download PNG.');
@@ -93,29 +116,42 @@ export function reviewControls(pngMarkup, themeIcons) {
     if (copy) {
       feedback('Copying PNG…');
       // Why: Clipboard writes must start during the click, including when image encoding finishes asynchronously.
-      Promise.resolve().then(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]))
-        .then(() => feedback('Copied'), async () => {
-          const rendered = await png.then(() => true, () => false);
-          feedback(rendered ? 'PNG clipboard is unavailable. Use Download PNG.' : 'Could not export this PNG.');
-        });
+      Promise.resolve()
+        .then(() => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]))
+        .then(
+          () => feedback('Copied'),
+          async () => {
+            const rendered = await png.then(
+              () => true,
+              () => false,
+            );
+            feedback(rendered ? 'PNG clipboard is unavailable. Use Download PNG.' : 'Could not export this PNG.');
+          },
+        );
       return;
     }
-    png.then(blob => {
-      const anchor = document.createElement('a');
-      anchor.href = URL.createObjectURL(blob);
-      anchor.download = filename;
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
-    }, () => feedback('Could not export this PNG.'));
+    png.then(
+      blob => {
+        const anchor = document.createElement('a');
+        anchor.href = URL.createObjectURL(blob);
+        anchor.download = filename;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+      },
+      () => feedback('Could not export this PNG.'),
+    );
   }
 
   function fitZoom() {
     if (!zoom.open || !state) return;
     const stages = [...panes.querySelectorAll('.zoom-stage')];
     const { width, height } = state.size;
-    const fit = Math.max(.02, Math.min(2, ...stages.flatMap(stage => [(stage.clientWidth - 18) / width, (stage.clientHeight - 18) / height])));
+    const fit = Math.max(
+      0.02,
+      Math.min(2, ...stages.flatMap(stage => [(stage.clientWidth - 18) / width, (stage.clientHeight - 18) / height])),
+    );
     state.shown = state.scale ?? fit;
     output.value = Math.round(state.shown * 100) + '%';
     panes.style.setProperty('--preview-scale', state.shown);
@@ -130,29 +166,32 @@ export function reviewControls(pngMarkup, themeIcons) {
     for (const button of modes.children) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     const sides = mode === 'compare' ? state.view.sides : [mode];
     panes.style.setProperty('--zoom-panes', sides.length);
-    panes.replaceChildren(...sides.map(side => {
-      const pane = document.createElement('figure');
-      pane.dataset.side = side;
-      const caption = document.createElement('figcaption');
-      const label = document.createElement('span');
-      label.textContent = sideNames[side];
-      caption.append(label);
-      const note = state.view.note?.(side);
-      if (note) caption.append(note);
-      const actions = document.createElement('div');
-      actions.className = 'zoom-pane-actions';
-      actions.innerHTML = pngMarkup;
-      caption.append(actions);
-      const stage = document.createElement('div'), surface = document.createElement('div');
-      stage.className = 'zoom-stage';
-      stage.tabIndex = 0;
-      stage.setAttribute('aria-label', sideNames[side] + ' preview');
-      surface.className = 'zoom-surface';
-      surface.append(state.view.plane(side));
-      stage.append(surface);
-      pane.append(caption, stage);
-      return pane;
-    }));
+    panes.replaceChildren(
+      ...sides.map(side => {
+        const pane = document.createElement('figure');
+        pane.dataset.side = side;
+        const caption = document.createElement('figcaption');
+        const label = document.createElement('span');
+        label.textContent = sideNames[side];
+        caption.append(label);
+        const note = state.view.note?.(side);
+        if (note) caption.append(note);
+        const actions = document.createElement('div');
+        actions.className = 'zoom-pane-actions';
+        actions.innerHTML = pngMarkup;
+        caption.append(actions);
+        const stage = document.createElement('div'),
+          surface = document.createElement('div');
+        stage.className = 'zoom-stage';
+        stage.tabIndex = 0;
+        stage.setAttribute('aria-label', sideNames[side] + ' preview');
+        surface.className = 'zoom-surface';
+        surface.append(state.view.plane(side));
+        stage.append(surface);
+        pane.append(caption, stage);
+        return pane;
+      }),
+    );
     fitZoom();
   }
 
@@ -166,13 +205,15 @@ export function reviewControls(pngMarkup, themeIcons) {
     title.replaceChildren(view.title.cloneNode(true));
     variants.replaceChildren(...(view.variants ?? []));
     variants.hidden = !variants.children.length;
-    modes.replaceChildren(...allowed.map(item => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.mode = item;
-      button.textContent = sideNames[item];
-      return button;
-    }));
+    modes.replaceChildren(
+      ...allowed.map(item => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.mode = item;
+        button.textContent = sideNames[item];
+        return button;
+      }),
+    );
     modes.hidden = allowed.length === 1;
     zoom.dataset.cardTheme = view.theme;
     const themeControl = zoom.querySelector('[data-zoom-theme]');
@@ -198,25 +239,39 @@ export function reviewControls(pngMarkup, themeIcons) {
     if (button.dataset.mode) return showMode(button.dataset.mode, null);
     if (button.hasAttribute('data-zoom-theme')) return state.view.toggle?.();
     if (button.dataset.png) {
-      const side = button.closest('[data-side]')?.dataset.side ??
+      const side =
+        button.closest('[data-side]')?.dataset.side ??
         (state.mode === 'compare' ? (state.view.sides.includes('after') ? 'after' : state.view.sides[0]) : state.mode);
       const pane = panes.querySelector(`[data-side="${side}"]`);
       const view = state.view;
       return exportPng(button, () => view.png(side, pane), view.filename(side));
     }
     switch (button.dataset.zoom) {
-      case 'close': zoom.close(); return;
-      case 'fit': state.scale = null; break;
-      case 'actual': state.scale = 1; break;
-      case 'in': state.scale = Math.min(4, state.shown * 1.25); break;
-      case 'out': state.scale = Math.max(.02, state.shown / 1.25); break;
-      default: return;
+      case 'close':
+        zoom.close();
+        return;
+      case 'fit':
+        state.scale = null;
+        break;
+      case 'actual':
+        state.scale = 1;
+        break;
+      case 'in':
+        state.scale = Math.min(4, state.shown * 1.25);
+        break;
+      case 'out':
+        state.scale = Math.max(0.02, state.shown / 1.25);
+        break;
+      default:
+        return;
     }
     fitZoom();
   });
   zoom.addEventListener('keydown', event => {
-    if (event.defaultPrevented || !state || !state.view.navigate || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    if (event.target.closest('.zoom-stage')?.matches(':focus') && event.target.scrollWidth > event.target.clientWidth) return;
+    if (event.defaultPrevented || !state || !state.view.navigate || !['ArrowLeft', 'ArrowRight'].includes(event.key))
+      return;
+    if (event.target.closest('.zoom-stage')?.matches(':focus') && event.target.scrollWidth > event.target.clientWidth)
+      return;
     event.preventDefault();
     state.view.navigate(event.key === 'ArrowRight' ? 1 : -1);
   });

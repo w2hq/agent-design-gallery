@@ -9,11 +9,11 @@ import { openProjectIndex } from './project-index.mjs';
 import { readGroups, relative, sourceFeature } from './project.mjs';
 
 function inventoryMoves(rows, renames, complete) {
-  const removed = rows.filter((r) => r.status === 'removed'),
-    added = rows.filter((r) => r.status === 'added');
+  const removed = rows.filter(r => r.status === 'removed'),
+    added = rows.filter(r => r.status === 'added');
   const paired = new Map(),
     consumed = new Set();
-  const afterById = new Map(added.map((r) => [JSON.stringify([r.source, r.frame]), r]));
+  const afterById = new Map(added.map(r => [JSON.stringify([r.source, r.frame]), r]));
   for (const old of removed) {
     const next = afterById.get(JSON.stringify([renames.get(old.source), old.frame]));
     if (next) {
@@ -48,24 +48,24 @@ export async function structuralChanges(config, options) {
       design: relative(c, c.design),
       arch: c.arch && relative(c, c.arch),
       check: c.check,
-      diff: c.diff
+      diff: c.diff,
     });
   if (
     options.head &&
     !inputs.session.globalChanges.length &&
     policy(endpoints[0]) === policy(endpoints[1]) &&
     inputs.session.changes
-      .flatMap((c) => [c.before, c.after])
+      .flatMap(c => [c.before, c.after])
       .filter(Boolean)
       .every(
-        (file) =>
+        file =>
           /\.(md|txt)$/i.test(file) &&
           endpoints.every(
             ({ config: c, sources }) =>
               !sources.has(file) &&
               !file.startsWith(relative(c, c.design) + '/') &&
-              !(c.arch && file.startsWith(relative(c, c.arch) + '/'))
-          )
+              !(c.arch && file.startsWith(relative(c, c.arch) + '/')),
+          ),
       )
   ) {
     await inputs.close();
@@ -75,7 +75,7 @@ export async function structuralChanges(config, options) {
       dependencies: [],
       failures: [],
       complete: true,
-      timings: { prepareMs: performance.now() - started }
+      timings: { prepareMs: performance.now() - started },
     };
   }
   let projection;
@@ -87,17 +87,15 @@ export async function structuralChanges(config, options) {
       tolerateSourceFailures: true,
       openIndex: (config, opts) => openProjectIndex(config, { ...opts, frameOrigins: true }),
       async consume({ views, rows, data, assessments, inputs }) {
-        const facts = new Map(data.facts.map((f) => [f.id, f]));
+        const facts = new Map(data.facts.map(f => [f.id, f]));
         const globalCauses = [
           ...new Set(
-            data.changes.filter((c) => ['config', 'environment'].includes(c.role)).map((c) => c.after ?? c.before)
-          )
+            data.changes.filter(c => ['config', 'environment'].includes(c.role)).map(c => c.after ?? c.before),
+          ),
         ].sort();
-        const changed = new Set(
-          data.facts.filter((f) => ['source', 'architecture'].includes(f.kind)).map((f) => f.source)
-        );
+        const changed = new Set(data.facts.filter(f => ['source', 'architecture'].includes(f.kind)).map(f => f.source));
         const sides = await Promise.all(
-          views.map(async (view) => {
+          views.map(async view => {
             const { config } = view,
               code = new Map(),
               chapters = new Map();
@@ -106,21 +104,20 @@ export async function structuralChanges(config, options) {
                 chapters.set(relative(config, path.join(config.design, file)), group.title);
             for (const file of changed) {
               if (!file?.endsWith('.tsx') || !view.index.inventory.tsx.includes(file)) continue;
-              if (data.failures.some((f) => f.source === file)) continue;
+              if (data.failures.some(f => f.source === file)) continue;
               code.set(file, declarations(await readFile(path.join(config.root, file), 'utf8')));
             }
             const frames = new Map();
-            for (const [source, built] of view.built)
-              frames.set(source, new Map(built.frames.map((f) => [f.name, f])));
-            const feature = (file) =>
+            for (const [source, built] of view.built) frames.set(source, new Map(built.frames.map(f => [f.name, f])));
+            const feature = file =>
               sourceFeature(path.posix.relative(relative(config, config.design), file), config.sources);
             return { code, chapters, frames, feature };
-          })
+          }),
         );
         const result = [];
-        const renames = new Map(inputs.session.renames.map((r) => [r.before, r.after]));
+        const renames = new Map(inputs.session.renames.map(r => [r.before, r.after]));
         const { paired, consumed } = inventoryMoves(rows, renames, !data.failures.length);
-        const changedPaths = new Set(inputs.session.changes.flatMap((c) => [c.before, c.after]));
+        const changedPaths = new Set(inputs.session.changes.flatMap(c => [c.before, c.after]));
         for (const row of rows) {
           if (consumed.has(row)) continue;
           const { source, frame } = row,
@@ -135,8 +132,8 @@ export async function structuralChanges(config, options) {
           }
           const causes = new Set();
           const inputsChanged = ['light', 'dark']
-            .map((t) => assessments.get(JSON.stringify([source, frame, t])))
-            .filter((a) => a && a.disposition !== 'proven_unaffected');
+            .map(t => assessments.get(JSON.stringify([source, frame, t])))
+            .filter(a => a && a.disposition !== 'proven_unaffected');
           for (const assessment of inputsChanged)
             for (const reason of assessment.reasons) {
               const fact = facts.get(reason.fact);
@@ -144,20 +141,19 @@ export async function structuralChanges(config, options) {
               if (
                 fact.source !== source &&
                 ['token', 'source', 'global_css'].includes(fact.kind) &&
-                (fact.kind !== 'global_css' ||
-                  views.some((v) => v.facts.get(source)?.dependencies.includes(fact.source)))
+                (fact.kind !== 'global_css' || views.some(v => v.facts.get(source)?.dependencies.includes(fact.source)))
               )
                 causes.add(fact.source);
               if (fact.kind === 'architecture')
                 for (const i of fact.pathIndexes) {
                   const file = path.posix.relative(
                     inputs.projectPrefix || '.',
-                    data.changes[i].after ?? data.changes[i].before
+                    data.changes[i].after ?? data.changes[i].before,
                   );
                   if (file !== source) causes.add(file);
                 }
             }
-          const [old, current] = sides.map((s) => s.frames.get(source)?.get(frame));
+          const [old, current] = sides.map(s => s.frames.get(source)?.get(frame));
           const fragments = sides.map((side, i) => {
             const declared = i ? current : old,
               loc = declared?.declaration;
@@ -181,10 +177,10 @@ export async function structuralChanges(config, options) {
           globalCauses,
           complete: !data.failures.length,
           failures: data.failures,
-          dependencies: await liveDependencies(views, options.temporaryDirectory)
+          dependencies: await liveDependencies(views, options.temporaryDirectory),
         };
-      }
-    }
+      },
+    },
   );
   return { ...projection, timings: { ...data.timings, totalMs: performance.now() - started } };
 }

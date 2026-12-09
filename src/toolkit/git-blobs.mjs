@@ -4,9 +4,15 @@ export function gitBlobs(repository) {
   const child = spawn('git', ['-C', repository, 'cat-file', '--batch'], { stdio: ['pipe', 'pipe', 'ignore'] });
   const chunks = child.stdout[Symbol.asyncIterator]();
   const done = new Promise(resolve => child.once('close', resolve));
-  let buffer = Buffer.alloc(0), queue = Promise.resolve(), failure;
-  child.on('error', error => { failure = error; });
-  child.stdin.on('error', error => { failure = error; });
+  let buffer = Buffer.alloc(0),
+    queue = Promise.resolve(),
+    failure;
+  child.on('error', error => {
+    failure = error;
+  });
+  child.stdin.on('error', error => {
+    failure = error;
+  });
   async function fill() {
     const next = await chunks.next();
     if (next.done) throw failure ?? Error('Git blob stream ended early.');
@@ -37,13 +43,15 @@ export function gitBlobs(repository) {
   return {
     read(oid) {
       const result = queue.then(() => read(oid));
-      queue = result.catch(error => { failure = error; });
+      queue = result.catch(error => {
+        failure = error;
+      });
       return result;
     },
     async close() {
       await queue;
       child.stdin.end();
       await done;
-    }
+    },
   };
 }

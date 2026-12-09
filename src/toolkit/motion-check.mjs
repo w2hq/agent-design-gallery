@@ -1,8 +1,8 @@
-import {matchRoots,candidates,chain} from '../../public/motion-identity.js';
+import { matchRoots, candidates, chain } from '../../public/motion-identity.js';
 import { flowLayout } from '../../public/motion-flow.js';
 import { frameKey } from './motion-flows.mjs';
 import { nativeTextEntry } from '../../public/motion-scene.js';
-export {instanceKeyMatches} from '../../public/motion-identity.js';
+export { instanceKeyMatches } from '../../public/motion-identity.js';
 import path from 'node:path';
 import { loadFrame } from './browser.mjs';
 import { buildSource } from './build.mjs';
@@ -31,23 +31,29 @@ function observe({ design, nativeTextEntry }) {
       }
     }
     if (right <= left || bottom <= top) return false;
-    return [0.5, 0.01, 0.99].some((x) =>
-      [0.5, 0.01, 0.99].some((y) =>
-        el.contains(document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y))
-      )
+    return [0.5, 0.01, 0.99].some(x =>
+      [0.5, 0.01, 0.99].some(y =>
+        el.contains(document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y)),
+      ),
     );
   }
   const rows = elements.map((el, i) => {
-    const parts = JSON.parse(el.dataset.adgOwners ?? '[]').map((o) => design + '/' + o.source + '#' + o.export);
+    const parts = JSON.parse(el.dataset.adgOwners ?? '[]').map(o => design + '/' + o.source + '#' + o.export);
     const keys = JSON.parse(el.dataset.adgKeys ?? '[]');
     const rect = el.getBoundingClientRect();
-    let limitation=null;
-    for(let p=el;p && !limitation;p=p.parentElement){
-      const style=getComputedStyle(p),b=p.getBoundingClientRect();
-      if(style.transform!=='none' && !Number.isFinite(new DOMMatrix(style.transform).inverse().a))limitation='non_invertible';
-      else if(style.clipPath!=='none' || p!==el && (
-        /hidden|clip|auto|scroll/.test(style.overflowX) && (rect.left<b.left || rect.right>b.right) ||
-        /hidden|clip|auto|scroll/.test(style.overflowY) && (rect.top<b.top || rect.bottom>b.bottom)))limitation='clipped';
+    let limitation = null;
+    for (let p = el; p && !limitation; p = p.parentElement) {
+      const style = getComputedStyle(p),
+        b = p.getBoundingClientRect();
+      if (style.transform !== 'none' && !Number.isFinite(new DOMMatrix(style.transform).inverse().a))
+        limitation = 'non_invertible';
+      else if (
+        style.clipPath !== 'none' ||
+        (p !== el &&
+          ((/hidden|clip|auto|scroll/.test(style.overflowX) && (rect.left < b.left || rect.right > b.right)) ||
+            (/hidden|clip|auto|scroll/.test(style.overflowY) && (rect.top < b.top || rect.bottom > b.bottom))))
+      )
+        limitation = 'clipped';
     }
     const visible =
       rect.width > 0 &&
@@ -65,9 +71,10 @@ function observe({ design, nativeTextEntry }) {
       exposed: visible && !el.closest('[inert],[aria-hidden="true"]'),
       pointer: visible && hit(el, rect),
       disabled: el.matches(':disabled,[aria-disabled="true"]'),
-      textEntry: !el.readOnly && (el.matches(nativeTextEntry) || (el.hasAttribute('contenteditable') && el.isContentEditable)),
+      textEntry:
+        !el.readOnly && (el.matches(nativeTextEntry) || (el.hasAttribute('contenteditable') && el.isContentEditable)),
       focusable: false,
-      keyboard: false
+      keyboard: false,
     };
   });
   for (const row of rows) {
@@ -87,24 +94,24 @@ function observe({ design, nativeTextEntry }) {
 
 export function motionEvaluator(
   config,
-  { getPage, getBuild, bindings = [], hasMap = false, flows = new Map(), themes = ['light', 'dark'] } = {}
+  { getPage, getBuild, bindings = [], hasMap = false, flows = new Map(), themes = ['light', 'dark'] } = {},
 ) {
   const builds = new Map(),
     observations = new Map(),
     dispatch = new Map(),
     layouts = new Map();
-  const layers = sourceDirectories(config).filter((s) => s !== 'studies'),
+  const layers = sourceDirectories(config).filter(s => s !== 'studies'),
     top = layers.at(-1);
-  const inventory = new Set(listSources(config.design, sourceDirectories(config)).map((f) => relative(config, f)));
+  const inventory = new Set(listSources(config.design, sourceDirectories(config)).map(f => relative(config, f)));
   const tokens = loadTokens(config);
   async function frameAt(ref) {
     if (!inventory.has(ref.source)) return;
     if (!builds.has(ref.source))
       builds.set(
         ref.source,
-        getBuild?.(ref.source) ?? buildSource(config, path.join(config.root, ref.source), { write: false })
+        getBuild?.(ref.source) ?? buildSource(config, path.join(config.root, ref.source), { write: false }),
       );
-    return (await builds.get(ref.source)).frames.find((f) => f.name === ref.frame);
+    return (await builds.get(ref.source)).frames.find(f => f.name === ref.frame);
   }
   async function observeFrame(ref, frame, theme) {
     const key = JSON.stringify([ref.source, ref.frame, theme]);
@@ -136,7 +143,7 @@ export function motionEvaluator(
       detail = {
         edge: e,
         themes: {},
-        bound: bindings.some((b) => b.active && b.design.source === owner && b.design.transition === e.id)
+        bound: bindings.some(b => b.active && b.design.source === owner && b.design.transition === e.id),
       };
     function issue(code, at, message, theme = null, warning = false) {
       const pointer = record.pointer + at,
@@ -155,14 +162,15 @@ export function motionEvaluator(
         theme,
         warning,
         message,
-        ...(record.locations[pointer] ?? record.locations[record.pointer])
+        ...(record.locations[pointer] ?? record.locations[record.pointer]),
       });
     }
-    const designPath = (ref) => path.relative(config.design, path.join(config.root, ref)).split(path.sep).join('/');
-    const layer = (ref) => designPath(ref).split('/')[0];
+    const designPath = ref => path.relative(config.design, path.join(config.root, ref)).split(path.sep).join('/');
+    const layer = ref => designPath(ref).split('/')[0];
     if (
       owner !== e.from.source ||
-      !layers.includes(layer(owner)) || isFeatureInternal(designPath(owner), layers) ||
+      !layers.includes(layer(owner)) ||
+      isFeatureInternal(designPath(owner), layers) ||
       (owner !== e.to.source && !(layer(owner) === top && layer(e.to.source) === top))
     )
       issue('MOTION_LAYER', '/from', 'Declare this edge on its public origin entry. Only surfaces can cross sources.');
@@ -170,7 +178,7 @@ export function motionEvaluator(
       to = await frameAt(e.to);
     for (const [side, f] of [
       ['from', from],
-      ['to', to]
+      ['to', to],
     ]) {
       if (!f) issue('MOTION_FRAME_MISSING', '/' + side, 'Missing endpoint ' + e[side].source + '#' + e[side].frame);
       else if (f.proposed && f.proposed !== e.proposed)
@@ -181,7 +189,8 @@ export function motionEvaluator(
     for (const [i, u] of (e.unsupported ?? []).entries())
       issue('MOTION_UNSUPPORTED', '/unsupported/' + i, u.effect + ': ' + u.reason, null, true);
     for (const theme of themes) {
-      const times = {}, transforms = {};
+      const times = {},
+        transforms = {};
       for (const { pointer, kind, name } of [...timingRefs(e), ...transformRefs(e)]) {
         const value = resolveMotionToken(tokens, theme, name, kind).value;
         if (kind === 'duration' || kind === 'easing') times[pointer] = value;
@@ -191,7 +200,7 @@ export function motionEvaluator(
             'MOTION_TOKEN',
             pointer,
             'Expected a project ' + kind + ' token, got ' + JSON.stringify(name ?? null),
-            theme
+            theme,
           );
       }
       if (!from || !to) continue;
@@ -203,7 +212,7 @@ export function motionEvaluator(
           'MOTION_IDENTITY_AMBIGUOUS',
           '/phases',
           conflict.side + ' repeats an authored instance key for ' + conflict.part + '.',
-          theme
+          theme,
         );
       const resolved = [];
       function resolve(side, target, at, missing = 'MOTION_TARGET_MISSING') {
@@ -216,7 +225,7 @@ export function motionEvaluator(
           list.length ? 'MOTION_IDENTITY_AMBIGUOUS' : missing,
           at,
           side + ' ' + JSON.stringify(target) + ' resolved to ' + list.length + ' elements.',
-          theme
+          theme,
         );
       }
       const t = resolve('from', e.trigger.target, '/trigger/target', 'MOTION_TRIGGER_MISSING');
@@ -231,7 +240,14 @@ export function motionEvaluator(
           (e.trigger.on === 'key' && !e.trigger.target.frame && !t.keyboard)
         )
           issue('MOTION_TRIGGER_MISSING', '/trigger', 'Origin cannot receive ' + e.trigger.on + '.', theme);
-        const k = JSON.stringify([e.from.source, e.from.frame, theme, t.i, e.trigger.on, e.trigger.key ?? e.trigger.value]);
+        const k = JSON.stringify([
+          e.from.source,
+          e.from.frame,
+          theme,
+          t.i,
+          e.trigger.on,
+          e.trigger.key ?? e.trigger.value,
+        ]);
         if (dispatch.has(k) && dispatch.get(k) !== e.id)
           issue('MOTION_TRIGGER_CONFLICT', '/trigger', 'Input also dispatches ' + dispatch.get(k) + '.', theme);
         else dispatch.set(k, e.id);
@@ -249,9 +265,8 @@ export function motionEvaluator(
         for (const prev of claims[side]) {
           if (
             prev.row === row
-              ? mode === 'cut' || prev.mode === 'cut' || props.some((prop) => prev.props.includes(prop))
-              : (prev.subtree && ancestors.includes(prev.row)) ||
-                (subtree && chain(rows[side], prev.row).includes(row))
+              ? mode === 'cut' || prev.mode === 'cut' || props.some(prop => prev.props.includes(prop))
+              : (prev.subtree && ancestors.includes(prev.row)) || (subtree && chain(rows[side], prev.row).includes(row))
           )
             issue('MOTION_TRACK_CONFLICT', pointer, 'Overlapping motion claims on ' + side + ' endpoint.', theme);
         }
@@ -285,19 +300,23 @@ export function motionEvaluator(
                 row = resolve(side, target, p);
               if (!row) continue;
               found[side] = row;
-              claim(side, { row, subtree: track.mode !== 'match', mode: track.mode, props: track.properties, duration }, p);
+              claim(
+                side,
+                { row, subtree: track.mode !== 'match', mode: track.mode, props: track.properties, duration },
+                p,
+              );
             }
             if (
               track.mode === 'match' &&
               found.from?.parts.length &&
               found.to &&
-              !matched.pairs.some((p) => p.from === found.from.i && p.to === found.to.i)
+              !matched.pairs.some(p => p.from === found.from.i && p.to === found.to.i)
             )
               issue(
                 'MOTION_IDENTITY_AMBIGUOUS',
                 at,
                 'Match track needs the same resolved owner instance in both endpoints.',
-                theme
+                theme,
               );
           }
         }
@@ -305,21 +324,32 @@ export function motionEvaluator(
       }
       const excluded = { from: new Set(), to: new Set() };
       for (const side of ['from', 'to']) {
-        const subtrees = new Set(claims[side].filter((c) => c.subtree).map((c) => c.row.i));
-        for (const row of rows[side]) if (subtrees.has(row.i) || excluded[side].has(row.parent)) excluded[side].add(row.i);
+        const subtrees = new Set(claims[side].filter(c => c.subtree).map(c => c.row.i));
+        for (const row of rows[side])
+          if (subtrees.has(row.i) || excluded[side].has(row.parent)) excluded[side].add(row.i);
       }
       const implicit = excluded.from.size || excluded.to.size ? matchRoots(rows.from, rows.to, excluded) : matched;
       const flow = flows.get(frameKey(e.from));
       if (flow) {
         const layout = await layoutFor(flow, theme);
-        const fromIndex = flow.frames.findIndex((ref) => frameKey(ref) === frameKey(e.from));
-        const toIndex = flow.frames.findIndex((ref) => frameKey(ref) === frameKey(e.to));
+        const fromIndex = flow.frames.findIndex(ref => frameKey(ref) === frameKey(e.from));
+        const toIndex = flow.frames.findIndex(ref => frameKey(ref) === frameKey(e.to));
         const warning = !config.check?.strictMotion;
         if (!layout?.pin)
-          issue('MOTION_FLOW_ANCHOR', '/trigger/target', flow.anchor
-            ? 'Flow anchor must resolve to one nonempty box in every member frame.'
-            : 'No trigger target is present uniquely across the flow. Playback uses an unpinned stage.', theme, warning);
-        if (layout && flow.stage && (layout.width > flow.stage.width + 0.01 || layout.height > flow.stage.height + 0.01))
+          issue(
+            'MOTION_FLOW_ANCHOR',
+            '/trigger/target',
+            flow.anchor
+              ? 'Flow anchor must resolve to one nonempty box in every member frame.'
+              : 'No trigger target is present uniquely across the flow. Playback uses an unpinned stage.',
+            theme,
+            warning,
+          );
+        if (
+          layout &&
+          flow.stage &&
+          (layout.width > flow.stage.width + 0.01 || layout.height > flow.stage.height + 0.01)
+        )
           issue('MOTION_FLOW_STAGE', '/to', 'Flow stage is smaller than the aligned frame union.', theme, warning);
         if (layout?.pin) {
           const { boxes } = layout.pin;
@@ -330,8 +360,9 @@ export function motionEvaluator(
           const offset = layout?.offsets[i ? toIndex : fromIndex] ?? [0, 0];
           return offset.map((value, axis) => value - observed[side].box[axis]);
         });
-        checkComposition(rows, matched.pairs, excluded, claims, positions,
-          (code, message) => issue(code, '/phases', message, theme, warning));
+        checkComposition(rows, matched.pairs, excluded, claims, positions, (code, message) =>
+          issue(code, '/phases', message, theme, warning),
+        );
       }
       if (implicit.ambiguous.length)
         issue(
@@ -339,10 +370,15 @@ export function motionEvaluator(
           '/phases',
           implicit.ambiguous.length + ' ambiguous owner groups use fades.',
           theme,
-          true
+          true,
         );
-      detail.themes[theme] = { timings: times, ...(Object.keys(transforms).length && { transforms }),
-        tracks, targets: resolved, ...implicit };
+      detail.themes[theme] = {
+        timings: times,
+        ...(Object.keys(transforms).length && { transforms }),
+        tracks,
+        targets: resolved,
+        ...implicit,
+      };
     }
     if (detail.themes.dark && JSON.stringify(detail.themes.light) === JSON.stringify(detail.themes.dark))
       detail.themes.dark = { sameAs: 'light' };
@@ -351,31 +387,43 @@ export function motionEvaluator(
 }
 
 function checkComposition(rows, pairs, excluded, claims, positions, issue) {
-  const active = (row) => row.box[2] > 0 && row.box[3] > 0;
-  const identity = (row) => row.anchor ? '#' + row.anchor : row.parts.at(-1);
+  const active = row => row.box[2] > 0 && row.box[3] > 0;
+  const identity = row => (row.anchor ? '#' + row.anchor : row.parts.at(-1));
   const matched = { from: new Set(), to: new Set() };
   const compare = (left, right) => {
     if (!active(left) || !active(right)) return;
     matched.from.add(left.i);
     matched.to.add(right.i);
-    const axes = ['x', 'y'].filter((axis, i) =>
-      Math.abs(left.box[i] + positions[0][i] - right.box[i] - positions[1][i]) > 0.01 &&
-      !claims.from.some((claim) => claim.row === left && claim.mode === 'match' &&
-        claim.props.includes(axis) && claim.duration > 0));
-    if (axes.length) issue('MOTION_UNANIMATED_MOVE', identity(left) + ' moves on ' + axes.join('/') + ' without a position track.');
+    const axes = ['x', 'y'].filter(
+      (axis, i) =>
+        Math.abs(left.box[i] + positions[0][i] - right.box[i] - positions[1][i]) > 0.01 &&
+        !claims.from.some(
+          claim => claim.row === left && claim.mode === 'match' && claim.props.includes(axis) && claim.duration > 0,
+        ),
+    );
+    if (axes.length)
+      issue('MOTION_UNANIMATED_MOVE', identity(left) + ' moves on ' + axes.join('/') + ' without a position track.');
   };
-  const replaced = (side, row) => excluded[side].has(row.i) &&
-    !claims[side].some((claim) => claim.subtree && claim.mode !== 'cut' && claim.row === row);
+  const replaced = (side, row) =>
+    excluded[side].has(row.i) &&
+    !claims[side].some(claim => claim.subtree && claim.mode !== 'cut' && claim.row === row);
   for (const pair of pairs) {
-    const left = rows.from[pair.from], right = rows.to[pair.to];
+    const left = rows.from[pair.from],
+      right = rows.to[pair.to];
     if (!replaced('from', left) && !replaced('to', right)) compare(left, right);
   }
-  const anchors = new Set([...rows.from, ...rows.to].flatMap((row) => row.anchor ? [row.anchor] : []));
+  const anchors = new Set([...rows.from, ...rows.to].flatMap(row => (row.anchor ? [row.anchor] : [])));
   for (const anchor of anchors) {
-    const [left, right] = ['from', 'to'].map((side) => candidates(rows[side], { anchor }));
-    if (left.length === 1 && right.length === 1 &&
-        !matched.from.has(left[0].i) && !matched.to.has(right[0].i) &&
-        !replaced('from', left[0]) && !replaced('to', right[0])) compare(left[0], right[0]);
+    const [left, right] = ['from', 'to'].map(side => candidates(rows[side], { anchor }));
+    if (
+      left.length === 1 &&
+      right.length === 1 &&
+      !matched.from.has(left[0].i) &&
+      !matched.to.has(right[0].i) &&
+      !replaced('from', left[0]) &&
+      !replaced('to', right[0])
+    )
+      compare(left[0], right[0]);
   }
   for (const side of ['from', 'to']) {
     const uncovered = new Set();
@@ -386,8 +434,15 @@ function checkComposition(rows, pairs, excluded, claims, positions, issue) {
       }
       if (!identity(row) || !active(row) || matched[side].has(row.i) || excluded[side].has(row.i)) continue;
       uncovered.add(row.i);
-      issue('MOTION_UNANIMATED_PRESENCE', identity(row) + ' appears only on ' + side +
-        ' without ' + (side === 'from' ? 'an exit' : 'an enter') + ' track.');
+      issue(
+        'MOTION_UNANIMATED_PRESENCE',
+        identity(row) +
+          ' appears only on ' +
+          side +
+          ' without ' +
+          (side === 'from' ? 'an exit' : 'an enter') +
+          ' track.',
+      );
     }
   }
 }

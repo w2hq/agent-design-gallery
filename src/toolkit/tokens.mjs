@@ -3,17 +3,27 @@ import { parse } from 'postcss';
 export function tokenLocations(css) {
   let maps = [];
   try {
-    maps = parse(css).nodes.filter(node => node.type === 'rule').map(rule => new Map(rule.nodes
-      .filter(node => node.type === 'decl').map(node => [node.prop, node.source.start.line])));
+    maps = parse(css)
+      .nodes.filter(node => node.type === 'rule')
+      .map(
+        rule =>
+          new Map(rule.nodes.filter(node => node.type === 'decl').map(node => [node.prop, node.source.start.line])),
+      );
   } catch {}
   return { light: maps[0] ?? new Map(), dark: maps[1] ?? new Map() };
 }
 export function parseTokens(css) {
   let blocks;
-  try { blocks = parse(css).nodes.filter(node => node.type !== 'comment'); }
-  catch (error) { throw new CliError('TOKENS_INVALID', `tokens.css: ${error.reason ?? error.message}`); }
+  try {
+    blocks = parse(css).nodes.filter(node => node.type !== 'comment');
+  } catch (error) {
+    throw new CliError('TOKENS_INVALID', `tokens.css: ${error.reason ?? error.message}`);
+  }
   if (blocks.length !== 2 || blocks[0].selector !== ':root' || blocks[1].selector !== ':root[data-theme="dark"]') {
-    throw new CliError('TOKENS_INVALID', 'tokens.css needs exactly :root and :root[data-theme="dark"] blocks; fix the token source');
+    throw new CliError(
+      'TOKENS_INVALID',
+      'tokens.css needs exactly :root and :root[data-theme="dark"] blocks; fix the token source',
+    );
   }
   const maps = blocks.map(block => {
     const map = new Map();
@@ -21,10 +31,20 @@ export function parseTokens(css) {
     const nodes = block.nodes.filter(node => node.type !== 'comment');
     for (const [index, node] of nodes.entries()) {
       const { line } = node.source.start;
-      if (node.type !== 'decl' || !/^--[\w-]+$/.test(node.prop) || !node.value.trim() || node.important ||
-          line === previousLine || node.source.end.line !== line || map.has(node.prop) ||
-          index === nodes.length - 1 && !block.raws.semicolon)
-        throw new CliError('TOKENS_INVALID', `Invalid token declaration on line ${line}; put each unique token on its own line`);
+      if (
+        node.type !== 'decl' ||
+        !/^--[\w-]+$/.test(node.prop) ||
+        !node.value.trim() ||
+        node.important ||
+        line === previousLine ||
+        node.source.end.line !== line ||
+        map.has(node.prop) ||
+        (index === nodes.length - 1 && !block.raws.semicolon)
+      )
+        throw new CliError(
+          'TOKENS_INVALID',
+          `Invalid token declaration on line ${line}; put each unique token on its own line`,
+        );
       previousLine = line;
       map.set(node.prop, node.value.trim());
     }
@@ -33,20 +53,35 @@ export function parseTokens(css) {
   for (const key of ['--font-ui', '--font-mono', '--canvas', '--text']) {
     if (!maps[0].has(key)) throw new CliError('TOKENS_INVALID', `tokens.css is missing ${key}; add it to :root`);
   }
-  for (const key of maps[1].keys()) if (!maps[0].has(key)) throw new CliError('TOKENS_INVALID', `Dark token ${key} has no light value; add it to :root`);
+  for (const key of maps[1].keys())
+    if (!maps[0].has(key))
+      throw new CliError('TOKENS_INVALID', `Dark token ${key} has no light value; add it to :root`);
   return { light: maps[0], dark: maps[1] };
 }
 
-const namedColors = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato transparent turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
+const namedColors = new Set(
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato transparent turquoise violet wheat white whitesmoke yellow yellowgreen'.split(
+    ' ',
+  ),
+);
 function isColorTokenValue(tokens, value, seen = new Set()) {
   const alias = /^var\((--[\w-]+)\)$/.exec(value);
-  if (alias) { if (seen.has(alias[1])) return false; seen.add(alias[1]); return isColorTokenValue(tokens, tokens.light.get(alias[1]) ?? '', seen); }
-  return namedColors.has(value.toLowerCase()) || /^(#|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|color\(|color-mix\(|light-dark\(|--alpha\(|(?:transparent|black|white|red|blue|green|rebeccapurple|orange|purple|pink|gray|grey|yellow|cyan|magenta|currentColor)$)/i.test(value);
+  if (alias) {
+    if (seen.has(alias[1])) return false;
+    seen.add(alias[1]);
+    return isColorTokenValue(tokens, tokens.light.get(alias[1]) ?? '', seen);
+  }
+  return (
+    namedColors.has(value.toLowerCase()) ||
+    /^(#|rgba?\(|hsla?\(|oklch\(|oklab\(|lab\(|lch\(|color\(|color-mix\(|light-dark\(|--alpha\(|(?:transparent|black|white|red|blue|green|rebeccapurple|orange|purple|pink|gray|grey|yellow|cyan|magenta|currentColor)$)/i.test(
+      value,
+    )
+  );
 }
 export function themeColorTokens(tokens) {
-  return [...tokens.light].flatMap(([token, value]) => (
-    isColorTokenValue(tokens, value) ? [{ token, themeVar: '--color-' + token.slice(2) }] : []
-  ));
+  return [...tokens.light].flatMap(([token, value]) =>
+    isColorTokenValue(tokens, value) ? [{ token, themeVar: '--color-' + token.slice(2) }] : [],
+  );
 }
 export function imageTokenKind(tokens, value) {
   const seen = new Set();
@@ -63,16 +98,26 @@ export function expressiveThemeTokens(tokens) {
   return [...tokens.light].flatMap(([token, value]) => {
     const family = /^--(?:family|font)-(display(?:-[\w-]+)?)$/.exec(token);
     const size = /^--(?:font-size|text)-(display-[\w-]+)$/.exec(token);
-    const themeVar = imageTokenKind(tokens, value) ? '--background-image-' + token.slice(2)
-      : family ? '--font-' + family[1] : size ? '--text-' + size[1] : null;
+    const themeVar = imageTokenKind(tokens, value)
+      ? '--background-image-' + token.slice(2)
+      : family
+        ? '--font-' + family[1]
+        : size
+          ? '--text-' + size[1]
+          : null;
     return themeVar ? [{ token, themeVar }] : [];
   });
 }
 export function themeCss(tokens, { mode = 'strict' } = {}) {
   const expressive = new Map(expressiveThemeTokens(tokens).map(({ token, themeVar }) => [token, themeVar]));
   const declarations = [...tokens.light].flatMap(([key, value]) => {
-    const theme = isColorTokenValue(tokens, value) ? '--color-' + key.slice(2)
-      : expressive.get(key) ?? (/^(--font-|--radius-|--shadow-)/.test(key) || (key.startsWith('--text-') && /^[-.\d]+(?:px|rem|em|ch)$/.test(value)) ? key : null);
+    const theme = isColorTokenValue(tokens, value)
+      ? '--color-' + key.slice(2)
+      : (expressive.get(key) ??
+        (/^(--font-|--radius-|--shadow-)/.test(key) ||
+        (key.startsWith('--text-') && /^[-.\d]+(?:px|rem|em|ch)$/.test(value))
+          ? key
+          : null));
     return theme ? [`${theme}:var(${key});`] : [];
   });
   const directive = `@theme inline reference { ${declarations.join('\n')} }`;

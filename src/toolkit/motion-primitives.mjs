@@ -43,7 +43,9 @@ export function validMotionEasing(value) {
   const linear = /^linear\(([^()]*)\)$/i.exec(value);
   if (linear) {
     const number = '[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[eE][+-]?\\d+)?';
-    const stop = new RegExp('^(?:' + number + '(?:\\s+' + number + '%){0,2}|(?:' + number + '%\\s+){1,2}' + number + ')$');
+    const stop = new RegExp(
+      '^(?:' + number + '(?:\\s+' + number + '%){0,2}|(?:' + number + '%\\s+){1,2}' + number + ')$',
+    );
     const points = linear[1].split(',');
     return points.length >= 2 && points.every(point => stop.test(point.trim()));
   }
@@ -53,16 +55,14 @@ export function validMotionEasing(value) {
 }
 
 function springEasing(bounce) {
-  const log = Math.log(bounce || .001);
+  const log = Math.log(bounce || 0.001);
   const damping = bounce ? -log / Math.hypot(Math.PI, log) : 1;
   const omega = 7 / damping;
   const frequency = omega * Math.sqrt(1 - damping ** 2);
   const points = Array.from({ length: 33 }, (_, i) => {
     const t = i / 32;
     if (i === 32) return 1;
-    const wave = frequency
-      ? Math.cos(frequency * t) + 7 / frequency * Math.sin(frequency * t)
-      : 1 + 7 * t;
+    const wave = frequency ? Math.cos(frequency * t) + (7 / frequency) * Math.sin(frequency * t) : 1 + 7 * t;
     return Number((1 - Math.exp(-7 * t) * wave).toFixed(5));
   });
   return 'linear(' + points.join(', ') + ')';
@@ -77,14 +77,18 @@ export function motionPrimitives(authored, { base = true } = {}) {
     const match = /^(--motion-spring-[\w-]+)-(?:duration|bounce)$/.exec(name);
     return match ? [match[1]] : [];
   });
-  const springs = { light: {}, dark: {} }, generated = { light: new Map(), dark: new Map() };
+  const springs = { light: {}, dark: {} },
+    generated = { light: new Map(), dark: new Map() };
   for (const name of new Set(names)) {
     for (const theme of ['light', 'dark']) {
       const duration = milliseconds(tokenValue(tokens, theme, name + '-duration'));
       const rawBounce = tokenValue(tokens, theme, name + '-bounce');
       const bounce = Number(rawBounce);
-      if (!(duration > 0 && Number.isFinite(duration) && rawBounce && bounce >= 0 && bounce <= .8))
-        throw new CliError('TOKENS_INVALID', name + ' needs a positive duration and a bounce between 0 and .8 in ' + theme + '.');
+      if (!(duration > 0 && Number.isFinite(duration) && rawBounce && bounce >= 0 && bounce <= 0.8))
+        throw new CliError(
+          'TOKENS_INVALID',
+          name + ' needs a positive duration and a bounce between 0 and .8 in ' + theme + '.',
+        );
       const easing = springEasing(bounce);
       springs[theme][name] = { duration, bounce, easing };
       if (theme === 'light' || easing !== springs.light[name].easing) generated[theme].set(name, easing);
@@ -95,6 +99,7 @@ export function motionPrimitives(authored, { base = true } = {}) {
 }
 
 export function motionTokenCss(tokens) {
-  const block = (selector, values) => selector + ' {\n' + [...values].map(([key, value]) => '  ' + key + ': ' + value + ';').join('\n') + '\n}';
+  const block = (selector, values) =>
+    selector + ' {\n' + [...values].map(([key, value]) => '  ' + key + ': ' + value + ';').join('\n') + '\n}';
   return block(':root', tokens.light) + '\n' + block(':root[data-theme="dark"]', tokens.dark) + '\n';
 }

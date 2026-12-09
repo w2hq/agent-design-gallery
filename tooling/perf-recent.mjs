@@ -12,7 +12,7 @@ export async function recentBenchmark(url, destination, { navigate = false } = {
     for (const name of ['cold', 'warm']) {
       const page = await context.newPage();
       await page.addInitScript(() => {
-        const times = window.recentBenchmark = {};
+        const times = (window.recentBenchmark = {});
         const clock = start => {
           times.start = start;
           const tick = () => {
@@ -24,7 +24,8 @@ export async function recentBenchmark(url, destination, { navigate = false } = {
               times.firstContentMs ??= performance.now() - start;
               times.cards ??= content.querySelectorAll('.view-frame').length;
             }
-            if (content?.querySelector('canvas[data-preview=ready]')) times.firstPreviewMs ??= performance.now() - start;
+            if (content?.querySelector('canvas[data-preview=ready]'))
+              times.firstPreviewMs ??= performance.now() - start;
             if (times.firstPreviewMs === undefined) requestAnimationFrame(tick);
           };
           requestAnimationFrame(tick);
@@ -39,8 +40,7 @@ export async function recentBenchmark(url, destination, { navigate = false } = {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       page.on('response', response => {
-        if (/\/api\/recent-(?:frames|updates)\?/.test(response.url()))
-          payload = response.json();
+        if (/\/api\/recent-(?:frames|updates)\?/.test(response.url())) payload = response.json();
       });
       const enter = async () => {
         await page.locator('#filter-toggle').click();
@@ -56,25 +56,41 @@ export async function recentBenchmark(url, destination, { navigate = false } = {
         await enter();
       }
       const measure = async label => {
-        await page.waitForFunction(() => window.recentBenchmark.firstContentMs !== undefined, null, { timeout: 180000 });
+        await page.waitForFunction(() => window.recentBenchmark.firstContentMs !== undefined, null, {
+          timeout: 180000,
+        });
         if (await page.evaluate(() => window.recentBenchmark.cards))
-          await page.waitForFunction(() => window.recentBenchmark.firstPreviewMs !== undefined, null, { timeout: 120000 });
+          await page.waitForFunction(() => window.recentBenchmark.firstPreviewMs !== undefined, null, {
+            timeout: 120000,
+          });
         const timing = await page.evaluate(() => ({
           ...window.recentBenchmark,
-          request: performance.getEntriesByType('resource').filter(e => /\/api\/recent-(?:frames|updates)\?/.test(e.name))
-            .map(({startTime, responseEnd, duration}) => ({ startTime, responseEnd, duration })).at(-1)
+          request: performance
+            .getEntriesByType('resource')
+            .filter(e => /\/api\/recent-(?:frames|updates)\?/.test(e.name))
+            .map(({ startTime, responseEnd, duration }) => ({ startTime, responseEnd, duration }))
+            .at(-1),
         }));
         const data = label === 'warm-reopen' ? null : await payload;
-        const breakdown = data?.timings ?? data?.periods?.map(p => ({ period: p.title, cached: p.cached, ...p.timings }));
+        const breakdown =
+          data?.timings ?? data?.periods?.map(p => ({ period: p.title, cached: p.cached, ...p.timings }));
         if (timing.request) {
           timing.request.startTime -= timing.start;
           timing.request.responseEnd -= timing.start;
         }
         delete timing.start;
-        results.push({ name: label, ...timing,
+        results.push({
+          name: label,
+          ...timing,
           ...(timing.request ? { renderMs: Math.max(0, timing.firstContentMs - timing.request.responseEnd) } : {}),
-          breakdown, head: data?.head, errors: [...errors] });
-        await writeFile(destination, JSON.stringify({ url, entry: navigate ? 'navigation' : 'filter action', results }, null, 2) + '\n');
+          breakdown,
+          head: data?.head,
+          errors: [...errors],
+        });
+        await writeFile(
+          destination,
+          JSON.stringify({ url, entry: navigate ? 'navigation' : 'filter action', results }, null, 2) + '\n',
+        );
       };
       await measure(name);
       if (name === 'warm') {

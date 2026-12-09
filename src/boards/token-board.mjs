@@ -55,7 +55,8 @@ function tokenHeadings(css) {
   const headings = new Map();
   let heading;
   for (const node of root.nodes) {
-    if (node.type === 'comment' && /^\s*\/\*.*\*\/\s*$/.test(lines[node.source.start.line - 1])) heading = node.text.trim();
+    if (node.type === 'comment' && /^\s*\/\*.*\*\/\s*$/.test(lines[node.source.start.line - 1]))
+      heading = node.text.trim();
     if (node.type === 'decl' && heading) headings.set(node.prop, heading);
   }
   return headings;
@@ -74,8 +75,9 @@ function tokenGroups(headings, names) {
 function resolvedValue(name, values, seen = new Set()) {
   if (seen.has(name)) return values.get(name) ?? '';
   const visited = new Set([...seen, name]);
-  return (values.get(name) ?? '').replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]+))?\)/g,
-    (match, reference, fallback) => values.has(reference) ? resolvedValue(reference, values, visited) : fallback ?? match);
+  return (values.get(name) ?? '').replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]+))?\)/g, (match, reference, fallback) =>
+    values.has(reference) ? resolvedValue(reference, values, visited) : (fallback ?? match),
+  );
 }
 
 function caption(name, light, dark) {
@@ -86,7 +88,7 @@ function sizeLength(value) {
   const match = /^(-?(?:\d+\.?\d*|\.\d+))(px|rem|em|vh|vw|%)?$/.exec(value);
   if (!match || (!match[2] && Number(match[1]) !== 0)) return null;
   const number = Math.max(0, Number(match[1]));
-  if (match[2] === '%') return `${number / 100 * sizeTrackWidth}px`;
+  if (match[2] === '%') return `${(number / 100) * sizeTrackWidth}px`;
   if (match[2] === 'em') return `${number * 16}px`;
   return `${number}${match[2] ?? 'px'}`;
 }
@@ -94,7 +96,8 @@ function sizeLength(value) {
 function tokenCategory(name, value, colours) {
   if (colours.has(name)) return 'colour';
   if (/^--(?:font-size|text)-/.test(name) && /^[-.\d]+(?:px|rem|em)$/.test(value)) return 'type';
-  if (/^--(?:font|family)-/.test(name) && !/^--font-(?:size|weight|stretch|style|tracking|line)/.test(name)) return 'family';
+  if (/^--(?:font|family)-/.test(name) && !/^--font-(?:size|weight|stretch|style|tracking|line)/.test(name))
+    return 'family';
   if (/^--(?:radius|round)-/.test(name)) return 'radius';
   if (/shadow/.test(name)) return 'shadow';
   if (/^(?:cubic-bezier\(|steps\(|linear\(|ease(?:-in|-out|-in-out)?$|linear$)/.test(value)) return 'easing';
@@ -105,7 +108,12 @@ function tokenCategory(name, value, colours) {
 
 function easingCurve(value) {
   const points = /^cubic-bezier\(\s*([\d.+-]+)\s*,\s*([\d.+-]+)\s*,\s*([\d.+-]+)\s*,\s*([\d.+-]+)\s*\)$/.exec(value);
-  const presets = { ease: [.25,.1,.25,1], 'ease-in': [.42,0,1,1], 'ease-out': [0,0,.58,1], 'ease-in-out': [.42,0,.58,1] };
+  const presets = {
+    ease: [0.25, 0.1, 0.25, 1],
+    'ease-in': [0.42, 0, 1, 1],
+    'ease-out': [0, 0, 0.58, 1],
+    'ease-in-out': [0.42, 0, 0.58, 1],
+  };
   const p = points ? points.slice(1).map(Number) : presets[value];
   let curve = 'M16 112 L112 16';
   if (p) curve = `M16 112 C${16 + p[0] * 96} ${112 - p[1] * 96} ${16 + p[2] * 96} ${112 - p[3] * 96} 112 16`;
@@ -114,12 +122,17 @@ function easingCurve(value) {
     const count = Math.min(100, Number(steps[1]));
     const start = steps[2] === 'start' || steps[2] === 'jump-start';
     curve = `M16 ${start ? 112 - 96 / count : 112}`;
-    for (let i = 1; i <= count; i++) curve += ` H${16 + i * 96 / count} V${112 - Math.min(count, i + (start ? 1 : 0)) * 96 / count}`;
+    for (let i = 1; i <= count; i++)
+      curve += ` H${16 + (i * 96) / count} V${112 - (Math.min(count, i + (start ? 1 : 0)) * 96) / count}`;
   }
   return `<svg data-adg-easing viewBox="0 0 128 128" role="img" aria-label="${escape(value)}"><path d="M16 16 V112 H112" fill="none" stroke="currentColor" opacity=".18"/><path d="${curve}" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>`;
 }
 
-export function tokenBoard(source, css, { projectName = 'Design library', patterns, inventory, patternError, prefix = '', patternSource = source } = {}) {
+export function tokenBoard(
+  source,
+  css,
+  { projectName = 'Design library', patterns, inventory, patternError, prefix = '', patternSource = source } = {},
+) {
   const tokens = parseTokens(css);
   const darkValues = new Map([...tokens.light, ...tokens.dark]);
   const colours = new Set(themeColorTokens(tokens).map(({ token }) => token));
@@ -135,87 +148,236 @@ export function tokenBoard(source, css, { projectName = 'Design library', patter
   const light = name => resolvedValue(name, tokens.light);
   const dark = name => resolvedValue(name, darkValues);
   const headings = tokenHeadings(css);
-  const groups = (names, render) => `<div data-adg-token-groups>${[...tokenGroups(headings, names)].map(([title, group]) =>
-    `<div data-adg-token-group><h3>${escape(title)}</h3>${render(group)}</div>`).join('')}</div>`;
-  const article = (name, content, attrs = '') => `<article data-adg-token data-specimen="${escape(`${source}#${name}`)}"${attrs}>${content}</article>`;
+  const groups = (names, render) =>
+    `<div data-adg-token-groups>${[...tokenGroups(headings, names)]
+      .map(([title, group]) => `<div data-adg-token-group><h3>${escape(title)}</h3>${render(group)}</div>`)
+      .join('')}</div>`;
+  const article = (name, content, attrs = '') =>
+    `<article data-adg-token data-specimen="${escape(`${source}#${name}`)}"${attrs}>${content}</article>`;
   const abbreviatedValue = value => value.replace(/url\(["']?data:([^;,]+)[^)]*\)/gi, 'url(data:$1,…)');
-  const label = name => caption(name, abbreviatedValue(tokens.light.get(name)),
-    abbreviatedValue(tokens.dark.get(name) ?? tokens.light.get(name)));
-  const section = (title, content) => sectionMarkup({ title, source, content }).replace(
-    `data-adg-section="${escape(source)}"`, `data-adg-section="${escape(`${source}#${title.toLowerCase()}`)}"`); 
+  const label = name =>
+    caption(
+      name,
+      abbreviatedValue(tokens.light.get(name)),
+      abbreviatedValue(tokens.dark.get(name) ?? tokens.light.get(name)),
+    );
+  const section = (title, content) =>
+    sectionMarkup({ title, source, content }).replace(
+      `data-adg-section="${escape(source)}"`,
+      `data-adg-section="${escape(`${source}#${title.toLowerCase()}`)}"`,
+    );
   const sections = [];
   if (categories.has('colour')) {
-    sections.push(section('Colour', groups(categories.get('colour'), names => `<div data-adg-token-grid>${names.map(name => article(name,
-      `<div data-adg-token-swatch><span style="background:${escape(light(name))}"></span><span style="background:${escape(dark(name))}"></span></div>${label(name)}`)).join('')}</div>`)));
+    sections.push(
+      section(
+        'Colour',
+        groups(
+          categories.get('colour'),
+          names =>
+            `<div data-adg-token-grid>${names
+              .map(name =>
+                article(
+                  name,
+                  `<div data-adg-token-swatch><span style="background:${escape(light(name))}"></span><span style="background:${escape(dark(name))}"></span></div>${label(name)}`,
+                ),
+              )
+              .join('')}</div>`,
+        ),
+      ),
+    );
   }
   if (images.size) {
-    const swatch = (name, theme, value) => `<span data-swatch-theme="${theme}" aria-label="${theme === 'light' ? 'Light' : 'Dark'}" style="background-image:${escape(value(name))}"></span>`;
+    const swatch = (name, theme, value) =>
+      `<span data-swatch-theme="${theme}" aria-label="${theme === 'light' ? 'Light' : 'Dark'}" style="background-image:${escape(value(name))}"></span>`;
     const canvas = `--adg-preview-light:${light('--canvas')};--adg-preview-dark:${dark('--canvas')}`;
-    sections.push(section('Images', groups(categories.get('image'), names => `<div data-adg-token-grid data-adg-image-grid>${names.map(name => article(name,
-      `<div data-adg-token-swatch data-adg-image-swatch="${images.get(name)}" style="${escape(canvas)}">${swatch(name, 'light', light)}${swatch(name, 'dark', dark)}</div>${label(name)}`)).join('')}</div>`)));
+    sections.push(
+      section(
+        'Images',
+        groups(
+          categories.get('image'),
+          names =>
+            `<div data-adg-token-grid data-adg-image-grid>${names
+              .map(name =>
+                article(
+                  name,
+                  `<div data-adg-token-swatch data-adg-image-swatch="${images.get(name)}" style="${escape(canvas)}">${swatch(name, 'light', light)}${swatch(name, 'dark', dark)}</div>${label(name)}`,
+                ),
+              )
+              .join('')}</div>`,
+        ),
+      ),
+    );
   }
   if (categories.has('type') || categories.has('family') || categories.has('type-extra')) {
     const sizeRow = (name, group) => {
       const role = name.replace(/^--(?:font-size|text)-/, '');
-      const line = [`--line-${role}`, `--line-height-${role}`, `--font-line-${role}`].find(key => tokens.light.has(key));
+      const line = [`--line-${role}`, `--line-height-${role}`, `--font-line-${role}`].find(key =>
+        tokens.light.has(key),
+      );
       const weight = [`--weight-${role}`, `--font-weight-${role}`].find(key => tokens.light.has(key));
-      const displayFamily = /^display(?:-|$)/.test(role) && ['--family-display', '--font-display',
-        ...group.filter(key => /^--(?:family|font)-display-/.test(key))].find(key => tokens.light.has(key));
+      const displayFamily =
+        /^display(?:-|$)/.test(role) &&
+        ['--family-display', '--font-display', ...group.filter(key => /^--(?:family|font)-display-/.test(key))].find(
+          key => tokens.light.has(key),
+        );
       const family = [`--family-${role}`, `--font-${role}`].find(key => tokens.light.has(key)) ?? displayFamily;
       const style = `font-size:var(${name});line-height:${line ? `var(${line})` : '1.4'};font-weight:${weight ? `var(${weight})` : '400'}${family ? `;font-family:var(${family})` : ''}`;
-      const metrics = [name, line, weight].filter(Boolean).map(key => key === name ? escape(tokens.light.get(key)) : `<span data-specimen="${escape(`${source}#${key}`)}">${escape(tokens.light.get(key))}</span>`).join(' / ');
-      return article(name, `<code>${escape(name)}</code><span style="${escape(style)}">The quick brown fox</span><small>${metrics}</small>`,
-        role.startsWith('display-') ? ' data-adg-type-row="display"' : ' data-adg-type-row');
+      const metrics = [name, line, weight]
+        .filter(Boolean)
+        .map(key =>
+          key === name
+            ? escape(tokens.light.get(key))
+            : `<span data-specimen="${escape(`${source}#${key}`)}">${escape(tokens.light.get(key))}</span>`,
+        )
+        .join(' / ');
+      return article(
+        name,
+        `<code>${escape(name)}</code><span style="${escape(style)}">The quick brown fox</span><small>${metrics}</small>`,
+        role.startsWith('display-') ? ' data-adg-type-row="display"' : ' data-adg-type-row',
+      );
     };
-    const paired = new Set((categories.get('type') ?? []).flatMap(name => {
-      const role = name.replace(/^--(?:font-size|text)-/, '');
-      return [`--line-${role}`, `--line-height-${role}`, `--font-line-${role}`, `--weight-${role}`, `--font-weight-${role}`];
-    }));
+    const paired = new Set(
+      (categories.get('type') ?? []).flatMap(name => {
+        const role = name.replace(/^--(?:font-size|text)-/, '');
+        return [
+          `--line-${role}`,
+          `--line-height-${role}`,
+          `--font-line-${role}`,
+          `--weight-${role}`,
+          `--font-weight-${role}`,
+        ];
+      }),
+    );
     const extras = (categories.get('type-extra') ?? []).filter(name => !paired.has(name));
-    const names = [...tokens.light.keys()].filter(name => categories.get('type')?.includes(name) || categories.get('family')?.includes(name) || extras.includes(name));
-    sections.push(section('Type', groups(names, group => {
-      const sizes = group.filter(name => categories.get('type')?.includes(name)).map(name => sizeRow(name, group)).join('');
-      const families = group.filter(name => categories.get('family')?.includes(name)).map(name => article(name,
-        `<div data-adg-family-sample style="font-family:var(${escape(name)})">Aa Bb 0123</div>${label(name)}`, ' data-adg-family')).join('');
-      const remaining = group.filter(name => extras.includes(name)).map(name => article(name, label(name))).join('');
-      return `${sizes ? `<div data-adg-type-scale>${sizes}</div>` : ''}${families ? `<div data-adg-family-grid>${families}</div>` : ''}${remaining ? `<div data-adg-type-extras>${remaining}</div>` : ''}`;
-    })));
+    const names = [...tokens.light.keys()].filter(
+      name =>
+        categories.get('type')?.includes(name) || categories.get('family')?.includes(name) || extras.includes(name),
+    );
+    sections.push(
+      section(
+        'Type',
+        groups(names, group => {
+          const sizes = group
+            .filter(name => categories.get('type')?.includes(name))
+            .map(name => sizeRow(name, group))
+            .join('');
+          const families = group
+            .filter(name => categories.get('family')?.includes(name))
+            .map(name =>
+              article(
+                name,
+                `<div data-adg-family-sample style="font-family:var(${escape(name)})">Aa Bb 0123</div>${label(name)}`,
+                ' data-adg-family',
+              ),
+            )
+            .join('');
+          const remaining = group
+            .filter(name => extras.includes(name))
+            .map(name => article(name, label(name)))
+            .join('');
+          return `${sizes ? `<div data-adg-type-scale>${sizes}</div>` : ''}${families ? `<div data-adg-family-grid>${families}</div>` : ''}${remaining ? `<div data-adg-type-extras>${remaining}</div>` : ''}`;
+        }),
+      ),
+    );
   }
-  if (categories.has('radius')) sections.push(section('Shape', groups(categories.get('radius'), names => `<div data-adg-shape-grid>${names.map(name => article(name, `<div data-adg-radius style="border-radius:var(${escape(name)})"></div>${label(name)}`)).join('')}</div>`)));
-  if (categories.has('shadow')) sections.push(section('Elevation', groups(categories.get('shadow'), names => `<div data-adg-shadow-grid>${names.map(name => article(name, `<div data-adg-shadow style="--hub-color:var(--accent,var(--text,#333));box-shadow:var(${escape(name)})"></div>${label(name)}`)).join('')}</div>`)));
+  if (categories.has('radius'))
+    sections.push(
+      section(
+        'Shape',
+        groups(
+          categories.get('radius'),
+          names =>
+            `<div data-adg-shape-grid>${names.map(name => article(name, `<div data-adg-radius style="border-radius:var(${escape(name)})"></div>${label(name)}`)).join('')}</div>`,
+        ),
+      ),
+    );
+  if (categories.has('shadow'))
+    sections.push(
+      section(
+        'Elevation',
+        groups(
+          categories.get('shadow'),
+          names =>
+            `<div data-adg-shadow-grid>${names.map(name => article(name, `<div data-adg-shadow style="--hub-color:var(--accent,var(--text,#333));box-shadow:var(${escape(name)})"></div>${label(name)}`)).join('')}</div>`,
+        ),
+      ),
+    );
   if (categories.has('size')) {
-    const sizeGroups = [...tokenGroups(headings, categories.get('size'))].map(([title, names]) => {
-      const lengths = names.map(name => ({ name, light: sizeLength(light(name)), dark: sizeLength(dark(name)) }));
-      const maximum = (theme) => `max(${sizeTrackWidth}px,${lengths.map(length => length[theme]).filter(Boolean).join(',') || '0px'})`;
-      const scale = `--adg-size-maximum-light:${maximum('light')};--adg-size-maximum-dark:${maximum('dark')}`;
-      const bars = lengths.map(length => {
-        const preview = length.light === null ? '' : `<div data-adg-size-track><div data-adg-size style="--adg-size-length-light:${length.light};--adg-size-length-dark:${length.dark ?? length.light}"></div></div>`;
-        return article(length.name, preview + label(length.name));
-      }).join('');
-      return `<div data-adg-token-group data-adg-size-group style="${escape(scale)}"><h3>${escape(title)}<span data-adg-size-scale></span></h3><div data-adg-size-list>${bars}</div></div>`;
-    }).join('');
+    const sizeGroups = [...tokenGroups(headings, categories.get('size'))]
+      .map(([title, names]) => {
+        const lengths = names.map(name => ({ name, light: sizeLength(light(name)), dark: sizeLength(dark(name)) }));
+        const maximum = theme =>
+          `max(${sizeTrackWidth}px,${
+            lengths
+              .map(length => length[theme])
+              .filter(Boolean)
+              .join(',') || '0px'
+          })`;
+        const scale = `--adg-size-maximum-light:${maximum('light')};--adg-size-maximum-dark:${maximum('dark')}`;
+        const bars = lengths
+          .map(length => {
+            const preview =
+              length.light === null
+                ? ''
+                : `<div data-adg-size-track><div data-adg-size style="--adg-size-length-light:${length.light};--adg-size-length-dark:${length.dark ?? length.light}"></div></div>`;
+            return article(length.name, preview + label(length.name));
+          })
+          .join('');
+        return `<div data-adg-token-group data-adg-size-group style="${escape(scale)}"><h3>${escape(title)}<span data-adg-size-scale></span></h3><div data-adg-size-list>${bars}</div></div>`;
+      })
+      .join('');
     sections.push(section('Sizing', `<div data-adg-token-groups>${sizeGroups}</div>`));
   }
-  const cards = patterns ? motionCards(patterns, inventory, patternSource, prefix) : {
-    adopted: patternError ? `<p role="status">${escape(patternError)}</p>` : '', notAdopted: '',
-  };
+  const cards = patterns
+    ? motionCards(patterns, inventory, patternSource, prefix)
+    : {
+        adopted: patternError ? `<p role="status">${escape(patternError)}</p>` : '',
+        notAdopted: '',
+      };
   if (cards.adopted || cards.notAdopted || categories.has('easing') || categories.has('duration')) {
     const milliseconds = name => parseFloat(light(name)) * (light(name).endsWith('ms') ? 1 : 1000);
-    const names = [...tokens.light.keys()].filter(name => categories.get('easing')?.includes(name) || categories.get('duration')?.includes(name));
-    sections.push(section('Motion', cards.adopted + groups(names, group => {
-      const maximum = Math.max(1, ...group.filter(name => categories.get('duration')?.includes(name)).map(milliseconds));
-      return `<div data-adg-motion-grid>${group.map(name => article(name, categories.get('easing')?.includes(name)
-        ? easingCurve(light(name)) + label(name)
-        : `<div data-adg-duration-track><div data-adg-duration style="width:${milliseconds(name) / maximum * 100}%"></div></div>${label(name)}`)).join('')}</div>`;
-    }) + cards.notAdopted));
+    const names = [...tokens.light.keys()].filter(
+      name => categories.get('easing')?.includes(name) || categories.get('duration')?.includes(name),
+    );
+    sections.push(
+      section(
+        'Motion',
+        cards.adopted +
+          groups(names, group => {
+            const maximum = Math.max(
+              1,
+              ...group.filter(name => categories.get('duration')?.includes(name)).map(milliseconds),
+            );
+            return `<div data-adg-motion-grid>${group
+              .map(name =>
+                article(
+                  name,
+                  categories.get('easing')?.includes(name)
+                    ? easingCurve(light(name)) + label(name)
+                    : `<div data-adg-duration-track><div data-adg-duration style="width:${(milliseconds(name) / maximum) * 100}%"></div></div>${label(name)}`,
+                ),
+              )
+              .join('')}</div>`;
+          }) +
+          cards.notAdopted,
+      ),
+    );
   }
   const body = `<main data-adg-board>${boardHeader({ title: 'Tokens', projectName, layer: 'Tokens', number: 1, sourceCount: 1, frameCount: tokens.light.size, countLabel: 'tokens' })}${sections.join('')}</main>`;
   const declarations = values => [...values].map(([name, value]) => `${name}:${value};`).join('\n');
   const scopedTokens = `[data-adg-board]{${declarations(tokens.light)}}
 :where([data-theme="dark"]) [data-adg-board], [data-adg-board][data-theme="dark"]{${declarations(tokens.dark)}}`;
   return {
-    key: source, source, name: 'Tokens', layer: 'Tokens', kind: 'board',
-    width: boardWidth, height: null, sourceCount: 1, frameCount: tokens.light.size,
-    body, css: `${scopedTokens}\n${boardCss}\n${tokenStyles}\n${motionBoardCss}`,
+    key: source,
+    source,
+    name: 'Tokens',
+    layer: 'Tokens',
+    kind: 'board',
+    width: boardWidth,
+    height: null,
+    sourceCount: 1,
+    frameCount: tokens.light.size,
+    body,
+    css: `${scopedTokens}\n${boardCss}\n${tokenStyles}\n${motionBoardCss}`,
   };
 }

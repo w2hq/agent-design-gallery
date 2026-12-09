@@ -24,7 +24,8 @@ function parseFrontmatter(markdown) {
     if (entry) {
       current = entry[1];
       const raw = entry[2].trim();
-      fields[current] = raw === '>' || raw === '|-' || raw === '>-' || raw === '|' ? '' : raw.replace(/^['"]|['"]$/g, '');
+      fields[current] =
+        raw === '>' || raw === '|-' || raw === '>-' || raw === '|' ? '' : raw.replace(/^['"]|['"]$/g, '');
     } else if (current && /^\s+/.test(line)) {
       const text = line.trim();
       if (text) fields[current] = fields[current] ? `${fields[current]} ${text}` : text;
@@ -84,7 +85,12 @@ function samePath(a, b) {
   return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
-export function runSkill(action, names, values, { cwd = process.cwd(), skillsRoot = defaultSkillsRoot, homeDir, log = console.log } = {}) {
+export function runSkill(
+  action,
+  names,
+  values,
+  { cwd = process.cwd(), skillsRoot = defaultSkillsRoot, homeDir, log = console.log } = {},
+) {
   const skills = listBundledSkills({ skillsRoot });
   if (action === 'list') {
     const data = { root: skillsRoot, skills };
@@ -107,17 +113,24 @@ export function runSkill(action, names, values, { cwd = process.cwd(), skillsRoo
   if (action === 'install') {
     const chosen = selectSkills(skills, names);
     const target = values.target ?? null;
-    const directory = target
-      ? path.join(resolveHome(homeDir), ...skillTargets[target])
-      : path.resolve(cwd, values.dir);
+    const directory = target ? path.join(resolveHome(homeDir), ...skillTargets[target]) : path.resolve(cwd, values.dir);
     if (lstatSafe(directory)?.isSymbolicLink())
-      throw new CliError('USAGE_INVALID', `Skill directory ${directory} is a symlink. Update it through its manager or choose another directory.`);
+      throw new CliError(
+        'USAGE_INVALID',
+        `Skill directory ${directory} is a symlink. Update it through its manager or choose another directory.`,
+      );
     for (const skill of chosen) {
       const destination = path.join(directory, skill.name);
       if (lstatSafe(destination)?.isSymbolicLink())
-        throw new CliError('USAGE_INVALID', `Skill destination ${destination} is a symlink. Update it through its manager or choose another directory.`);
+        throw new CliError(
+          'USAGE_INVALID',
+          `Skill destination ${destination} is a symlink. Update it through its manager or choose another directory.`,
+        );
       if (samePath(skill.directory, destination)) {
-        throw new CliError('USAGE_INVALID', `Destination ${destination} resolves to the bundled skill source; choose another directory.`);
+        throw new CliError(
+          'USAGE_INVALID',
+          `Destination ${destination} resolves to the bundled skill source; choose another directory.`,
+        );
       }
     }
     mkdirSync(directory, { recursive: true });
@@ -136,6 +149,9 @@ export function runSkill(action, names, values, { cwd = process.cwd(), skillsRoo
 }
 
 function lstatSafe(target) {
-  try { return lstatSync(target); }
-  catch { return null; }
+  try {
+    return lstatSync(target);
+  } catch {
+    return null;
+  }
 }

@@ -9,7 +9,12 @@ const defaults = {
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 
 export function resolveDiffPolicy(value = {}) {
-  const invalid = () => { throw new CliError('CONFIG_INVALID', 'Set diff.thresholds to class-specific channel, ratio and edge limits in adg.config.mjs.'); };
+  const invalid = () => {
+    throw new CliError(
+      'CONFIG_INVALID',
+      'Set diff.thresholds to class-specific channel, ratio and edge limits in adg.config.mjs.',
+    );
+  };
   if (!object(value) || Object.keys(value).some(key => key !== 'thresholds')) invalid();
   const supplied = value.thresholds === undefined ? {} : value.thresholds;
   if (!object(supplied) || Object.keys(supplied).some(key => !Object.hasOwn(defaults, key))) invalid();

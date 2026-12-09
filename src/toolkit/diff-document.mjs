@@ -1,12 +1,14 @@
 import { groupReview } from './review-groups.mjs';
 
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
-));
+const escapeHtml = value =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
+  );
 
-const safeImageSrc = value => typeof value === 'string' && value.startsWith('data:image/png;base64,') ? value : null;
+const safeImageSrc = value => (typeof value === 'string' && value.startsWith('data:image/png;base64,') ? value : null);
 
-const shortSha = value => typeof value === 'string' && value.length > 12 ? value.slice(0, 12) : value;
+const shortSha = value => (typeof value === 'string' && value.length > 12 ? value.slice(0, 12) : value);
 
 function formatSize(size) {
   if (!size) return null;
@@ -17,11 +19,12 @@ function themeSummary(item) {
   const sizes = [formatSize(item.beforeSize), formatSize(item.afterSize)].filter(Boolean);
   const uniqueSizes = [...new Set(sizes)];
   const sizeLabel = uniqueSizes.join(' → ');
-  const diffLabel = item.verdict === 'identical'
-    ? 'identical'
-    : item.verdict === 'structural'
-      ? 'structural'
-      : `${item.differentPixels.toLocaleString('en-US')} px changed`;
+  const diffLabel =
+    item.verdict === 'identical'
+      ? 'identical'
+      : item.verdict === 'structural'
+        ? 'structural'
+        : `${item.differentPixels.toLocaleString('en-US')} px changed`;
   return [sizeLabel, diffLabel].filter(Boolean).join(' · ');
 }
 
@@ -31,10 +34,11 @@ export function buildReview(data, imagesById = new Map(), { label } = {}) {
   for (const row of data.comparisons ?? []) {
     const key = JSON.stringify([row.source, row.frame]);
     if (row.status === 'moved') {
-      if (!moves.has(key)) moves.set(key, {
-        before: row.before ?? { source: row.previousSource, frame: row.frame },
-        after: row.after ?? { source: row.source, frame: row.frame },
-      });
+      if (!moves.has(key))
+        moves.set(key, {
+          before: row.before ?? { source: row.previousSource, frame: row.frame },
+          after: row.after ?? { source: row.source, frame: row.frame },
+        });
       continue;
     }
     let entry = grouped.get(key);
@@ -75,12 +79,29 @@ export function buildReview(data, imagesById = new Map(), { label } = {}) {
     }
     const marker = entry.expressive ? { expressive: entry.expressive } : {};
     if (entry.status === 'added') {
-      sections.added.push({ source: entry.source, frame: entry.frame, status: 'added', ...marker, themes: orderedThemes });
+      sections.added.push({
+        source: entry.source,
+        frame: entry.frame,
+        status: 'added',
+        ...marker,
+        themes: orderedThemes,
+      });
     } else if (entry.status === 'removed') {
       sections.removed.push({ source: entry.source, frame: entry.frame, status: 'removed', themes: orderedThemes });
-    } else if (entry.expressiveChanged || entry.previousSource || orderedThemes.some(item => item.verdict === 'changed')) {
-      sections.changed.push({ source: entry.source, frame: entry.frame, status: 'changed', change: entry.change, ...marker,
-        ...(entry.previousSource ? { previousSource: entry.previousSource } : {}), themes: orderedThemes });
+    } else if (
+      entry.expressiveChanged ||
+      entry.previousSource ||
+      orderedThemes.some(item => item.verdict === 'changed')
+    ) {
+      sections.changed.push({
+        source: entry.source,
+        frame: entry.frame,
+        status: 'changed',
+        change: entry.change,
+        ...marker,
+        ...(entry.previousSource ? { previousSource: entry.previousSource } : {}),
+        themes: orderedThemes,
+      });
     }
   }
 
@@ -114,21 +135,37 @@ function renderSide(side, label, src, absentLabel, alt, theme, source) {
 
 function renderFrameCard(item, { paired = false, label: statusLabel = item.status } = {}) {
   const label = `${item.source}#${item.frame}`;
-  const sides = item.status === 'added'
-    ? ['after']
-    : (paired && !item.themes.some(t => t.images?.difference))
-      ? ['before', 'after']
-      : ['before', 'after', 'difference'];
-  const themeBlocks = item.themes.map(themeItem => {
-    const theme = themeItem.theme;
-    const summary = themeSummary(themeItem);
-    const absentLabels = { before: 'Absent at base', after: 'Removed in working tree', difference: 'No difference image' };
-    const panes = sides.map(side => {
-      const source = side === 'before' ? item.previousSource : null;
-      const alt = `${source ? `${source}#${item.frame}` : label} (${theme} ${side})`;
-      return renderSide(side, side[0].toUpperCase() + side.slice(1), themeItem.images?.[side], absentLabels[side], alt, theme, source);
-    }).join('');
-    return `<div class="review-theme" data-theme-row="${escapeHtml(theme)}" data-verdict="${escapeHtml(themeItem.verdict)}">
+  const sides =
+    item.status === 'added'
+      ? ['after']
+      : paired && !item.themes.some(t => t.images?.difference)
+        ? ['before', 'after']
+        : ['before', 'after', 'difference'];
+  const themeBlocks = item.themes
+    .map(themeItem => {
+      const theme = themeItem.theme;
+      const summary = themeSummary(themeItem);
+      const absentLabels = {
+        before: 'Absent at base',
+        after: 'Removed in working tree',
+        difference: 'No difference image',
+      };
+      const panes = sides
+        .map(side => {
+          const source = side === 'before' ? item.previousSource : null;
+          const alt = `${source ? `${source}#${item.frame}` : label} (${theme} ${side})`;
+          return renderSide(
+            side,
+            side[0].toUpperCase() + side.slice(1),
+            themeItem.images?.[side],
+            absentLabels[side],
+            alt,
+            theme,
+            source,
+          );
+        })
+        .join('');
+      return `<div class="review-theme" data-theme-row="${escapeHtml(theme)}" data-verdict="${escapeHtml(themeItem.verdict)}">
       <div class="review-theme-head">
         <span class="review-theme-name">${escapeHtml(theme)}</span>
         <span class="review-theme-meta">${escapeHtml(summary)}</span>
@@ -137,7 +174,8 @@ function renderFrameCard(item, { paired = false, label: statusLabel = item.statu
         ${panes}
       </div>
     </div>`;
-  }).join('');
+    })
+    .join('');
   return `<article class="review-frame" data-source="${escapeHtml(item.source)}" data-frame="${escapeHtml(item.frame)}" data-status="${escapeHtml(item.status)}">
     <header class="review-frame-head">
       <h3><code>${escapeHtml(label)}</code></h3>
@@ -151,9 +189,12 @@ function renderFrameCard(item, { paired = false, label: statusLabel = item.statu
 
 export function renderReviewFailures(failures = []) {
   if (!failures.length) return '';
-  return `<section class="review-failures" role="alert"><h2>Some sources could not be built</h2><ul>${failures.map(failure =>
-    `<li><code>${escapeHtml(failure.source)}</code> (${escapeHtml(failure.side)}) — ${escapeHtml(failure.message)}</li>`
-  ).join('')}</ul></section>`;
+  return `<section class="review-failures" role="alert"><h2>Some sources could not be built</h2><ul>${failures
+    .map(
+      failure =>
+        `<li><code>${escapeHtml(failure.source)}</code> (${escapeHtml(failure.side)}) — ${escapeHtml(failure.message)}</li>`,
+    )
+    .join('')}</ul></section>`;
 }
 
 function renderNames(entries) {
@@ -170,10 +211,16 @@ function renderReviewMoves(pairs) {
     if (before.frame !== after.frame) group.renamed.push({ before, after });
   }
   const frameLabel = ({ source, frame }) => `<code>${escapeHtml(`${source}#${frame}`)}</code>`;
-  return `<ul class="review-names">${[...groups.values()].map(({ from, to, count, renamed }) =>
-    `<li data-moved-count="${count}"><code>${escapeHtml(from)}</code> → <code>${escapeHtml(to)}</code> · ${count} ${count === 1 ? 'frame' : 'frames'}${
-      renamed.length ? `<ul>${renamed.map(({ before, after }) => `<li>${frameLabel(before)} → ${frameLabel(after)}</li>`).join('')}</ul>` : ''}</li>`
-  ).join('')}</ul>`;
+  return `<ul class="review-names">${[...groups.values()]
+    .map(
+      ({ from, to, count, renamed }) =>
+        `<li data-moved-count="${count}"><code>${escapeHtml(from)}</code> → <code>${escapeHtml(to)}</code> · ${count} ${count === 1 ? 'frame' : 'frames'}${
+          renamed.length
+            ? `<ul>${renamed.map(({ before, after }) => `<li>${frameLabel(before)} → ${frameLabel(after)}</li>`).join('')}</ul>`
+            : ''
+        }</li>`,
+    )
+    .join('')}</ul>`;
 }
 
 function sameFrame(left, right) {
@@ -196,7 +243,8 @@ function renderGroup(group) {
 function renderReviewBody(review) {
   const grouped = { ...review, ...groupReview(review) };
   const { counts } = grouped;
-  const count = (kind, content) => `<span class="review-count" data-kind="${kind}"${counts[kind] === 0 ? ' data-zero="true"' : ''}>${content}</span>`;
+  const count = (kind, content) =>
+    `<span class="review-count" data-kind="${kind}"${counts[kind] === 0 ? ' data-zero="true"' : ''}>${content}</span>`;
   const baseLabel = review.base?.sha
     ? `${review.base.rev} (${shortSha(review.base.sha)})`
     : (review.base?.rev ?? 'base');
@@ -211,10 +259,12 @@ function renderReviewBody(review) {
   ];
   const renderedSections = sectionSpecs
     .filter(([, , items]) => items.length > 0)
-    .map(([kind, title, items, render]) => `<section class="review-section" data-section="${kind}">
+    .map(
+      ([kind, title, items, render]) => `<section class="review-section" data-section="${kind}">
       <h2 class="review-section-title">${escapeHtml(title)} <span class="review-section-count">${kind === 'inherited' ? counts.inherited : items.length}</span></h2>
       <div class="review-section-list">${render(items)}</div>
-    </section>`)
+    </section>`,
+    )
     .join('');
   const empty = renderedSections
     ? ''

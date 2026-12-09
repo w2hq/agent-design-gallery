@@ -22,7 +22,10 @@ function normalizeRelativePath(value, field, root, { allowTrailingSlash = false 
   const resolved = path.resolve(root, normalizedInput);
   const rel = path.relative(root, resolved).split(path.sep).join('/');
   if (!rel || rel === '.' || rel === '..' || rel.startsWith('../') || path.isAbsolute(rel)) {
-    throw new CliError('CONFIG_INVALID', `Set ${field} to a subdirectory or file inside the project root in adg.config.mjs`);
+    throw new CliError(
+      'CONFIG_INVALID',
+      `Set ${field} to a subdirectory or file inside the project root in adg.config.mjs`,
+    );
   }
   const firstSegment = rel.split('/')[0];
   if (firstSegment === '.git' || firstSegment === 'node_modules') {
@@ -46,10 +49,16 @@ export function normalizeKitConfig(raw, root) {
     throw new CliError('CONFIG_INVALID', 'Set kit to an object in adg.config.mjs');
   }
   if (RESERVED_KIT_ENGINES.includes(raw.engine)) {
-    throw new CliError('CONFIG_INVALID', `Kit engine "${raw.engine}" is reserved for a future ADG adapter and is not yet implemented; supported engines: ${SUPPORTED_KIT_ENGINES.join(', ')}`);
+    throw new CliError(
+      'CONFIG_INVALID',
+      `Kit engine "${raw.engine}" is reserved for a future ADG adapter and is not yet implemented; supported engines: ${SUPPORTED_KIT_ENGINES.join(', ')}`,
+    );
   }
   if (!SUPPORTED_KIT_ENGINES.includes(raw.engine)) {
-    throw new CliError('CONFIG_INVALID', `Set kit.engine to a supported engine (${SUPPORTED_KIT_ENGINES.join(', ')}) in adg.config.mjs`);
+    throw new CliError(
+      'CONFIG_INVALID',
+      `Set kit.engine to a supported engine (${SUPPORTED_KIT_ENGINES.join(', ')}) in adg.config.mjs`,
+    );
   }
 
   const paths = {};
@@ -78,14 +87,19 @@ export function normalizeKitConfig(raw, root) {
   const explicitRoots = [];
   if (raw.roots !== undefined) {
     if (!Array.isArray(raw.roots) || raw.roots.some(item => typeof item !== 'string' || !item.trim())) {
-      throw new CliError('CONFIG_INVALID', 'Set kit.roots to an array of project-root-relative directory paths in adg.config.mjs');
+      throw new CliError(
+        'CONFIG_INVALID',
+        'Set kit.roots to an array of project-root-relative directory paths in adg.config.mjs',
+      );
     }
     for (const item of raw.roots) {
       explicitRoots.push(normalizeRelativePath(item, 'kit.roots', root));
     }
   }
 
-  const ui = [...new Set(normalizeStringList(raw.ui, 'kit.ui').map(item => normalizeRelativePath(item, 'kit.ui', root)))].sort();
+  const ui = [
+    ...new Set(normalizeStringList(raw.ui, 'kit.ui').map(item => normalizeRelativePath(item, 'kit.ui', root))),
+  ].sort();
 
   const packageSet = new Set();
   if (raw.packages !== undefined) {
@@ -216,10 +230,16 @@ export function kitWatchDirectories(config) {
 export function kitStylesheetPath(id, base, root, resolve = realpathSync) {
   const file = path.resolve(base, id);
   if (/^[a-z][a-z\d+.-]*:/i.test(id) || path.isAbsolute(id) || !isWithinDirectory(file, root) || isInNodeModules(file))
-    throw new CliError('CONFIG_INVALID', `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`);
+    throw new CliError(
+      'CONFIG_INVALID',
+      `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`,
+    );
   const physical = resolve(file);
   if (!isWithinDirectory(physical, root) || isInNodeModules(physical))
-    throw new CliError('CONFIG_INVALID', `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`);
+    throw new CliError(
+      'CONFIG_INVALID',
+      `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`,
+    );
   return physical;
 }
 
@@ -228,8 +248,12 @@ function collectKitCssSources(entryFiles, rootDir) {
   const sources = [];
   const visit = (id, base) => {
     let file;
-    try { file = kitStylesheetPath(id, base, rootDir); }
-    catch (error) { if (error.code === 'ENOENT' || error.code === 'CONFIG_INVALID') return; throw error; }
+    try {
+      file = kitStylesheetPath(id, base, rootDir);
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.code === 'CONFIG_INVALID') return;
+      throw error;
+    }
     if (seen.has(file)) return;
     seen.add(file);
     const raw = readFileSync(file, 'utf8');
@@ -270,19 +294,29 @@ export function kitThemeTokenFindings(config, tokens) {
   for (const body of extractThemeBlocks(combined)) {
     for (const match of body.matchAll(/(--color-[\w-]+)\s*:/g)) declared.add(match[1]);
   }
-  const inline = new Map(extractThemeBlocks(combined, true).flatMap(body =>
-    [...body.matchAll(/(--[\w-]+)\s*:\s*var\(\s*(--[\w-]+)\s*\)\s*(?=;|$)/g)].map(([,name,role]) => [name,role])));
+  const inline = new Map(
+    extractThemeBlocks(combined, true).flatMap(body =>
+      [...body.matchAll(/(--[\w-]+)\s*:\s*var\(\s*(--[\w-]+)\s*\)\s*(?=;|$)/g)].map(([, name, role]) => [name, role]),
+    ),
+  );
   const missingColors = themeColorTokens(tokens).filter(({ themeVar }) => !declared.has(themeVar));
-  const missingExpressive = expressiveThemeTokens(tokens).filter(({ token, themeVar }) => inline.get(themeVar) !== token);
+  const missingExpressive = expressiveThemeTokens(tokens).filter(
+    ({ token, themeVar }) => inline.get(themeVar) !== token,
+  );
   const missing = [...missingColors, ...missingExpressive];
   if (!missing.length) return [];
-  const preview = missing.slice(0, 8).map(({ token, themeVar }) => `${themeVar}: var(${token});`).join(' ');
+  const preview = missing
+    .slice(0, 8)
+    .map(({ token, themeVar }) => `${themeVar}: var(${token});`)
+    .join(' ');
   const suffix = missing.length > 8 ? ` (+${missing.length - 8} more)` : '';
-  return [{
-    code: 'KIT_THEME_UNMAPPED',
-    source: config.kit.css[0],
-    message: `Missing Tailwind @theme inline ${missingExpressive.length ? 'token' : 'color'} mappings (${missing.length}): ${preview}${suffix}`,
-    line: null,
-    column: null,
-  }];
+  return [
+    {
+      code: 'KIT_THEME_UNMAPPED',
+      source: config.kit.css[0],
+      message: `Missing Tailwind @theme inline ${missingExpressive.length ? 'token' : 'color'} mappings (${missing.length}): ${preview}${suffix}`,
+      line: null,
+      column: null,
+    },
+  ];
 }

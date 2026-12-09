@@ -6,11 +6,11 @@ export function chain(rows, row) {
 export function matchRoots(from, to, excluded = { from: new Set(), to: new Set() }) {
   function roots(rows, skip) {
     return rows
-      .filter((r) => r.parts.length && !skip.has(r.i))
-      .map((row) => {
+      .filter(r => r.parts.length && !skip.has(r.i))
+      .map(row => {
         const scope = chain(rows, row)
           .reverse()
-          .flatMap((r) => r.keys.map((k) => [r.parts, k.owner ?? null, k.key, k.root ?? null]));
+          .flatMap(r => r.keys.map(k => [r.parts, k.owner ?? null, k.key, k.root ?? null]));
         return { row, key: JSON.stringify([row.parts, scope]), scope };
       });
   }
@@ -23,7 +23,7 @@ export function matchRoots(from, to, excluded = { from: new Set(), to: new Set()
     const groups = new Map();
     for (const root of roots) {
       if (matched.has(root.row.i)) continue;
-      const parent = chain(rows, rows[root.row.parent]).find((p) => matched.has(p.i));
+      const parent = chain(rows, rows[root.row.parent]).find(p => matched.has(p.i));
       const key = JSON.stringify([root.key, parent ? matched.get(parent.i) : null]);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(root);
@@ -54,7 +54,7 @@ export function matchRoots(from, to, excluded = { from: new Set(), to: new Set()
       const conflicts = [];
       for (const [side, roots] of [
         ['from', left],
-        ['to', right]
+        ['to', right],
       ]) {
         const siblings = new Set();
         for (const { row, key } of roots) {
@@ -64,11 +64,10 @@ export function matchRoots(from, to, excluded = { from: new Set(), to: new Set()
           siblings.add(local);
         }
       }
-      const limitations = pairs.flatMap((p) => {
+      const limitations = pairs.flatMap(p => {
         const sides = [from[p.from], to[p.to]];
         const reason =
-          sides.find((r) => r.limitation)?.limitation ??
-          (sides.some((r) => !r.box[2] || !r.box[3]) ? 'empty_box' : null);
+          sides.find(r => r.limitation)?.limitation ?? (sides.some(r => !r.box[2] || !r.box[3]) ? 'empty_box' : null);
         return reason ? [{ from: p.from, to: p.to, reason }] : [];
       });
       return {
@@ -80,20 +79,20 @@ export function matchRoots(from, to, excluded = { from: new Set(), to: new Set()
           match: pairs.length,
           enter: right.length - b.size,
           exit: left.length - a.size,
-          ambiguous: ambiguous.length
-        }
+          ambiguous: ambiguous.length,
+        },
       };
     }
   }
 }
 
 export function instanceKeyMatches(ancestors, key) {
-  return ancestors.find((row) => row.keys?.length)?.keys.some((k) => k.key === key) ?? false;
+  return ancestors.find(row => row.keys?.length)?.keys.some(k => k.key === key) ?? false;
 }
 export function candidates(rows, target) {
   if (target.frame) return rows.slice(0, 1);
-  if (target.anchor) return rows.filter((r) => r.anchor === target.anchor);
+  if (target.anchor) return rows.filter(r => r.anchor === target.anchor);
   return rows.filter(
-    (r) => r.parts.includes(target.part) && (target.key === undefined || instanceKeyMatches(chain(rows, r), target.key))
+    r => r.parts.includes(target.part) && (target.key === undefined || instanceKeyMatches(chain(rows, r), target.key)),
   );
 }

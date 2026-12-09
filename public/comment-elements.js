@@ -22,7 +22,7 @@ export function closeButton(label, action) {
 }
 
 export function authorName(author) {
-  return author?.kind === 'user' ? 'You' : author?.name ?? author ?? 'Unknown';
+  return author?.kind === 'user' ? 'You' : (author?.name ?? author ?? 'Unknown');
 }
 
 export function timeLabel(value) {
@@ -32,8 +32,13 @@ export function timeLabel(value) {
   node.dateTime = date.toISOString();
   node.title = date.toLocaleString();
   const seconds = (+date - Date.now()) / 1000;
-  const [unit, duration] = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]]
-    .find(([, duration]) => Math.abs(seconds) >= duration) ?? ['second', 1];
+  const [unit, duration] = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ].find(([, duration]) => Math.abs(seconds) >= duration) ?? ['second', 1];
   node.textContent = relativeTime.format(Math.trunc(seconds / duration), unit);
   return node;
 }
@@ -99,7 +104,9 @@ export function editor(placeholder, action, onSubmit) {
   actions.append(submit);
   form.append(field, status, actions);
   let pending = false;
-  function update() { submit.disabled = pending || !field.value.trim(); }
+  function update() {
+    submit.disabled = pending || !field.value.trim();
+  }
   field.addEventListener('input', update);
   field.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.isComposing) return;

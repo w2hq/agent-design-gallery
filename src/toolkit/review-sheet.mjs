@@ -2,9 +2,11 @@ import { renderReviewFailures } from './diff-document.mjs';
 import { renderCaptureExemptions } from './capture-exemptions.mjs';
 import { browserTask, readyResources } from './browser.mjs';
 
-const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
-));
+const escapeHtml = value =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char],
+  );
 function previewPriority(entries, fallback) {
   const required = entries.filter(entry => entry.expressive);
   const eligible = [...new Set([...required, ...fallback.filter(Boolean)])];
@@ -14,24 +16,31 @@ function previewPriority(entries, fallback) {
 function groupPreviews(group) {
   return [...new Set([group.representative, ...group.outliers, ...group.frames.filter(entry => entry.expressive)])];
 }
-const momentLabel = entry => entry.expressive ? `<span>Signature moment · ${escapeHtml(entry.expressive)}</span>` : '';
+const momentLabel = entry =>
+  entry.expressive ? `<span>Signature moment · ${escapeHtml(entry.expressive)}</span>` : '';
 
 function reviewSheetHtml(review, theme, frameOrder = [], designDirs = { before: 'design', after: 'design' }) {
   const order = new Map(frameOrder.map((row, index) => [JSON.stringify([row.source, row.frame]), index]));
-  const compare = (a, b) => a.source.localeCompare(b.source, 'en') ||
+  const compare = (a, b) =>
+    a.source.localeCompare(b.source, 'en') ||
     (order.get(JSON.stringify([a.source, a.frame])) ?? 0) - (order.get(JSON.stringify([b.source, b.frame])) ?? 0);
   const added = [...review.sections.added].sort(compare);
   const direct = review.sections.changed.filter(entry => entry.change?.kind !== 'inherited').sort(compare);
   const removed = [...review.sections.removed].sort(compare);
   const moved = [...review.movePairs].sort((a, b) => compare(a.after, b.after));
-  const groups = review.groups.map(group => ({ ...group, outliers: group.outliers.filter(entry => entry !== group.representative) }));
+  const groups = review.groups.map(group => ({
+    ...group,
+    outliers: group.outliers.filter(entry => entry !== group.representative),
+  }));
   const representativeByFrame = new Map(groups.map(group => [group.representative, group]));
   const outliers = groups.flatMap(group => group.outliers);
   const inherited = groups.flatMap(groupPreviews);
   const [firstAdded, ...otherAdded] = added;
   const [firstDirect, ...otherDirect] = direct;
-  const priority = previewPriority([...added, ...direct, ...inherited],
-    [firstAdded, firstDirect, ...representativeByFrame.keys(), ...otherAdded, ...otherDirect, ...outliers]);
+  const priority = previewPriority(
+    [...added, ...direct, ...inherited],
+    [firstAdded, firstDirect, ...representativeByFrame.keys(), ...otherAdded, ...otherDirect, ...outliers],
+  );
   const name = (entry, dir) => {
     const source = dir && entry.source.startsWith(`${dir}/`) ? entry.source.slice(dir.length + 1) : entry.source;
     return `<code>${escapeHtml(source.replace(/\.[^./]+$/, ''))}#${escapeHtml(entry.frame)}</code>`;
@@ -46,15 +55,22 @@ function reviewSheetHtml(review, theme, frameOrder = [], designDirs = { before: 
       const image = src?.startsWith('data:image/png;base64,') ? `<img src="${escapeHtml(src)}" alt=""${size}>` : '';
       return `<div class="capture">${image}</div>`;
     };
-    const images = entry.status === 'added' ? capture('after') :
-      `${capture('before')}<span class="arrow" aria-hidden="true">→</span>${capture('after')}`;
+    const images =
+      entry.status === 'added'
+        ? capture('after')
+        : `${capture('before')}<span class="arrow" aria-hidden="true">→</span>${capture('after')}`;
     const group = representativeByFrame.get(entry);
-    const role = group ? `Representative · ${group.frames.length} ${group.frames.length === 1 ? 'frame' : 'frames'}` :
-      entry.change?.kind === 'inherited' ? 'Outlier' : '';
+    const role = group
+      ? `Representative · ${group.frames.length} ${group.frames.length === 1 ? 'frame' : 'frames'}`
+      : entry.change?.kind === 'inherited'
+        ? 'Outlier'
+        : '';
     return `<article data-priority="${priority.get(entry)}"${entry.expressive ? ' data-expressive' : ''}><div class="label">${name(entry, designDirs.after)}${role ? `<span>${role}</span>` : ''}${momentLabel(entry)}</div><div class="images">${images}</div></article>`;
   };
-  const section = (kind, label, entries, render, list = 'div') => entries.length ?
-    `<section class="${kind}"><h2>${label}</h2><${list} class="cells">${entries.map(render).join('')}</${list}></section>` : '';
+  const section = (kind, label, entries, render, list = 'div') =>
+    entries.length
+      ? `<section class="${kind}"><h2>${label}</h2><${list} class="cells">${entries.map(render).join('')}</${list}></section>`
+      : '';
   const total = added.length + review.sections.changed.length + removed.length + moved.length;
   const more = added.length + review.sections.changed.length - priority.size;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(review.label)}</title>
@@ -92,9 +108,24 @@ footer { margin-top:12px; color:var(--muted); }
 </style></head><body data-theme="${escapeHtml(theme)}">
 <header><h1>${escapeHtml(review.label)}</h1>${renderReviewFailures(review.failures)}</header>
 ${total || review.failures.length ? '' : '<p>No design changes.</p>'}
-${section('added', 'Added', added.filter(entry => priority.has(entry)), card)}
-${section('changed', 'Direct changes', direct.filter(entry => priority.has(entry)), card)}
-${section('changed', 'Inherited changes', inherited.filter(entry => priority.has(entry)), card)}
+${section(
+  'added',
+  'Added',
+  added.filter(entry => priority.has(entry)),
+  card,
+)}
+${section(
+  'changed',
+  'Direct changes',
+  direct.filter(entry => priority.has(entry)),
+  card,
+)}
+${section(
+  'changed',
+  'Inherited changes',
+  inherited.filter(entry => priority.has(entry)),
+  card,
+)}
 ${section('removed', 'Removed', removed, entry => `<li data-list-entry>${name(entry, designDirs.before)}</li>`, 'ul')}
 ${section('moved', 'Moved', moved, ({ before, after }) => `<li data-list-entry>${name(before, designDirs.before)} → ${name(after, designDirs.after)}</li>`, 'ul')}
 ${renderCaptureExemptions(review.captureExemptions)}
@@ -110,13 +141,17 @@ function commitSheetHtml(review, theme) {
   };
   const items = review.commits.map(({ commit, model, frameOrder = [], designDirs }) => {
     const order = new Map(frameOrder.map((row, index) => [JSON.stringify([row.source, row.frame]), index]));
-    const compare = (a, b) => a.source.localeCompare(b.source, 'en') ||
+    const compare = (a, b) =>
+      a.source.localeCompare(b.source, 'en') ||
       (order.get(JSON.stringify([a.source, a.frame])) ?? 0) - (order.get(JSON.stringify([b.source, b.frame])) ?? 0);
     const added = [...model.sections.added].sort(compare);
     const direct = model.sections.changed.filter(entry => entry.change?.kind !== 'inherited').sort(compare);
     const removed = [...model.sections.removed].sort(compare);
     const moved = [...model.movePairs].sort((a, b) => compare(a.after, b.after));
-    const groups = model.groups.map(group => ({ ...group, outliers: group.outliers.filter(entry => entry !== group.representative) }));
+    const groups = model.groups.map(group => ({
+      ...group,
+      outliers: group.outliers.filter(entry => entry !== group.representative),
+    }));
     const representativeByFrame = new Map(groups.map(group => [group.representative, group]));
     const inherited = groups.flatMap(groupPreviews);
     const changed = added.length + model.sections.changed.length + removed.length + moved.length > 0;
@@ -128,7 +163,9 @@ function commitSheetHtml(review, theme) {
     ...items.flatMap(item => [...item.representativeByFrame.keys()].map(entry => ({ item, entry }))),
     ...items.flatMap(item => item.added.slice(1).map(entry => ({ item, entry }))),
     ...items.flatMap(item => item.direct.slice(1).map(entry => ({ item, entry }))),
-    ...items.flatMap(item => item.inherited.filter(entry => !item.representativeByFrame.has(entry)).map(entry => ({ item, entry }))),
+    ...items.flatMap(item =>
+      item.inherited.filter(entry => !item.representativeByFrame.has(entry)).map(entry => ({ item, entry })),
+    ),
   ];
   const orderedEntries = orderedCards.map(({ entry }) => entry);
   const priority = previewPriority(orderedEntries, orderedEntries);
@@ -156,14 +193,22 @@ function commitSheetHtml(review, theme) {
       const image = src?.startsWith('data:image/png;base64,') ? `<img src="${escapeHtml(src)}" alt=""${size}>` : '';
       return `<div class="capture">${image}</div>`;
     };
-    const images = entry.status === 'added' ? capture('after') : `${capture('before')}<span class="arrow" aria-hidden="true">→</span>${capture('after')}`;
+    const images =
+      entry.status === 'added'
+        ? capture('after')
+        : `${capture('before')}<span class="arrow" aria-hidden="true">→</span>${capture('after')}`;
     const group = item.representativeByFrame.get(entry);
-    const role = group ? `Representative · ${group.frames.length} ${group.frames.length === 1 ? 'frame' : 'frames'}` :
-      entry.change?.kind === 'inherited' ? 'Outlier' : '';
+    const role = group
+      ? `Representative · ${group.frames.length} ${group.frames.length === 1 ? 'frame' : 'frames'}`
+      : entry.change?.kind === 'inherited'
+        ? 'Outlier'
+        : '';
     return `<article data-priority="${priority.get(entry)}"${entry.expressive ? ' data-expressive' : ''}><div class="label">${name(entry, item.designDirs.after)}${role ? `<span>${role}</span>` : ''}${momentLabel(entry)}</div><div class="images">${images}</div></article>`;
   };
-  const section = (kind, label, entries, render, list = 'div') => entries.length ?
-    `<section class="${kind}"><h3>${label}</h3><${list} class="cells">${entries.map(render).join('')}</${list}></section>` : '';
+  const section = (kind, label, entries, render, list = 'div') =>
+    entries.length
+      ? `<section class="${kind}"><h3>${label}</h3><${list} class="cells">${entries.map(render).join('')}</${list}></section>`
+      : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(review.label)}</title>
 <style>
 :root { color-scheme:light; --canvas:#f5f5f3; --text:#20211f; --muted:#575953; --border:#d0d1cc; }
@@ -202,15 +247,34 @@ footer { margin-top:12px; color:var(--muted); }
 </style></head><body data-theme="${escapeHtml(theme)}">
 <header><h1>${escapeHtml(review.label)} · ${items.length} ${items.length === 1 ? 'commit' : 'commits'}</h1></header>
 ${active.length ? '' : '<p>No design changes.</p>'}
-${active.map(item => `<section class="commit">
+${active
+  .map(
+    item => `<section class="commit">
   <h2><code>${escapeHtml(short(item.commit.sha))}</code> ${escapeHtml(item.commit.subject)}<span>${escapeHtml(item.commit.author)}</span></h2>
   ${renderReviewFailures(item.model.failures)}
-  ${section('added', 'Added', item.added.filter(entry => priority.has(entry)), entry => card(item, entry))}
-  ${section('changed', 'Direct changes', item.direct.filter(entry => priority.has(entry)), entry => card(item, entry))}
-  ${section('changed', 'Inherited changes', item.inherited.filter(entry => priority.has(entry)), entry => card(item, entry))}
+  ${section(
+    'added',
+    'Added',
+    item.added.filter(entry => priority.has(entry)),
+    entry => card(item, entry),
+  )}
+  ${section(
+    'changed',
+    'Direct changes',
+    item.direct.filter(entry => priority.has(entry)),
+    entry => card(item, entry),
+  )}
+  ${section(
+    'changed',
+    'Inherited changes',
+    item.inherited.filter(entry => priority.has(entry)),
+    entry => card(item, entry),
+  )}
   ${section('removed', 'Removed', item.removed, entry => `<li data-list-entry>${name(entry, item.designDirs.before)}</li>`, 'ul')}
   ${section('moved', 'Moved', item.moved, ({ before, after }) => `<li data-list-entry>${name(before, item.designDirs.before)} → ${name(after, item.designDirs.after)}</li>`, 'ul')}
-</section>`).join('')}
+</section>`,
+  )
+  .join('')}
 ${renderCaptureExemptions(exemptions)}
 <footer data-more="${more}"${more || unchanged ? '' : ' hidden'}>${[more ? `+${more} more in the full review` : '', unchanged ? `${unchanged} unchanged ${unchanged === 1 ? 'commit' : 'commits'}` : ''].filter(Boolean).join(' · ')}</footer>
 </body></html>`;
@@ -228,14 +292,23 @@ function selectionSheetHtml(review, theme, designDirs = { after: 'design' }) {
   const card = entry => {
     const width = entry.size && entry.size.width * Math.min(1, 480 / entry.size.height);
     const size = Number.isFinite(width) && width > 0 ? ` style="width:${width}px"` : '';
-    const image = entry.image?.startsWith('data:image/png;base64,') ? `<img src="${escapeHtml(entry.image)}" alt=""${size}>` : '';
+    const image = entry.image?.startsWith('data:image/png;base64,')
+      ? `<img src="${escapeHtml(entry.image)}" alt=""${size}>`
+      : '';
     const tags = [
       entry.kind === 'specimen' ? 'Specimen' : entry.kind === 'host' ? 'Host' : '',
       entry.proposed ? `Proposed · ${escapeHtml(entry.proposed)}` : '',
       entry.exemptReason ? 'Exempt' : '',
       entry.expressive ? `Signature moment · ${escapeHtml(entry.expressive)}` : '',
-    ].filter(Boolean).map(text => `<span>${text}</span>`).join('');
-    const note = entry.exemptReason ? `<p class="note">${escapeHtml(entry.exemptReason)}</p>` : entry.note ? `<p class="note">${escapeHtml(entry.note)}</p>` : '';
+    ]
+      .filter(Boolean)
+      .map(text => `<span>${text}</span>`)
+      .join('');
+    const note = entry.exemptReason
+      ? `<p class="note">${escapeHtml(entry.exemptReason)}</p>`
+      : entry.note
+        ? `<p class="note">${escapeHtml(entry.note)}</p>`
+        : '';
     return `<article data-priority="${priority.get(entry)}"${entry.expressive ? ' data-expressive' : ''}><div class="label">${name(entry)}${tags}</div><div class="images"><div class="capture">${image}</div></div>${note}</article>`;
   };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(review.label)}</title>
@@ -269,16 +342,30 @@ ${shown.length ? `<section><h2>${escapeHtml(review.selection.label)} (${review.i
 }
 
 export async function renderReviewSheet(browser, review, theme, file, frameOrder, designDirs) {
-  const page = await browserTask(browser, () => browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: 'reduce' }));
+  const page = await browserTask(browser, () =>
+    browser.newPage({
+      viewport: { width: 1600, height: 900 },
+      deviceScaleFactor: 2,
+      colorScheme: theme,
+      reducedMotion: 'reduce',
+    }),
+  );
   try {
     await browserTask(browser, async () => {
-      await page.setContent(review.selection ? selectionSheetHtml(review, theme, designDirs) : review.commits ? commitSheetHtml(review, theme) : reviewSheetHtml(review, theme, frameOrder, designDirs));
+      await page.setContent(
+        review.selection
+          ? selectionSheetHtml(review, theme, designDirs)
+          : review.commits
+            ? commitSheetHtml(review, theme)
+            : reviewSheetHtml(review, theme, frameOrder, designDirs),
+      );
       await page.evaluate(readyResources);
       await page.evaluate(() => {
         const footer = document.querySelector('footer');
         const listEntries = [...document.querySelectorAll('[data-list-entry]')].reverse();
-        const cells = [...document.querySelectorAll('[data-priority]:not([data-expressive])')]
-          .sort((a, b) => Number(b.dataset.priority) - Number(a.dataset.priority));
+        const cells = [...document.querySelectorAll('[data-priority]:not([data-expressive])')].sort(
+          (a, b) => Number(b.dataset.priority) - Number(a.dataset.priority),
+        );
         let more = Number(footer.dataset.more);
         for (const entry of [...listEntries, ...cells]) {
           if (document.body.getBoundingClientRect().height <= 4000) break;
@@ -293,5 +380,7 @@ export async function renderReviewSheet(browser, review, theme, file, frameOrder
       await page.locator('body').screenshot({ path: file, type: 'png', animations: 'disabled', caret: 'hide' });
     });
     return { path: file, theme };
-  } finally { await page.close(); }
+  } finally {
+    await page.close();
+  }
 }

@@ -15,14 +15,29 @@ import {
 } from './config.mjs';
 import { renderReactFrames } from './react-runtime.mjs';
 import { loadVendor, VENDOR_GENERATION_TOKEN, VENDOR_GLOBAL } from './vendor.mjs';
-import { buildDigest, buildEnvironmentRoot, buildEnvironmentFiles, optionalBuildBytes, installedBuildInputs } from '../build-inputs.mjs';
+import {
+  buildDigest,
+  buildEnvironmentRoot,
+  buildEnvironmentFiles,
+  optionalBuildBytes,
+  installedBuildInputs,
+} from '../build-inputs.mjs';
 import { version as esbuildVersion } from 'esbuild';
 import { observationDynamicCode } from '../observation-dynamic.mjs';
 
 const reactRuntimeFile = fileURLToPath(new URL('./react-runtime.mjs', import.meta.url));
-const vendorFingerprint = buildDigest(Buffer.concat([
-  './react.mjs', './react-runtime.mjs', './vendor.mjs', './html-markers.mjs', '../dynamic-reads.mjs', '../build-inputs.mjs',
-].map(file => readFileSync(new URL(file, import.meta.url)))));
+const vendorFingerprint = buildDigest(
+  Buffer.concat(
+    [
+      './react.mjs',
+      './react-runtime.mjs',
+      './vendor.mjs',
+      './html-markers.mjs',
+      '../dynamic-reads.mjs',
+      '../build-inputs.mjs',
+    ].map(file => readFileSync(new URL(file, import.meta.url))),
+  ),
+);
 const REACT_PACKAGE_SPECIFIERS = new Set([
   'react',
   'react/jsx-runtime',
@@ -54,7 +69,7 @@ function resolveLocalFile(requested, files) {
     candidates.push(`${stem}.tsx`, `${stem}.ts`, `${stem}.mts`);
   }
   return candidates.find(candidate =>
-    files ? files.has(candidate) : statSync(candidate, { throwIfNoEntry: false })?.isFile()
+    files ? files.has(candidate) : statSync(candidate, { throwIfNoEntry: false })?.isFile(),
   );
 }
 
@@ -69,7 +84,7 @@ function resolveReactUrls(physicalRoot) {
       throw new CliError(
         'SOURCE_BUILD_FAILED',
         `Kit engine "react" requires "${spec}" installed in the project root node_modules`,
-        { cause: error }
+        { cause: error },
       );
     }
   };
@@ -158,11 +173,18 @@ function projectPackageSpecifiers(config, physicalRoot, base) {
   const pattern = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"\n]+)['"]/g;
   const visit = directory => {
     let entries;
-    try { entries = readdirSync(directory, { withFileTypes: true }); } catch { return; }
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return;
+    }
     for (const entry of entries) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
       const file = path.join(directory, entry.name);
-      if (entry.isDirectory()) { visit(file); continue; }
+      if (entry.isDirectory()) {
+        visit(file);
+        continue;
+      }
       if (!/\.[cm]?[jt]sx?$/.test(entry.name) || /\.d\.[cm]?ts$/.test(entry.name)) continue;
       for (const [, specifier] of readFileSync(file, 'utf8').matchAll(pattern)) {
         if (specifier.startsWith('.') || !matchesAllowedPackage(specifier, config.kit.packages)) continue;
@@ -171,7 +193,8 @@ function projectPackageSpecifiers(config, physicalRoot, base) {
       }
     }
   };
-  for (const directory of new Set([base, ...config.kit.roots.map(root => path.resolve(physicalRoot, root))])) visit(directory);
+  for (const directory of new Set([base, ...config.kit.roots.map(root => path.resolve(physicalRoot, root))]))
+    visit(directory);
   return [...found];
 }
 
@@ -196,8 +219,12 @@ export const reactAdapter = {
   vendorEnvironment,
 
   esbuildOptions() {
-    return { jsx: 'automatic', jsxImportSource: 'react', jsxDev: true,
-      define: { 'process.env.NODE_ENV': '"production"' } };
+    return {
+      jsx: 'automatic',
+      jsxImportSource: 'react',
+      jsxDev: true,
+      define: { 'process.env.NODE_ENV': '"production"' },
+    };
   },
 
   runtimeDts() {
@@ -235,8 +262,9 @@ export function Icon(props: IconProps): any;
       process.env.NODE_ENV = 'production';
       for (const [specifier, url] of Object.entries(urls)) {
         if (!url || specifier === 'runtimeHelper') continue;
-        try { requireReact(fileURLToPath(url)); }
-        catch (error) {
+        try {
+          requireReact(fileURLToPath(url));
+        } catch (error) {
           if (!['ERR_REQUIRE_ESM', 'ERR_REQUIRE_ASYNC_MODULE'].includes(error.code)) throw error;
         }
       }
@@ -266,7 +294,8 @@ export function Icon(props: IconProps): any;
       }
       if (args.importer && isWithinDirectory(args.importer, base)) {
         if (args.path === 'react/jsx-runtime') return { path: 'adg:design-jsx/jsx-runtime', namespace: 'adg-kit' };
-        if (args.path === 'react/jsx-dev-runtime') return { path: 'adg:design-jsx/jsx-dev-runtime', namespace: 'adg-kit' };
+        if (args.path === 'react/jsx-dev-runtime')
+          return { path: 'adg:design-jsx/jsx-dev-runtime', namespace: 'adg-kit' };
         return { path: url, external: true };
       }
       if (args.importer && isKitUiFile(args.importer, config.kit, physicalRoot)) {
@@ -284,8 +313,10 @@ export function Icon(props: IconProps): any;
     // Why: esbuild loads plugins concurrently, so replay CSS imports in metafile import-graph order for deterministic cascade.
     const cssImports = new Map();
     const collectCss = metafile => {
-      const inputs = metafile.inputs, imported = new Set(Object.values(inputs).flatMap(input => input.imports.map(item => item.path)));
-      const order = [], seen = new Set();
+      const inputs = metafile.inputs,
+        imported = new Set(Object.values(inputs).flatMap(input => input.imports.map(item => item.path)));
+      const order = [],
+        seen = new Set();
       const visit = name => {
         if (seen.has(name) || !inputs[name]) return;
         seen.add(name);
@@ -293,12 +324,18 @@ export function Icon(props: IconProps): any;
         order.push(name);
       };
       for (const name of Object.keys(inputs)) if (!imported.has(name)) visit(name);
-      const rank = file => { const index = order.indexOf(`kit-css:${file}`); return index < 0 ? order.length : index; };
-      for (const file of [...cssImports.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))) if (!extraCss.has(file)) extraCss.set(file, cssImports.get(file));
+      const rank = file => {
+        const index = order.indexOf(`kit-css:${file}`);
+        return index < 0 ? order.length : index;
+      };
+      for (const file of [...cssImports.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b)))
+        if (!extraCss.has(file)) extraCss.set(file, cssImports.get(file));
     };
     const vendorPackage = async (api, args) => {
       const result = await api.resolve(args.path, {
-        kind: args.kind, importer: args.importer, resolveDir: args.resolveDir,
+        kind: args.kind,
+        importer: args.importer,
+        resolveDir: args.resolveDir,
         pluginData: { adgPackageProbe: true },
       });
       if (result.errors.length || result.external || !/\.[cm]?js$/.test(result.path)) return undefined;
@@ -317,9 +354,13 @@ export function Icon(props: IconProps): any;
       if (!vendorSpecifiers.size) return { executable, dynamic: false, initialized: false };
       const environment = config.vendorEnvironment ?? vendorEnvironment(config, physicalRoot, base);
       const key = JSON.stringify([vendorFingerprint, reactRuntimeFile, esbuildVersion, 'production', environment]);
-      const { generation, dynamic, initialized } = await loadVendor(key, [...vendorSpecifiers],
-        { plugin: vendorPlugin, resolveDir: physicalRoot, dynamic: observationDynamicCode, stateDirectory: config.vendorStateDirectory,
-          seed: () => projectPackageSpecifiers(config, physicalRoot, base) });
+      const { generation, dynamic, initialized } = await loadVendor(key, [...vendorSpecifiers], {
+        plugin: vendorPlugin,
+        resolveDir: physicalRoot,
+        dynamic: observationDynamicCode,
+        stateDirectory: config.vendorStateDirectory,
+        seed: () => projectPackageSpecifiers(config, physicalRoot, base),
+      });
       return { executable: executable.replaceAll(VENDOR_GENERATION_TOKEN, generation), dynamic, initialized };
     };
 
@@ -353,31 +394,38 @@ export function Icon(props: IconProps): any;
 
           if (args.kind !== 'entry-point' && !cleanSpecifier.startsWith('.') && !aliasTarget) {
             if (matchesAllowedPackage(args.path, config.kit.packages)) {
-              return externalPackages && !urlImport && args.kind !== 'require-call' ? vendorPackage(api, args) : undefined;
+              return externalPackages && !urlImport && args.kind !== 'require-call'
+                ? vendorPackage(api, args)
+                : undefined;
             }
             return {
-              errors: [{
-                text: `Package ${args.path} is not allowed; add it to kit.packages or map an alias in kit.paths in adg.config.mjs`,
-              }],
+              errors: [
+                {
+                  text: `Package ${args.path} is not allowed; add it to kit.packages or map an alias in kit.paths in adg.config.mjs`,
+                },
+              ],
             };
           }
 
           const requested =
             args.kind === 'entry-point'
               ? path.resolve(cleanSpecifier)
-              : aliasTarget ?? path.resolve(args.resolveDir, cleanSpecifier);
+              : (aliasTarget ?? path.resolve(args.resolveDir, cleanSpecifier));
 
           let resolved = resolveLocalFile(requested, files);
           if (!resolved) return { errors: [{ text: `Cannot resolve ${args.path}` }] };
           if (!files) resolved = realpathSync(resolved);
 
           const inDesign = isWithinDirectory(resolved, base);
-          const inKit = isWithinDirectory(resolved, physicalRoot) && isKitAllowedFile(resolved, config.kit, physicalRoot);
+          const inKit =
+            isWithinDirectory(resolved, physicalRoot) && isKitAllowedFile(resolved, config.kit, physicalRoot);
           if (!inDesign && !inKit) {
             return {
-              errors: [{
-                text: `Import ${args.path} leaves design/ and configured kit roots; add its directory to kit.roots or kit.paths in adg.config.mjs`,
-              }],
+              errors: [
+                {
+                  text: `Import ${args.path} leaves design/ and configured kit roots; add its directory to kit.roots or kit.paths in adg.config.mjs`,
+                },
+              ],
             };
           }
 
@@ -450,7 +498,14 @@ export function Icon(props: IconProps): any;
         api.onLoad({ filter: /\.(?:[cm]?js|jsx|mts|cts|ts|json)$/ }, async args => {
           if (isInNodeModules(args.path)) return undefined;
           const ext = path.extname(args.path);
-          const loader = ext === '.ts' || ext === '.mts' || ext === '.cts' ? 'ts' : ext === '.jsx' ? 'jsx' : ext === '.json' ? 'json' : 'js';
+          const loader =
+            ext === '.ts' || ext === '.mts' || ext === '.cts'
+              ? 'ts'
+              : ext === '.jsx'
+                ? 'jsx'
+                : ext === '.json'
+                  ? 'json'
+                  : 'js';
           return { contents: await read(args.path, 'utf8'), loader };
         });
 
@@ -462,10 +517,16 @@ export function Icon(props: IconProps): any;
           if (forbidden) {
             const before = source.slice(0, forbidden.index);
             return {
-              errors: [{
-                text: 'Forbidden SVG markup; remove styles, scripts and event attributes',
-                location: { file: args.path, line: before.split('\n').length, column: before.length - before.lastIndexOf('\n') - 1 },
-              }],
+              errors: [
+                {
+                  text: 'Forbidden SVG markup; remove styles, scripts and event attributes',
+                  location: {
+                    file: args.path,
+                    line: before.split('\n').length,
+                    column: before.length - before.lastIndexOf('\n') - 1,
+                  },
+                },
+              ],
             };
           }
           return {

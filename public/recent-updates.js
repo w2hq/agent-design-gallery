@@ -33,7 +33,7 @@ export function recordVisit(directory, refresh = false, successful = true) {
           localStorage.setItem(key, JSON.stringify({ started, head, previous: baseline }));
         window.history.replaceState(
           { ...entry, adgVisits: { ...visits, [key]: baseline }, adgVisitStarted: started },
-          ''
+          '',
         );
         return { baseline, branch };
       };
@@ -97,11 +97,12 @@ export function createHistoryFilter(update) {
     try {
       const visit = recordVisit(directory, false, false);
       if (range === 'visit') ({ baseline } = await visit);
-      else void visit.then(value => {
-        if (signal.aborted || baseline === value.baseline) return;
-        baseline = value.baseline;
-        update();
-      });
+      else
+        void visit.then(value => {
+          if (signal.aborted || baseline === value.baseline) return;
+          baseline = value.baseline;
+          update();
+        });
       signal.throwIfAborted();
       const params = new URLSearchParams(dates);
       if (range === 'visit' && baseline) params.set('since', baseline);
@@ -112,13 +113,17 @@ export function createHistoryFilter(update) {
       const validate = async () => {
         try {
           const state = await read('api/recent-state', signal);
-          if (!signal.aborted && (state.head !== result.head || state.branch !== result.branch ||
-            state.generation !== result.generation || JSON.stringify(boundaries()) !== JSON.stringify(dates))) {
+          if (
+            !signal.aborted &&
+            (state.head !== result.head ||
+              state.branch !== result.branch ||
+              state.generation !== result.generation ||
+              JSON.stringify(boundaries()) !== JSON.stringify(dates))
+          ) {
             void open(directory, scope, frame, range, true);
             return;
           }
-        } catch {
-        }
+        } catch {}
         if (!signal.aborted) timer = setTimeout(validate, 5000);
       };
       if (reuse) {
@@ -138,7 +143,8 @@ export function createHistoryFilter(update) {
       }
       if (result.available) void recordVisit(directory);
       if (result.available) timer = setTimeout(validate, 5000);
-      if (!result.failures?.length && !result.notice) cacheKey = JSON.stringify([directory, scope, frame, range, dates]);
+      if (!result.failures?.length && !result.notice)
+        cacheKey = JSON.stringify([directory, scope, frame, range, dates]);
       update();
     } catch (error) {
       if (!signal.aborted && !reuse) {
@@ -163,8 +169,11 @@ export function createHistoryFilter(update) {
         void open(directory, scope, frame, range, true);
         return;
       }
-      result = { ...next, rows: [...result.rows, ...next.rows],
-        failures: [...new Set([...(result.failures ?? []), ...(next.failures ?? [])])] };
+      result = {
+        ...next,
+        rows: [...result.rows, ...next.rows],
+        failures: [...new Set([...(result.failures ?? []), ...(next.failures ?? [])])],
+      };
     } catch (error) {
       if (!signal.aborted) pageMessage = error.message;
     } finally {
@@ -287,7 +296,11 @@ export function createHistoryFilter(update) {
       const controls = node('div', 'recent-ranges');
       controls.setAttribute('role', 'group');
       controls.setAttribute('aria-label', 'History range');
-      for (const [id, title] of [['latest', 'Latest'], ['week', 'This week'], ['visit', 'Since my last visit']]) {
+      for (const [id, title] of [
+        ['latest', 'Latest'],
+        ['week', 'This week'],
+        ['visit', 'Since my last visit'],
+      ]) {
         const button = node('button', '', title);
         button.dataset.recentFocus = id;
         button.setAttribute('aria-pressed', String(id === range));
@@ -328,9 +341,13 @@ export function createHistoryFilter(update) {
           const badge = row.status === 'added' ? 'New' : row.status === 'moved' ? 'Moved' : 'Edited';
           for (const period of impact?.periods ?? []) {
             const visual = visualStates.get(period);
-            if (!visual || (row.commit
-              ? row.time > (period.lastTime ?? Infinity) || row.time < (period.firstTime ?? -Infinity) || !period.head
-              : period.head)) continue;
+            if (
+              !visual ||
+              (row.commit
+                ? row.time > (period.lastTime ?? Infinity) || row.time < (period.firstTime ?? -Infinity) || !period.head
+                : period.head)
+            )
+              continue;
             const label = visual.verdicts.get(identity(row));
             if (label || visual.complete)
               metadata.append(node('span', '', label ? 'Visual comparison · ' + label : 'Visually unchanged'));
@@ -338,7 +355,10 @@ export function createHistoryFilter(update) {
           const entry = card(ref, { badge, source: true });
           entry.querySelector('.view-show-in-board').dataset.recentFocus = identity(row);
           const caption = entry.querySelector('.view-frame-caption');
-          if (row.former) caption.append(node('small', 'view-source-name', 'From ' + relative(row.former.source) + ' · ' + row.former.frame));
+          if (row.former)
+            caption.append(
+              node('small', 'view-source-name', 'From ' + relative(row.former.source) + ' · ' + row.former.frame),
+            );
           caption.append(metadata);
           gallery.append(entry);
         }
@@ -358,7 +378,9 @@ export function createHistoryFilter(update) {
           feed.append(more);
         }
         const impacts = node('section', 'view-board-section recent-impacts');
-        impacts.append(node('h2', '', range === 'latest' ? 'Shared and global impact this week' : 'Shared and global impact'));
+        impacts.append(
+          node('h2', '', range === 'latest' ? 'Shared and global impact this week' : 'Shared and global impact'),
+        );
         if (!impact) {
           const show = node('button', 'view-board-action', impactLoading ? 'Checking inputs…' : 'Show impact');
           show.dataset.recentFocus = 'show-impact';
@@ -379,7 +401,11 @@ export function createHistoryFilter(update) {
         if (period.globalCauses?.length)
           heading.append(globalInputs(period.globalCauses, expanded, JSON.stringify([periodKey, 'global'])));
         const visual = visualStates.get(period);
-        const action = node('button', 'view-board-action', verifying?.period === period ? 'Cancel comparison' : 'Visual changes');
+        const action = node(
+          'button',
+          'view-board-action',
+          verifying?.period === period ? 'Cancel comparison' : 'Visual changes',
+        );
         action.setAttribute('aria-label', action.textContent + ' · ' + period.title);
         action.dataset.recentFocus = periodKey;
         action.onclick = () => void visualChanges(period);
@@ -413,18 +439,34 @@ export function createHistoryFilter(update) {
             for (const { row, ref } of items) {
               const badge = 'Affected by shared input';
               const frame = card(ref, { badge, source: false });
-              frame.querySelector('.view-show-in-board').dataset.recentFocus = JSON.stringify([periodKey, identity(row)]);
+              frame.querySelector('.view-show-in-board').dataset.recentFocus = JSON.stringify([
+                periodKey,
+                identity(row),
+              ]);
               if (row.former) {
-                const former = node('small', 'view-source-name', 'From ' + relative(row.former.source) + ' · ' + row.former.frame);
+                const former = node(
+                  'small',
+                  'view-source-name',
+                  'From ' + relative(row.former.source) + ' · ' + row.former.frame,
+                );
                 former.title = former.textContent;
                 frame.querySelector('.view-frame-caption').append(former);
               }
               if (visual) {
-                const id = identity(row), oldId = row.former && identity(row.former);
+                const id = identity(row),
+                  oldId = row.former && identity(row.former);
                 const status = visual.verdicts.get(id) ?? visual.verdicts.get(oldId);
-                const annotation = node('small', 'recent-visual', status
-                  ? 'Visual comparison · ' + status
-                  : visual.complete ? 'Visually unchanged' : verifying?.period === period ? '' : 'Visual result unknown');
+                const annotation = node(
+                  'small',
+                  'recent-visual',
+                  status
+                    ? 'Visual comparison · ' + status
+                    : visual.complete
+                      ? 'Visually unchanged'
+                      : verifying?.period === period
+                        ? ''
+                        : 'Visual result unknown',
+                );
                 visual.labels.set(id, annotation);
                 if (oldId) visual.labels.set(oldId, annotation);
                 frame.querySelector('.view-frame-caption').append(annotation);
@@ -436,8 +478,14 @@ export function createHistoryFilter(update) {
           for (const [key, entry] of shared) {
             const id = JSON.stringify([periodKey, source, key]);
             const details = node('details', 'recent-shared');
-            const summary = node('summary', '', entry.causes.join(', ') + ' · ' + entry.frames.length +
-              (entry.frames.length === 1 ? ' affected frame' : ' affected frames'));
+            const summary = node(
+              'summary',
+              '',
+              entry.causes.join(', ') +
+                ' · ' +
+                entry.frames.length +
+                (entry.frames.length === 1 ? ' affected frame' : ' affected frames'),
+            );
             summary.dataset.recentFocus = id;
             details.open = expanded.has(id);
             details.append(summary);
@@ -461,15 +509,17 @@ export function createHistoryFilter(update) {
         children.push(section);
         const prior = new Map(redirects);
         for (const row of period.rows) {
-          if (row.former) prior.set(identity(row.former), redirects.has(identity(row)) ? redirects.get(identity(row)) : row);
+          if (row.former)
+            prior.set(identity(row.former), redirects.has(identity(row)) ? redirects.get(identity(row)) : row);
           if (row.status === 'added' || row.status === 'removed' || row.former) prior.set(identity(row), null);
         }
         for (const [id, target] of prior) redirects.set(id, target);
       }
       const focus = container.contains(document.activeElement) ? document.activeElement.dataset.recentFocus : null;
       container.replaceChildren(...children);
-      if (focus) container.querySelector('[data-recent-focus="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
-    }
+      if (focus)
+        container.querySelector('[data-recent-focus="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
+    },
   };
 }
 
@@ -483,8 +533,12 @@ function causePriority(file) {
 
 function globalInputs(causes, expanded, id) {
   const files = [...new Set(causes)];
-  const named = [...files].sort((a, b) => causePriority(a) - causePriority(b) ||
-    Number(a.includes('/')) - Number(b.includes('/')) || a.localeCompare(b)).slice(0, 2);
+  const named = [...files]
+    .sort(
+      (a, b) =>
+        causePriority(a) - causePriority(b) || Number(a.includes('/')) - Number(b.includes('/')) || a.localeCompare(b),
+    )
+    .slice(0, 2);
   const remaining = files.length - named.length;
   const details = node('details', 'recent-global');
   const summary = node('summary', 'view-board-status');
@@ -492,7 +546,7 @@ function globalInputs(causes, expanded, id) {
   summary.append(
     node('span', '', 'Global inputs changed: ' + files.length + (files.length === 1 ? ' file' : ' files')),
     node('span', 'recent-global-sample', ' (' + named.join(', ')),
-    node('span', '', (remaining ? ', +' + remaining : '') + ')')
+    node('span', '', (remaining ? ', +' + remaining : '') + ')'),
   );
   details.open = expanded.has(id);
   details.append(summary);

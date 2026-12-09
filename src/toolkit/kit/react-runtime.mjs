@@ -11,7 +11,6 @@ import {
 } from '../runtime.mjs';
 import { unwrapAdgMarkers } from './html-markers.mjs';
 
-
 function Frame(props) {
   return props;
 }
@@ -65,7 +64,10 @@ function parseRootSvgAttrs(raw) {
 
 export function createReactAdgModule(React) {
   function Icon({ name, size = 16, class: cls, className, ...props }) {
-    const key = name.split('-').map(s => s[0].toUpperCase() + s.slice(1)).join('');
+    const key = name
+      .split('-')
+      .map(s => s[0].toUpperCase() + s.slice(1))
+      .join('');
     const geometry = icons[key];
     if (!geometry) throw Error(`Unknown Lucide icon ${name}`);
     return React.createElement(
@@ -77,7 +79,7 @@ export function createReactAdgModule(React) {
         viewBox: '0 0 24 24',
         fill: 'none',
         stroke: 'currentColor',
-        strokeWidth: 1.75 * 24 / size,
+        strokeWidth: (1.75 * 24) / size,
         strokeLinecap: 'round',
         strokeLinejoin: 'round',
         'aria-hidden': 'true',
@@ -85,9 +87,7 @@ export function createReactAdgModule(React) {
         ...props,
         'data-adg-icon': name,
       },
-      geometry.map(([tag, attrs], index) =>
-        React.createElement(tag, { key: index, ...camelCaseSvgAttrs(attrs) })
-      )
+      geometry.map(([tag, attrs], index) => React.createElement(tag, { key: index, ...camelCaseSvgAttrs(attrs) })),
     );
   }
 
@@ -190,7 +190,7 @@ export function createDesignJsxRuntime(React, realJsxRuntime) {
           return React.createElement(
             'adg-key',
             { key, 'data-k': JSON.stringify({ key, ...(owner ? { owner } : {}) }) },
-            el
+            el,
           );
         }
         return el;
@@ -229,10 +229,8 @@ export function createKitJsxRuntime(realJsxRuntime) {
 
   return {
     Fragment,
-    jsx: (type, props, key) =>
-      realJsx(type, typeof type === 'string' ? injectKitMarker(props) : props, key),
-    jsxs: (type, props, key) =>
-      realJsxs(type, typeof type === 'string' ? injectKitMarker(props) : props, key),
+    jsx: (type, props, key) => realJsx(type, typeof type === 'string' ? injectKitMarker(props) : props, key),
+    jsxs: (type, props, key) => realJsxs(type, typeof type === 'string' ? injectKitMarker(props) : props, key),
     jsxDEV: (type, props, key, isStatic, source, self) =>
       realJsxDev(type, typeof type === 'string' ? injectKitMarker(props) : props, key, isStatic, source, self),
   };
@@ -260,16 +258,23 @@ function flattenFrameResults(value, Fragment, out = []) {
 
 function separateStyleResources(html) {
   if (!html.includes('precedence=')) return { html };
-  const ranges = parseFragment(html, { sourceCodeLocationInfo: true }).childNodes.filter(node => {
-    if (node.tagName !== 'style' && node.tagName !== 'link') return false;
-    const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
-    const precedence = attrs.get('data-precedence') ?? attrs.get('precedence');
-    return !!precedence && (node.tagName === 'style'
-      ? !!(attrs.get('data-href') ?? attrs.get('href'))
-      : attrs.get('rel') === 'stylesheet' && !!attrs.get('href'));
-  }).map(node => node.sourceCodeLocation);
+  const ranges = parseFragment(html, { sourceCodeLocationInfo: true })
+    .childNodes.filter(node => {
+      if (node.tagName !== 'style' && node.tagName !== 'link') return false;
+      const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
+      const precedence = attrs.get('data-precedence') ?? attrs.get('precedence');
+      return (
+        !!precedence &&
+        (node.tagName === 'style'
+          ? !!(attrs.get('data-href') ?? attrs.get('href'))
+          : attrs.get('rel') === 'stylesheet' && !!attrs.get('href'))
+      );
+    })
+    .map(node => node.sourceCodeLocation);
   if (!ranges.length) return { html };
-  let content = '', kitResources = '', offset = 0;
+  let content = '',
+    kitResources = '',
+    offset = 0;
   for (const { startOffset, endOffset } of ranges) {
     content += html.slice(offset, startOffset);
     kitResources += html.slice(startOffset, endOffset);
@@ -279,8 +284,7 @@ function separateStyleResources(html) {
 }
 
 export function renderReactFrames(mod, { React, ReactDOMServer, relativeFile, allowEmpty }) {
-  const renderToStaticMarkup =
-    ReactDOMServer.renderToStaticMarkup ?? ReactDOMServer.default?.renderToStaticMarkup;
+  const renderToStaticMarkup = ReactDOMServer.renderToStaticMarkup ?? ReactDOMServer.default?.renderToStaticMarkup;
   if (typeof renderToStaticMarkup !== 'function') {
     throw Error('Kit engine "react" requires react-dom/server renderToStaticMarkup');
   }

@@ -1,28 +1,53 @@
 import { createPreviews } from './view-previews.js';
 import { createCanvasPainter } from './view-canvas.js';
-import { assetTitle, displayName, makeRow, scopedUI, scopeLabel, renderNavigation, renderRelationships } from './view-navigation.js';
+import {
+  assetTitle,
+  displayName,
+  makeRow,
+  scopedUI,
+  scopeLabel,
+  renderNavigation,
+  renderRelationships,
+} from './view-navigation.js';
 import { recordVisit, createHistoryFilter } from './recent-updates.js';
 import { createContextMenu } from './context-menu.js';
 import { createComments } from './comments.js';
 import { attachComment, commentElement, commentLabel, placeComment } from './comment-anchors.js';
 import { initSwitcher, updateSwitcherLabels } from './switcher.js';
 import { dataFetch, keyURL, isUnauthorized } from './auth.js';
-import { blockForAsset, fitArea, fitView, specimenPaintCrop } from "./layout.js";
-import { icon, hydrateIcons } from "./icons.js";
+import { blockForAsset, fitArea, fitView, specimenPaintCrop } from './layout.js';
+import { icon, hydrateIcons } from './icons.js';
 hydrateIcons();
-import { fetchSource, prepare, arrange, groupAssets, metadataContext, measuredMetadata, scopeKind, scopeTarget } from "./assets.js";
+import {
+  fetchSource,
+  prepare,
+  arrange,
+  groupAssets,
+  metadataContext,
+  measuredMetadata,
+  scopeKind,
+  scopeTarget,
+} from './assets.js';
 import { sourceRelationships } from './relationships.js';
 import { contains, hitSelection, frameBox, exportFrames } from './selection.js';
 import { groupTokens, tokenBoardSection } from './token-catalog.js';
 import { readViewRoute, viewURL } from './view-route.js';
 import { createBoardLayer } from './boards.js';
 import { installMotionSpecimens } from './motion-specimens.js';
-import { boardElement, createFrameCards, frameKey, placePlayButton, playButton, prototypeFlows, renderPrototype } from './view-boards.js';
+import {
+  boardElement,
+  createFrameCards,
+  frameKey,
+  placePlayButton,
+  playButton,
+  prototypeFlows,
+  renderPrototype,
+} from './view-boards.js';
 import { createArranger } from './arrangement.js';
 const arranger = createArranger();
-window.addEventListener('pagehide',()=>arranger.close());
+window.addEventListener('pagehide', () => arranger.close());
 // License: Adapted from ARC's MIT License gallery layout and camera model.
-const $ = (selector) => document.querySelector(selector);
+const $ = selector => document.querySelector(selector);
 const copyTimers = new WeakMap();
 function flashCopied(button) {
   if (!button) return;
@@ -30,33 +55,43 @@ function flashCopied(button) {
   button.dataset.copied = 'true';
   if (holder) holder.innerHTML = icon('check', Number(holder.dataset.size) || 12);
   clearTimeout(copyTimers.get(button));
-  copyTimers.set(button, setTimeout(() => {
-    delete button.dataset.copied;
-    if (holder) holder.innerHTML = icon(holder.dataset.icon || 'copy', Number(holder.dataset.size) || 12);
-  }, 1200));
+  copyTimers.set(
+    button,
+    setTimeout(() => {
+      delete button.dataset.copied;
+      if (holder) holder.innerHTML = icon(holder.dataset.icon || 'copy', Number(holder.dataset.size) || 12);
+    }, 1200),
+  );
 }
-const viewport = $(".gallery-viewport");
-const painter = createCanvasPainter($("#drawings"), $("#canvas-background"));
-const boardLayer = createBoardLayer(viewport, (path, title, button) => {
-  const asset = assets.find(a => a.path === path);
-  if (asset) selectSource(asset);
-  navigator.clipboard.writeText(title).then(() => {
-    flashCopied(button);
-    if ($('#error').textContent.startsWith('Cannot copy name:')) error('');
-  }, failure => error(`Cannot copy name: ${failure.message}`));
-}, {
-  onSelectFrame(source, frameName) {
-    const item = assets.find(a => a.path === source && (a.component || a.shown[0]?.name === frameName));
-    const part = item?.parts.find(p => p.name === frameName);
-    if (item && part) selectFrame(item, part);
-    else if (item) selectSource(item);
+const viewport = $('.gallery-viewport');
+const painter = createCanvasPainter($('#drawings'), $('#canvas-background'));
+const boardLayer = createBoardLayer(
+  viewport,
+  (path, title, button) => {
+    const asset = assets.find(a => a.path === path);
+    if (asset) selectSource(asset);
+    navigator.clipboard.writeText(title).then(
+      () => {
+        flashCopied(button);
+        if ($('#error').textContent.startsWith('Cannot copy name:')) error('');
+      },
+      failure => error(`Cannot copy name: ${failure.message}`),
+    );
   },
-  onFocusFrame: locateFrame,
-  onCopyError(failure) {
-    if (failure) error(`Cannot copy token name: ${failure.message}`);
-    else if ($('#error').textContent.startsWith('Cannot copy token name:')) error('');
+  {
+    onSelectFrame(source, frameName) {
+      const item = assets.find(a => a.path === source && (a.component || a.shown[0]?.name === frameName));
+      const part = item?.parts.find(p => p.name === frameName);
+      if (item && part) selectFrame(item, part);
+      else if (item) selectSource(item);
+    },
+    onFocusFrame: locateFrame,
+    onCopyError(failure) {
+      if (failure) error(`Cannot copy token name: ${failure.message}`);
+      else if ($('#error').textContent.startsWith('Cannot copy token name:')) error('');
+    },
   },
-});
+);
 installMotionSpecimens($('#board-chrome'));
 function locateFrame(source, frameName) {
   const item = assets.find(a => a.path === source && (a.component || a.shown[0]?.name === frameName));
@@ -77,19 +112,25 @@ let manifest,
   assets = [],
   world = { x: 0, y: 0, width: 1, height: 1 },
   view = { x: 0, y: 0, scale: 1 };
-const media = matchMedia("(prefers-color-scheme: dark)");
+const media = matchMedia('(prefers-color-scheme: dark)');
 const readStoredTheme = () => {
   try {
     const saved = localStorage.getItem('adg-theme');
     return saved === 'system' || saved === 'light' || saved === 'dark' ? saved : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 };
-const writeStoredTheme = value => { try { localStorage.setItem('adg-theme', value); } catch {} };
+const writeStoredTheme = value => {
+  try {
+    localStorage.setItem('adg-theme', value);
+  } catch {}
+};
 let width = viewport.clientWidth,
   height = viewport.clientHeight,
   dpr = devicePixelRatio,
-  theme = readStoredTheme() ?? "system",
-  effectiveTheme = theme === "system" ? (media.matches ? "dark" : "light") : theme,
+  theme = readStoredTheme() ?? 'system',
+  effectiveTheme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme,
   selected = null,
   active = null;
 let raf = 0,
@@ -97,7 +138,8 @@ let raf = 0,
   saveTimer,
   moving = false,
   palette = {};
-const zoomValue = $("#zoom-value"), zoomOutput = $("output");
+const zoomValue = $('#zoom-value'),
+  zoomOutput = $('output');
 const pointers = new Map();
 let gesture = {};
 let sidebar = false,
@@ -107,42 +149,64 @@ let sidebar = false,
   selectedElement = null,
   hoveredElement = null,
   inspection = null;
-let backgroundChoice = "theme", backgroundColors = {};
+let backgroundChoice = 'theme',
+  backgroundColors = {};
 let history = [],
   searchReturn = null;
-const expanded = new Set(), metadataCache = new Map();
+const expanded = new Set(),
+  metadataCache = new Map();
 let initializedDirectory;
 const previews = createPreviews({
   readState: () => ({
     directory: manifest?.directory ?? catalog?.directory,
-    effectiveTheme, moving, frameFilter, view, width, height, viewGeneration, manifest,
+    effectiveTheme,
+    moving,
+    frameFilter,
+    view,
+    width,
+    height,
+    viewGeneration,
+    manifest,
   }),
-  visible, requestDraw, error,
+  visible,
+  requestDraw,
+  error,
 });
-const { ensureImage, pump, sourceKey, keepSource, decorateMetadata, readSourceMetadata, persistSource, sourceFor } = previews;
+const { ensureImage, pump, sourceKey, keepSource, decorateMetadata, readSourceMetadata, persistSource, sourceFor } =
+  previews;
 
-const fixtureName = new URL(location.href).searchParams.get("fixture");
-let fixtureState = null, fixtureApplied = false;
-let route = {}, routeError;
-try { route = readViewRoute(new URL(location.href)); }
-catch (error) { routeError = error; }
-let initialLink = route.target, strictRoute = route.strict, queryView = !!route.isolated;
-let scopeRequest = fixtureName ? 'all' : (route.scope ?? 'default'), onlyFrame = route.onlyFrame ?? null;
+const fixtureName = new URL(location.href).searchParams.get('fixture');
+let fixtureState = null,
+  fixtureApplied = false;
+let route = {},
+  routeError;
+try {
+  route = readViewRoute(new URL(location.href));
+} catch (error) {
+  routeError = error;
+}
+let initialLink = route.target,
+  strictRoute = route.strict,
+  queryView = !!route.isolated;
+let scopeRequest = fixtureName ? 'all' : (route.scope ?? 'default'),
+  onlyFrame = route.onlyFrame ?? null;
 let initializedScope, initializedFrame, scopeEntry;
-const currentItem = () => inspection || assets.find((a) => a.id === selectedId);
+const currentItem = () => inspection || assets.find(a => a.id === selectedId);
 function sameView(a, b) {
   return !!a && !!b && a.x === b.x && a.y === b.y && a.scale === b.scale;
 }
 function remember() {
   const prev = history.at(-1);
-  if (prev &&
-      prev.scope === initializedScope &&
-      (prev.onlyFrame ?? null) === (onlyFrame ?? null) &&
-      prev.active === active &&
-      prev.selected === selected &&
-      prev.selectedForm === selectedForm &&
-      (prev.selectedElement?.id ?? null) === (selectedElement?.id ?? null) &&
-      sameView(prev.view, view)) {
+  if (
+    prev &&
+    prev.scope === initializedScope &&
+    (prev.onlyFrame ?? null) === (onlyFrame ?? null) &&
+    prev.active === active &&
+    prev.selected === selected &&
+    prev.selectedForm === selectedForm &&
+    (prev.selectedElement?.id ?? null) === (selectedElement?.id ?? null) &&
+    sameView(prev.view, view)
+  ) {
     return;
   }
   history.push({
@@ -165,11 +229,14 @@ function exitIsolation(record = true) {
   const data = catalog ?? manifest;
   const asset = data?.assets?.[0];
   const seg = asset?.layer ?? asset?.path?.split('/')[0];
-  const next = data?.layers?.length === 1
-    ? `layer:${data.layers[0]}`
-    : seg && ['components', 'modules', 'surfaces', 'arch'].includes(seg) && (!data?.layers || data.layers.includes(seg))
-      ? `layer:${seg}`
-      : 'all';
+  const next =
+    data?.layers?.length === 1
+      ? `layer:${data.layers[0]}`
+      : seg &&
+          ['components', 'modules', 'surfaces', 'arch'].includes(seg) &&
+          (!data?.layers || data.layers.includes(seg))
+        ? `layer:${seg}`
+        : 'all';
   changeScope(next, null, record);
 }
 function back() {
@@ -199,7 +266,12 @@ function changeScope(next, entry = null, record = true) {
   if (frameFilter !== 'all') setFrameFilter('all', false, false);
   const wasOverlay = scopeRequest === 'tokens' || !!tokenManifest;
   const nextOverlay = next === 'tokens';
-  const preserveSearch = !fixtureState && !wasOverlay && !nextOverlay && ['all', 'layer'].includes(scopeKind(next)) && !!$("#search").value.trim();
+  const preserveSearch =
+    !fixtureState &&
+    !wasOverlay &&
+    !nextOverlay &&
+    ['all', 'layer'].includes(scopeKind(next)) &&
+    !!$('#search').value.trim();
   if ((initializedScope || tokenManifest) && !catalog) {
     if (next === 'tokens' && manifest && !tokenManifest) manifest.view = { ...view };
     if (record && !tokenManifest && next !== 'tokens') remember();
@@ -216,7 +288,7 @@ function changeScope(next, entry = null, record = true) {
   if (!preserveSearch) {
     if (searchReturn) sidebar = searchReturn.sidebar;
     searchReturn = null;
-    $("#search").value = '';
+    $('#search').value = '';
   }
   void refresh(true);
 }
@@ -243,7 +315,7 @@ function updateChrome() {
   const data = tokenManifest ?? catalog ?? manifest;
   const opened = !!data?.directory;
   $('#app-bar').hidden = !opened;
-  $('#frame-filter').hidden=!!tokenManifest || !opened;
+  $('#frame-filter').hidden = !!tokenManifest || !opened;
   const derived = !tokenManifest && frameFilter !== 'all';
   $('#view-board').hidden = !opened || !derived;
   $('.gallery').classList.toggle('derived-mode', derived);
@@ -261,7 +333,11 @@ function updateChrome() {
   }
   $('#token-board-button').hidden = !tokenManifest?.tokenBoard || !!fixtureState;
   const isolation = $('#scope-isolation');
-  const showIsolation = !fixtureState && !tokenManifest && !!data?.scope && (['group', 'asset'].includes(scopeKind(data.scope)) || !!onlyFrame);
+  const showIsolation =
+    !fixtureState &&
+    !tokenManifest &&
+    !!data?.scope &&
+    (['group', 'asset'].includes(scopeKind(data.scope)) || !!onlyFrame);
   isolation.hidden = !showIsolation;
   if (showIsolation) {
     const label = onlyFrame ? `${scopeLabel(data.scope)} · ${onlyFrame}` : scopeLabel(data.scope);
@@ -285,10 +361,13 @@ function updateChrome() {
   $('#scope-isolation').hidden ||= derived;
   const allArch = assets.length > 0 && assets.every(a => a.path.endsWith('.mmd'));
   const canComment = opened && !tokenManifest && !derived && scopeRequest !== 'layer:arch' && !allArch;
-  const unavailableReason = canComment ? ''
-    : tokenManifest ? 'Tokens take no comments.'
-    : scopeRequest === 'layer:arch' || assets.some(a => a.path.endsWith('.mmd')) ? 'Architecture diagrams take no comments.'
-    : '';
+  const unavailableReason = canComment
+    ? ''
+    : tokenManifest
+      ? 'Tokens take no comments.'
+      : scopeRequest === 'layer:arch' || assets.some(a => a.path.endsWith('.mmd'))
+        ? 'Architecture diagrams take no comments.'
+        : '';
   $('#comment-tool').hidden = !!tokenManifest && !!fixtureState;
   $('#comment-tool').disabled = !canComment;
   $('#comment-tool').dataset.tooltip = canComment || !unavailableReason ? 'Comment (C)' : unavailableReason;
@@ -310,22 +389,34 @@ function updateChrome() {
   positionZoomMenu();
 }
 function positionViewBoard() {
-  $('.gallery').style.setProperty('--view-board-top', ($('#app-bar').getBoundingClientRect().bottom + 10) + 'px');
+  $('.gallery').style.setProperty('--view-board-top', $('#app-bar').getBoundingClientRect().bottom + 10 + 'px');
 }
-new ResizeObserver(() => { if (!$('#view-board').hidden) positionViewBoard(); }).observe($('#app-bar'));
+new ResizeObserver(() => {
+  if (!$('#view-board').hidden) positionViewBoard();
+}).observe($('#app-bar'));
 function positionZoomMenu() {
-  const r = $("#zoom-options").getBoundingClientRect();
-  $("#zoom-menu").style.left = `${r.x + r.width / 2}px`;
-  $("#zoom-menu").style.bottom = `${height - $(".zoom").getBoundingClientRect().top + 8}px`;
+  const r = $('#zoom-options').getBoundingClientRect();
+  $('#zoom-menu').style.left = `${r.x + r.width / 2}px`;
+  $('#zoom-menu').style.bottom = `${height - $('.zoom').getBoundingClientRect().top + 8}px`;
 }
 
 window.__adg = {
   ready: false,
-  get metadataComplete() {return !!tokenManifest || (!!manifest && !manifest.loading && !derivedLanding);},
-  get scope() {return tokenManifest?.scope ?? initializedScope;},
-  get cachePending() {return previews.pending;},
-  get cacheFlush() {return previews.flush();},
-  get cacheFailures() {return previews.failures;},
+  get metadataComplete() {
+    return !!tokenManifest || (!!manifest && !manifest.loading && !derivedLanding);
+  },
+  get scope() {
+    return tokenManifest?.scope ?? initializedScope;
+  },
+  get cachePending() {
+    return previews.pending;
+  },
+  get cacheFlush() {
+    return previews.flush();
+  },
+  get cacheFailures() {
+    return previews.failures;
+  },
   get view() {
     return { ...view };
   },
@@ -335,7 +426,13 @@ window.__adg = {
   get previews() {
     return previews.stats;
   },
-  get selection() {return {path:selected, frame:currentItem()?.parts.find(p=>p.id===selectedForm)?.name ?? null, element:selectedElement?.owner ?? null}},
+  get selection() {
+    return {
+      path: selected,
+      frame: currentItem()?.parts.find(p => p.id === selectedForm)?.name ?? null,
+      element: selectedElement?.owner ?? null,
+    };
+  },
   get items() {
     return assets.map(({ id, path, x, y, width, height, group }) => ({
       id,
@@ -348,28 +445,29 @@ window.__adg = {
     }));
   },
 };
-const clamp = (s) => Math.max(0.025, Math.min(32, s));
+const clamp = s => Math.max(0.025, Math.min(32, s));
 function error(message) {
   if (isUnauthorized()) return;
-  if(fixtureState && message) document.documentElement.dataset.fixtureError=message;
-  $("#error").textContent = message;
-  $("#error").hidden = !message;
+  if (fixtureState && message) document.documentElement.dataset.fixtureError = message;
+  $('#error').textContent = message;
+  $('#error').hidden = !message;
 }
 async function api(url, data, keepalive = false, signal) {
-  if(fixtureName && url.startsWith("manifest")) url += `${url.includes("?")?"&":"?"}fixture=${encodeURIComponent(fixtureName)}`;
+  if (fixtureName && url.startsWith('manifest'))
+    url += `${url.includes('?') ? '&' : '?'}fixture=${encodeURIComponent(fixtureName)}`;
   const response = await dataFetch(
     url,
     data
       ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data),
           keepalive,
         }
       : { signal },
   );
   const result = await response.json();
-  if (signal && response.status === 409) throw new DOMException(result.error,'AbortError');
+  if (signal && response.status === 409) throw new DOMException(result.error, 'AbortError');
   if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
   return result;
 }
@@ -386,7 +484,7 @@ function selectionTarget() {
   return {
     path: selected,
     form: currentItem()?.parts.find(p => p.id === selectedForm)?.name ?? null,
-    element: selectedElement ? {id:selectedElement.id, owner:selectedElement.owner} : null,
+    element: selectedElement ? { id: selectedElement.id, owner: selectedElement.owner } : null,
     group: groups[active]?.title ?? null,
   };
 }
@@ -413,8 +511,13 @@ function restoreSelection(target) {
     const element = target.element && form?.elements?.find(e => e.id === target.element.id);
     const owner = target.element?.owner;
     const resolvedOwner = element ? elementOwner(element, item.path) : null;
-    if (element && (!owner || (resolvedOwner.source === owner.source && resolvedOwner.export === owner.export) || (element.owners ?? []).some(o => o.source === owner.source && o.export === owner.export)))
-      selectedElement = {...element, owner:owner ?? resolvedOwner};
+    if (
+      element &&
+      (!owner ||
+        (resolvedOwner.source === owner.source && resolvedOwner.export === owner.export) ||
+        (element.owners ?? []).some(o => o.source === owner.source && o.export === owner.export))
+    )
+      selectedElement = { ...element, owner: owner ?? resolvedOwner };
     active = item.group;
   } else {
     const group = groups.findIndex(g => g.title === target.group);
@@ -428,18 +531,34 @@ function persistPreferences(keepalive = false) {
   return api('preferences', preferences(), keepalive).catch(e => error(e.message));
 }
 function save() {
-  if(fixtureState || catalog || !(tokenManifest ?? manifest)?.directory) return;
+  if (fixtureState || catalog || !(tokenManifest ?? manifest)?.directory) return;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(persistPreferences, 220);
 }
 window.addEventListener('pagehide', () => void persistPreferences(true));
-document.addEventListener('visibilitychange', () => {if (document.hidden) void persistPreferences(true)});
-const layoutData = data => onlyFrame ? { ...data, assets: data.assets.map(asset => ({ ...asset, sourceComponent: !!asset.component, component: false, parts: asset.parts.filter(part => part.name === onlyFrame) })) } : data;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) void persistPreferences(true);
+});
+const layoutData = data =>
+  onlyFrame
+    ? {
+        ...data,
+        assets: data.assets.map(asset => ({
+          ...asset,
+          sourceComponent: !!asset.component,
+          component: false,
+          parts: asset.parts.filter(part => part.name === onlyFrame),
+        })),
+      }
+    : data;
 function layout(data, preserve = false, options = {}) {
-  const endArrangement = globalThis.__adgTiming?.span('arrangement', undefined, {sources:data.assets.length,provisional:!!options.provisional});
+  const endArrangement = globalThis.__adgTiming?.span('arrangement', undefined, {
+    sources: data.assets.length,
+    provisional: !!options.provisional,
+  });
   const activeKey = groups[active]?.key;
   const previousGroups = groups,
-    result = arrange(layoutData(data),{...options, previousGroups: preserve ? previousGroups : undefined});
+    result = arrange(layoutData(data), { ...options, previousGroups: preserve ? previousGroups : undefined });
   groups = result.groups;
   if (activeKey) {
     const index = groups.findIndex(group => group.key === activeKey);
@@ -458,18 +577,19 @@ function layout(data, preserve = false, options = {}) {
     world.height += offset;
     world.width = Math.max(world.width, 1680);
   }
-  if(motionProjection!==data.motionFrames)setMotionProjection(data.motionFrames);
+  if (motionProjection !== data.motionFrames) setMotionProjection(data.motionFrames);
   boardLayer.update(groups, assets, data);
   if (frameFilter !== 'all') renderFrameView();
   boardLayer.tokens(data.scope === 'all' ? data.tokenBoard : null, h => {
-    if (Math.abs(tokenHeight-h)>1) {
+    if (Math.abs(tokenHeight - h) > 1) {
       const firstMeasurement = !tokenHeight;
       const previousSelection = firstMeasurement ? selectedBox() : null;
-      tokenHeight=h;
+      tokenHeight = h;
       layout(data, preserve, options);
       const nextSelection = previousSelection ? selectedBox() : null;
       if (nextSelection) {
-        commit({ ...view,
+        commit({
+          ...view,
           x: view.x - (nextSelection.x - previousSelection.x) * view.scale,
           y: view.y - (nextSelection.y - previousSelection.y) * view.scale,
         });
@@ -478,17 +598,18 @@ function layout(data, preserve = false, options = {}) {
     }
   });
   renderNav();
-  $("#asset-access").replaceChildren(
-    ...assets.map((a) => {
-      const b = document.createElement("button");
-      b.textContent = `View ${a.name}${a.kind === "flow" ? " / " + a.shown[0].name : ""}`;
+  $('#asset-access').replaceChildren(
+    ...assets.map(a => {
+      const b = document.createElement('button');
+      b.textContent = `View ${a.name}${a.kind === 'flow' ? ' / ' + a.shown[0].name : ''}`;
       b.onclick = () => focusAsset(a);
       return b;
     }),
   );
-  $("#empty").hidden = !!assets.length || !!data.tokenBoard || !data.directory;
-  if (!assets.length) $("#empty").textContent = scopedUI(data) ? 'No assets in this scope.' : 'No design sources in this directory.';
-  endArrangement?.({items:assets.length});
+  $('#empty').hidden = !!assets.length || !!data.tokenBoard || !data.directory;
+  if (!assets.length)
+    $('#empty').textContent = scopedUI(data) ? 'No assets in this scope.' : 'No design sources in this directory.';
+  endArrangement?.({ items: assets.length });
   if (assets.length) globalThis.__adgTiming?.mark('first-layout');
 }
 function navigate(action) {
@@ -499,7 +620,9 @@ function renderNav() {
   const rendered = renderNavigation(
     { tokenManifest, catalog, manifest, tokenCategory, tokenList, selected, selectedForm, expanded, groups },
     {
-      changeScope, bindTooltip, renderNav,
+      changeScope,
+      bindTooltip,
+      renderNav,
       chooseCategory(category) {
         tokenCategory = category;
         if (!tokenList) {
@@ -508,7 +631,14 @@ function renderNav() {
           } else {
             const slug = tokenBoardSection(category);
             const box = slug && boardLayer.tokenSection(slug);
-            if (box) commit(fitView(slug === 'motion' ? { ...box, height: Math.min(box.height, 650) } : box, fitArea(width, height, sidebar, false), 24));
+            if (box)
+              commit(
+                fitView(
+                  slug === 'motion' ? { ...box, height: Math.min(box.height, 650) } : box,
+                  fitArea(width, height, sidebar, false),
+                  24,
+                ),
+              );
             else setTokenList(true);
           }
         }
@@ -518,15 +648,16 @@ function renderNav() {
       focusFile: path => navigate(() => focusAsset(assets.find(asset => asset.path === path))),
       focusForm: (asset, part) => navigate(() => inspectForm(asset, part)),
       focusAll: () => navigate(fit),
-      focusGroup: index => navigate(() => {
-        remember();
-        inspection = null;
-        active = index;
-        selected = selectedId = selectedForm = selectedElement = null;
-        expanded.add(index);
-        selection();
-        frame(groups[index]);
-      }),
+      focusGroup: index =>
+        navigate(() => {
+          remember();
+          inspection = null;
+          active = index;
+          selected = selectedId = selectedForm = selectedElement = null;
+          expanded.add(index);
+          selection();
+          frame(groups[index]);
+        }),
       copyError(failure) {
         if (failure) error(`Cannot copy token name: ${failure.message}`);
         else if ($('#error').textContent.startsWith('Cannot copy token name:')) error('');
@@ -548,9 +679,15 @@ const frameViews = { recent: 'Recently updated', playable: 'Playable' };
 const frameViewParams = new URLSearchParams(location.search);
 const requestedFrameView = frameViewParams.get('view');
 let pendingFlow = requestedFrameView === 'playable' ? frameViewParams.get('flow') : null;
-let frameFilter = Object.hasOwn(frameViews, requestedFrameView) && scopeRequest !== 'tokens' ? requestedFrameView : 'all';
-let viewGeneration = 0, historyContext, lastIndexedAssets, references, sourcePaths;
-const derivedBoard = $('#view-board'), viewContent = $('#view-board-content');
+let frameFilter =
+  Object.hasOwn(frameViews, requestedFrameView) && scopeRequest !== 'tokens' ? requestedFrameView : 'all';
+let viewGeneration = 0,
+  historyContext,
+  lastIndexedAssets,
+  references,
+  sourcePaths;
+const derivedBoard = $('#view-board'),
+  viewContent = $('#view-board-content');
 const cards = createFrameCards(derivedBoard, {
   preview: drawCardPreview,
   show(source, frame) {
@@ -563,7 +700,9 @@ const cards = createFrameCards(derivedBoard, {
   play: startFramePlayer,
   playable: (source, frame) => playableFrames.get(source)?.has(frame),
 });
-const recentFilter = createHistoryFilter(() => { if (frameFilter === 'recent') renderFrameView(); });
+const recentFilter = createHistoryFilter(() => {
+  if (frameFilter === 'recent') renderFrameView();
+});
 function openRecentHistory(data) {
   if (!data?.directory) return false;
   const identity = JSON.stringify([data.directory, data.scope, onlyFrame]);
@@ -583,11 +722,15 @@ async function startFramePlayer(source, frame, invoker) {
     const opening = openPlayer({ source, frame, theme: effectiveTheme, invoker });
     const dialog = $('#motion-player');
     if (dialog) {
-      dialog.addEventListener('close', () => {
-        playerInvoker = null;
-        if (deferredView) renderFrameView();
-        updateFramePlay();
-      }, { once: true });
+      dialog.addEventListener(
+        'close',
+        () => {
+          playerInvoker = null;
+          if (deferredView) renderFrameView();
+          updateFramePlay();
+        },
+        { once: true },
+      );
     }
     await opening;
   } catch (failure) {
@@ -644,48 +787,62 @@ function renderFrameView() {
   }
   const focus = viewContent.contains(document.activeElement)
     ? {
-      label: document.activeElement.getAttribute('aria-label'),
-      frame: document.activeElement.closest('.view-frame')?.dataset,
-      flow: document.activeElement.closest('[data-flow-key]')?.dataset.flowKey,
-    }
+        label: document.activeElement.getAttribute('aria-label'),
+        frame: document.activeElement.closest('.view-frame')?.dataset,
+        flow: document.activeElement.closest('[data-flow-key]')?.dataset.flowKey,
+      }
     : null;
   const frames = frameReferences();
   if (frameFilter === 'recent') {
     const scope = manifest?.scope;
-    const inScope = (source, frame, chapter) => (!onlyFrame || onlyFrame === frame) && (scope === 'all' ||
-      sourcePaths.has(source) || scopeKind(scope) === 'group' && (chapter ?? source.split('/').slice(0, -1).join('/')) === scopeTarget(scope) ||
-      scopeKind(scope) === 'layer' && source.split('/')[0] === scopeTarget(scope));
+    const inScope = (source, frame, chapter) =>
+      (!onlyFrame || onlyFrame === frame) &&
+      (scope === 'all' ||
+        sourcePaths.has(source) ||
+        (scopeKind(scope) === 'group' &&
+          (chapter ?? source.split('/').slice(0, -1).join('/')) === scopeTarget(scope)) ||
+        (scopeKind(scope) === 'layer' && source.split('/')[0] === scopeTarget(scope)));
     recentFilter.render(viewContent, { relative: designSource, frames, inScope, card: cards.card });
   } else {
     const flows = prototypeFlows(manifest?.motionEdges ?? [], frames, designSource);
     if (flows.length) {
       renderPrototype(viewContent, flows, frames, { card: cards.card, play: startFramePlayer, title: assetTitle });
       const target = pendingFlow && viewContent.querySelector('[data-flow-key="' + CSS.escape(pendingFlow) + '"]');
-      if (target) requestAnimationFrame(() => {
-        if (!pendingFlow || frameFilter !== 'playable' || !target.isConnected) return;
-        pendingFlow = null;
-        target.scrollIntoView({ block: 'start', inline: 'nearest' });
-        target.querySelector('.view-board-action').focus({ preventScroll: true });
-      });
-    }
-    else {
-      const status = boardElement('p', 'view-board-status', manifest?.loading ? 'Loading frames…' : 'No playable frames in this scope.');
+      if (target)
+        requestAnimationFrame(() => {
+          if (!pendingFlow || frameFilter !== 'playable' || !target.isConnected) return;
+          pendingFlow = null;
+          target.scrollIntoView({ block: 'start', inline: 'nearest' });
+          target.querySelector('.view-board-action').focus({ preventScroll: true });
+        });
+    } else {
+      const status = boardElement(
+        'p',
+        'view-board-status',
+        manifest?.loading ? 'Loading frames…' : 'No playable frames in this scope.',
+      );
       status.setAttribute('role', 'status');
       viewContent.replaceChildren(status);
-      if (!manifest?.loading) for (const layer of manifest?.playableLayers ?? []) {
-        const scope = 'layer:' + layer;
-        const link = boardElement('a', 'view-board-action', 'Open playable flows in ' + scopeLabel(scope));
-        link.href = viewURL(location.href, scope);
-        viewContent.append(link);
-      }
+      if (!manifest?.loading)
+        for (const layer of manifest?.playableLayers ?? []) {
+          const scope = 'layer:' + layer;
+          const link = boardElement('a', 'view-board-action', 'Open playable flows in ' + scopeLabel(scope));
+          link.href = viewURL(location.href, scope);
+          viewContent.append(link);
+        }
     }
   }
   if (focus?.label && document.activeElement === document.body) {
-    const replacement = [...viewContent.querySelectorAll('button[aria-label="' + CSS.escape(focus.label) + '"]')].find(button => {
-      const frame = button.closest('.view-frame')?.dataset;
-      return frame?.frameName === focus.frame?.frameName && frame?.frameSource === focus.frame?.frameSource &&
-        button.closest('[data-flow-key]')?.dataset.flowKey === focus.flow;
-    });
+    const replacement = [...viewContent.querySelectorAll('button[aria-label="' + CSS.escape(focus.label) + '"]')].find(
+      button => {
+        const frame = button.closest('.view-frame')?.dataset;
+        return (
+          frame?.frameName === focus.frame?.frameName &&
+          frame?.frameSource === focus.frame?.frameSource &&
+          button.closest('[data-flow-key]')?.dataset.flowKey === focus.flow
+        );
+      },
+    );
     (replacement ?? derivedBoard).focus({ preventScroll: true });
   }
 }
@@ -752,11 +909,14 @@ function playablePart(asset) {
 }
 
 function canvasPlayPosition(asset, part, toolbars) {
-  const content = frameBox(asset, part), scale = view.scale;
-  if (scale < .18 || content.width * scale < 64 || content.height * scale < 40) return;
+  const content = frameBox(asset, part),
+    scale = view.scale;
+  if (scale < 0.18 || content.width * scale < 64 || content.height * scale < 40) return;
   const screen = box => ({
-    x: view.x + box.x * scale, y: view.y + box.y * scale,
-    width: box.width * scale, height: box.height * scale
+    x: view.x + box.x * scale,
+    y: view.y + box.y * scale,
+    width: box.width * scale,
+    height: box.height * scale,
   });
   const card = screen(asset.well ?? content);
   const size = Math.min(32, Math.max(20, 24 * Math.sqrt(scale)));
@@ -777,13 +937,17 @@ function playHoverAt(x, y) {
       const { card, size } = position;
       const edgeX = Math.max(card.x, Math.min(position.x + size / 2, card.x + card.width));
       const edgeY = Math.max(card.y, Math.min(position.y + size / 2, card.y + card.height));
-      const bridge = { x: Math.min(position.x, edgeX), y: Math.min(position.y, edgeY),
+      const bridge = {
+        x: Math.min(position.x, edgeX),
+        y: Math.min(position.y, edgeY),
         width: Math.max(position.x + size, edgeX) - Math.min(position.x, edgeX),
-        height: Math.max(position.y + size, edgeY) - Math.min(position.y, edgeY) };
+        height: Math.max(position.y + size, edgeY) - Math.min(position.y, edgeY),
+      };
       if (contains(bridge, x, y)) return hoveredPlay;
     }
   }
-  const worldX = (x - view.x) / view.scale, worldY = (y - view.y) / view.scale;
+  const worldX = (x - view.x) / view.scale,
+    worldY = (y - view.y) / view.scale;
   const asset = assets.findLast(item => playablePart(item) && contains(item.well ?? item, worldX, worldY));
   if (asset) return { asset, part: playablePart(asset) };
 }
@@ -791,8 +955,10 @@ function playHoverAt(x, y) {
 function updateFramePlay() {
   const next = new Map();
   let toolbars;
-  const visibleToolbars = () => toolbars ??= [...document.querySelectorAll('.floating[role="toolbar"]:not([hidden])')]
-    .map(element => element.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+  const visibleToolbars = () =>
+    (toolbars ??= [...document.querySelectorAll('.floating[role="toolbar"]:not([hidden])')]
+      .map(element => element.getBoundingClientRect())
+      .filter(rect => rect.width && rect.height));
   function add(asset, part) {
     if (!part || !playableFrames.get(asset?.path)?.has(part.name)) return;
     const position = canvasPlayPosition(asset, part, visibleToolbars);
@@ -801,7 +967,10 @@ function updateFramePlay() {
   if (frameFilter === 'all' && !tokenManifest && !inspection && !commentUI?.active()) {
     add(hoveredPlay?.asset, hoveredPlay?.part);
     const item = currentItem();
-    add(item, item?.parts.find(p => p.id === selectedForm));
+    add(
+      item,
+      item?.parts.find(p => p.id === selectedForm),
+    );
     const focused = [...floatingPlays.values()].find(entry => entry.button === document.activeElement);
     if (focused) {
       const asset = assets.find(item => item.id === focused.asset.id);
@@ -834,69 +1003,134 @@ function setMotionProjection(projection) {
   for (const [source, names] of Object.entries(projection ?? {})) playableFrames.set(source, new Set(names));
 }
 function selection() {
-  hoveredElement=null;
+  hoveredElement = null;
   if (!selected) inspector = false;
   syncSelectionURL();
-  renderNav(); updateChrome();
+  renderNav();
+  updateChrome();
   $('#back').disabled = !history.length && !onlyFrame && !['group', 'asset'].includes(scopeKind(initializedScope));
-  const host=currentItem(), part=host?.parts.find(p=>p.id===selectedForm);
-  const owner=selectedElement?.owner;
-  const hasExport=!!owner?.export;
-  const a=hasExport ? manifest?.assets.find(a=>a.path===owner.source) ?? manifest?.extraAssets?.find(a=>a.path===owner.source) ?? {path:owner.source,parts:[]} : host;
-  if(a) {
-    const isComponent = a.sourceComponent ?? a.component ?? manifest?.assets.find(x => x.path === a.path)?.component ?? a.path?.startsWith('components/');
-    $('#source-name').textContent=hasExport ? owner.export : displayName(a);$('#source-path').textContent=a.path;
-    $('#source-path').title=a.path;
-    $('#frame-detail').hidden=!part;
-    $('#frame-name').textContent=part?.name ?? '';
-    const size=selectedElement ?? part;
-    $('#frame-size').textContent=size?`${Math.round(size.width)} × ${Math.round(size.height)}`:'';
-    $('#forms-heading').textContent=hasExport?'Frames using this export':isComponent?'Forms':'Frames';
-    const forms=hasExport?exportFrames(a,owner):a.parts;
-    $('#forms').replaceChildren(...forms.map(p=>{
-      const button=makeRow(isComponent?'component':'app-window',p.name,`${Math.round(p.width)} × ${Math.round(p.height)}`);
-      button.classList.add('frame-row');button.title=p.name;
-      button.dataset.frame=p.name;
-      button.setAttribute('aria-current',String(!hasExport && selectedForm===p.id));
-      button.onclick=()=>inspectForm(a,p);
-      if (p.note) { const row=document.createElement('div');row.append(button);const note=document.createElement('p');note.textContent=p.note;note.className='frame-note';row.append(note);return row; }
-      return button;
-    }));
-    if (!forms.length) {const empty=document.createElement('p');empty.className='relationship-empty';empty.textContent='No matching frames';$('#forms').append(empty)}
+  const host = currentItem(),
+    part = host?.parts.find(p => p.id === selectedForm);
+  const owner = selectedElement?.owner;
+  const hasExport = !!owner?.export;
+  const a = hasExport
+    ? (manifest?.assets.find(a => a.path === owner.source) ??
+      manifest?.extraAssets?.find(a => a.path === owner.source) ?? { path: owner.source, parts: [] })
+    : host;
+  if (a) {
+    const isComponent =
+      a.sourceComponent ??
+      a.component ??
+      manifest?.assets.find(x => x.path === a.path)?.component ??
+      a.path?.startsWith('components/');
+    $('#source-name').textContent = hasExport ? owner.export : displayName(a);
+    $('#source-path').textContent = a.path;
+    $('#source-path').title = a.path;
+    $('#frame-detail').hidden = !part;
+    $('#frame-name').textContent = part?.name ?? '';
+    const size = selectedElement ?? part;
+    $('#frame-size').textContent = size ? `${Math.round(size.width)} × ${Math.round(size.height)}` : '';
+    $('#forms-heading').textContent = hasExport ? 'Frames using this export' : isComponent ? 'Forms' : 'Frames';
+    const forms = hasExport ? exportFrames(a, owner) : a.parts;
+    $('#forms').replaceChildren(
+      ...forms.map(p => {
+        const button = makeRow(
+          isComponent ? 'component' : 'app-window',
+          p.name,
+          `${Math.round(p.width)} × ${Math.round(p.height)}`,
+        );
+        button.classList.add('frame-row');
+        button.title = p.name;
+        button.dataset.frame = p.name;
+        button.setAttribute('aria-current', String(!hasExport && selectedForm === p.id));
+        button.onclick = () => inspectForm(a, p);
+        if (p.note) {
+          const row = document.createElement('div');
+          row.append(button);
+          const note = document.createElement('p');
+          note.textContent = p.note;
+          note.className = 'frame-note';
+          row.append(note);
+          return row;
+        }
+        return button;
+      }),
+    );
+    if (!forms.length) {
+      const empty = document.createElement('p');
+      empty.className = 'relationship-empty';
+      empty.textContent = 'No matching frames';
+      $('#forms').append(empty);
+    }
     renderRelationships(manifest?.relationships ?? {}, a.path, focusRelated);
   }
-  updateOutlines();requestDraw();save();
+  updateOutlines();
+  requestDraw();
+  save();
 }
 function selectSource(a) {
   if (!a) return;
-  const unchanged = !inspection && selected === a.path && selectedId === a.id && selectedForm === null && selectedElement === null && active === a.group;
+  const unchanged =
+    !inspection &&
+    selected === a.path &&
+    selectedId === a.id &&
+    selectedForm === null &&
+    selectedElement === null &&
+    active === a.group;
   if (!(unchanged && sameView(history.at(-1)?.view, view) && history.at(-1)?.scope === initializedScope)) remember();
-  inspection=null;selected=a.path;selectedId=a.id;selectedForm=null;selectedElement=null;active=a.group;expanded.add(active);selection();
+  inspection = null;
+  selected = a.path;
+  selectedId = a.id;
+  selectedForm = null;
+  selectedElement = null;
+  active = a.group;
+  expanded.add(active);
+  selection();
 }
-function selectFrame(a,p,element=null) {
+function selectFrame(a, p, element = null) {
   if (!a || !p) return;
   const nextElement = element ? { ...element, owner: elementOwner(element, a.path) } : null;
-  const unchanged = selected === a.path && selectedId === a.id && selectedForm === p.id && active === a.group &&
+  const unchanged =
+    selected === a.path &&
+    selectedId === a.id &&
+    selectedForm === p.id &&
+    active === a.group &&
     (selectedElement?.id ?? null) === (nextElement?.id ?? null) &&
     (selectedElement?.owner?.source ?? null) === (nextElement?.owner?.source ?? null) &&
     (selectedElement?.owner?.export ?? null) === (nextElement?.owner?.export ?? null);
   if (!(unchanged && sameView(history.at(-1)?.view, view) && history.at(-1)?.scope === initializedScope)) remember();
-  selected=a.path;selectedId=a.id;selectedForm=p.id;active=a.group;selectedElement=nextElement;
-  expanded.add(active);selection();
+  selected = a.path;
+  selectedId = a.id;
+  selectedForm = p.id;
+  active = a.group;
+  selectedElement = nextElement;
+  expanded.add(active);
+  selection();
 }
-function clearSelection() { selected=null;selectedId=null;selectedForm=null;selectedElement=null;inspection=null;selection(); }
+function clearSelection() {
+  selected = null;
+  selectedId = null;
+  selectedForm = null;
+  selectedElement = null;
+  inspection = null;
+  selection();
+}
 function selectedBox() {
-  const a=currentItem(),p=a?.parts.find(p=>p.id===selectedForm);
+  const a = currentItem(),
+    p = a?.parts.find(p => p.id === selectedForm);
   if (!p) return null;
-  const box=frameBox(a,p);
-  return selectedElement?{...selectedElement,x:box.x+selectedElement.x,y:box.y+selectedElement.y}:box;
+  const box = frameBox(a, p);
+  return selectedElement ? { ...selectedElement, x: box.x + selectedElement.x, y: box.y + selectedElement.y } : box;
 }
 function copyToClipboard(text) {
   navigator.clipboard.writeText(text).catch(e => error(e.message));
 }
 const contextMenu = createContextMenu($('#context-menu'), {
   viewport,
-  onOverlayChange: () => { hideTooltip(); requestDraw(true, false); },
+  onOverlayChange: () => {
+    hideTooltip();
+    requestDraw(true, false);
+  },
 });
 const boardPoint = (x, y) => {
   const rect = viewport.getBoundingClientRect();
@@ -904,8 +1138,12 @@ const boardPoint = (x, y) => {
 };
 function asScreen(box) {
   const rect = viewport.getBoundingClientRect();
-  return { x: rect.left + view.x + box.x * view.scale, y: rect.top + view.y + box.y * view.scale,
-    width: box.width * view.scale, height: box.height * view.scale };
+  return {
+    x: rect.left + view.x + box.x * view.scale,
+    y: rect.top + view.y + box.y * view.scale,
+    width: box.width * view.scale,
+    height: box.height * view.scale,
+  };
 }
 const sourcePrefix = () => catalog?.sourcePrefix ?? manifest?.sourcePrefix ?? '';
 const projectSource = source => {
@@ -913,7 +1151,8 @@ const projectSource = source => {
   const prefix = sourcePrefix();
   return !prefix || source.startsWith(prefix + '/') ? source : prefix + '/' + source;
 };
-const designSource = source => sourcePrefix() && source.startsWith(sourcePrefix() + '/') ? source.slice(sourcePrefix().length + 1) : source;
+const designSource = source =>
+  sourcePrefix() && source.startsWith(sourcePrefix() + '/') ? source.slice(sourcePrefix().length + 1) : source;
 const commentable = source => !source?.endsWith('.mmd');
 const sectionBox = (board, block) => ({ x: board.x + block.x, y: board.y + block.y, width: block.w, height: block.h });
 const boardGroup = (thread, board) => board.layer === thread.anchor.layer && board.title === thread.anchor.chapter;
@@ -922,11 +1161,16 @@ let commentCatalogRun, commentCatalogLoaded;
 function refreshCommentCatalog() {
   if (commentCatalogRun) return commentCatalogRun;
   const catalog = manifest?.scope === 'all' ? Promise.resolve(manifest) : api('manifest');
-  commentCatalogRun = catalog.then(data => {
-    commentBoards = groupAssets(data);
-    commentCatalogLoaded = true;
-    commentUI.render();
-  }).catch(() => {}).finally(() => { commentCatalogRun = null; });
+  commentCatalogRun = catalog
+    .then(data => {
+      commentBoards = groupAssets(data);
+      commentCatalogLoaded = true;
+      commentUI.render();
+    })
+    .catch(() => {})
+    .finally(() => {
+      commentCatalogRun = null;
+    });
   return commentCatalogRun;
 }
 const commentOwner = (element, fallback) => {
@@ -948,23 +1192,47 @@ function targetOnBoard(x, y, deepest, point = boardPoint(x, y)) {
   const frameBounds = part ? frameBox(hit.asset, part) : null;
   const elementHit = part?.elements?.findLast(element => contains(element, wx - frameBounds.x, wy - frameBounds.y));
   const element = commentElement(part?.elements, elementHit, deepest);
-  const box = element ? { ...element, x: frameBounds.x + element.x, y: frameBounds.y + element.y }
-    : frameBounds ?? (block ? sectionBox(group, block) : group);
-  return { ...placeComment({ source: path ? projectSource(path) : null, frame: part?.name, layer: group.layer,
-    chapter: group.title, box, frameBox: frameBounds, element, owner: commentOwner(element, path),
-    label: path ? commentLabel(path, part?.name) : `${group.layer} / ${group.title}` }, point),
-    x, y, box: asScreen(box) };
+  const box = element
+    ? { ...element, x: frameBounds.x + element.x, y: frameBounds.y + element.y }
+    : (frameBounds ?? (block ? sectionBox(group, block) : group));
+  return {
+    ...placeComment(
+      {
+        source: path ? projectSource(path) : null,
+        frame: part?.name,
+        layer: group.layer,
+        chapter: group.title,
+        box,
+        frameBox: frameBounds,
+        element,
+        owner: commentOwner(element, path),
+        label: path ? commentLabel(path, part?.name) : `${group.layer} / ${group.title}`,
+      },
+      point,
+    ),
+    x,
+    y,
+    box: asScreen(box),
+  };
 }
 function boardAttachment(thread) {
   const { source, frame: frameName } = thread.anchor;
   const path = source && designSource(source);
-  const board = groups.find(group => path ? group.blocks?.some(block => block.asset === path) : boardGroup(thread, group));
+  const board = groups.find(group =>
+    path ? group.blocks?.some(block => block.asset === path) : boardGroup(thread, group),
+  );
   if (!board) return null;
   const block = board.blocks?.find(block => block.asset === path);
-  const item = (inspection ? [inspection] : assets).find(asset => asset.path === path && asset.shown[0]?.name === frameName);
+  const item = (inspection ? [inspection] : assets).find(
+    asset => asset.path === path && asset.shown[0]?.name === frameName,
+  );
   const part = item?.parts.find(part => part.name === frameName);
-  const attached = attachComment(thread, { chapter: board, source: block && sectionBox(board, block),
-    frame: part && frameBox(item, part), elements: part?.elements });
+  const attached = attachComment(thread, {
+    chapter: board,
+    source: block && sectionBox(board, block),
+    frame: part && frameBox(item, part),
+    elements: part?.elements,
+  });
   return attached && { ...attached, chapter: board.title, layer: board.layer };
 }
 
@@ -980,7 +1248,11 @@ function focusBoardComment(thread) {
   if (!contains(target, point.x, point.y)) return false;
   if (thread.anchor.kind === 'element' && !point.changed) {
     const scale = view.scale;
-    commit({ scale, x: cameraArea().x + cameraArea().width / 2 - point.x * scale, y: cameraArea().y + cameraArea().height / 2 - point.y * scale });
+    commit({
+      scale,
+      x: cameraArea().x + cameraArea().width / 2 - point.x * scale,
+      y: cameraArea().y + cameraArea().height / 2 - point.y * scale,
+    });
   } else frame(target, 48);
   return true;
 }
@@ -992,27 +1264,41 @@ async function navigateComment(thread) {
   if (scopeRequest === next && !manifest?.loading) return false;
   if (scopeRequest !== next) changeScope(next);
   commentNavigation?.resolve(false);
-  return new Promise(resolve => { commentNavigation = { thread, scope: next, resolve }; });
+  return new Promise(resolve => {
+    commentNavigation = { thread, scope: next, resolve };
+  });
 }
 function commentBoardOrder(thread) {
   const { source, frame: frameName } = thread.anchor;
   const path = source && designSource(source);
   const boards = commentBoards.length ? commentBoards : groups;
-  const board = boards.findIndex(group => path ? group.assets?.some(asset => asset.path === path) : boardGroup(thread, group));
+  const board = boards.findIndex(group =>
+    path ? group.assets?.some(asset => asset.path === path) : boardGroup(thread, group),
+  );
   if (board < 0) return Number.MAX_SAFE_INTEGER;
   const block = boards[board].assets?.findIndex(asset => asset.path === path) ?? -1;
-  const frameIndex = manifest?.assets.find(asset => asset.path === path)?.parts?.findIndex(part => part.name === frameName) ?? -1;
+  const frameIndex =
+    manifest?.assets.find(asset => asset.path === path)?.parts?.findIndex(part => part.name === frameName) ?? -1;
   return board * 1_000_000 + (block + 1) * 1_000 + frameIndex + 1;
 }
 function commentBoardPlace(thread) {
   const path = thread.anchor.source && designSource(thread.anchor.source);
-  const board = commentBoards.find(group => path ? group.assets.some(asset => asset.path === path) : boardGroup(thread, group));
+  const board = commentBoards.find(group =>
+    path ? group.assets.some(asset => asset.path === path) : boardGroup(thread, group),
+  );
   return board ? { layer: board.layer, chapter: board.title } : { changed: commentBoards.length > 0 };
 }
 commentUI = createComments({
-  toolButton: $('#comment-tool'), panelButton: $('#comments-toggle'), panel: $('#comments-panel'), layer: $('#comment-layer'),
+  toolButton: $('#comment-tool'),
+  panelButton: $('#comments-toggle'),
+  panel: $('#comments-panel'),
+  layer: $('#comment-layer'),
   hitTest: targetOnBoard,
-  locate: locateComment, navigate: navigateComment, boardOrder: commentBoardOrder, boardPlace: commentBoardPlace, request: api,
+  locate: locateComment,
+  navigate: navigateComment,
+  boardOrder: commentBoardOrder,
+  boardPlace: commentBoardPlace,
+  request: api,
   onPanelToggle: open => {
     if (open && inspector) {
       inspector = false;
@@ -1034,31 +1320,53 @@ function updateOutlines() {
   viewport.dataset.hoverHit = String(!!hoveredElement && !commentUI.active());
   commentUI.reposition();
   updateFramePlay();
-  const hover=hoveredElement,origin=hover?.part?frameBox(hover.asset,hover.part):null;
-  const hoverBox=hover?.element?{...hover.element,x:origin.x+hover.element.x,y:origin.y+hover.element.y}:origin;
-  for (const [id,box] of [['selection-outline',selectedBox() ?? (selected ? currentItem() : null)],['hover-outline',hoverBox]]) {
-    const el=$('#'+id);el.hidden=!box || moving;
-    if (box) Object.assign(el.style,{left:`${view.x+box.x*view.scale}px`,top:`${view.y+box.y*view.scale}px`,width:`${box.width*view.scale}px`,height:`${box.height*view.scale}px`});
+  const hover = hoveredElement,
+    origin = hover?.part ? frameBox(hover.asset, hover.part) : null;
+  const hoverBox = hover?.element
+    ? { ...hover.element, x: origin.x + hover.element.x, y: origin.y + hover.element.y }
+    : origin;
+  for (const [id, box] of [
+    ['selection-outline', selectedBox() ?? (selected ? currentItem() : null)],
+    ['hover-outline', hoverBox],
+  ]) {
+    const el = $('#' + id);
+    el.hidden = !box || moving;
+    if (box)
+      Object.assign(el.style, {
+        left: `${view.x + box.x * view.scale}px`,
+        top: `${view.y + box.y * view.scale}px`,
+        width: `${box.width * view.scale}px`,
+        height: `${box.height * view.scale}px`,
+      });
   }
 }
 
 function cameraArea() {
-  return fitArea(width,height,false,false);
+  return fitArea(width, height, false, false);
 }
 function fitWorld(area, data) {
-  if (scopeKind(data?.scope) !== 'asset' || !assets.length) return fitView(world,area);
-  const x=Math.min(...assets.map(a=>a.x)), y=Math.min(...assets.map(a=>a.y));
-  const box={x,y,width:Math.max(...assets.map(a=>a.x+a.width))-x,height:Math.max(...assets.map(a=>a.y+a.height))-y};
-  const fit=fitView(box,area,24);
-  return fit.scale <= 1 ? fit : {scale:1,x:area.x+(area.width-box.width)/2-x,y:area.y+(area.height-box.height)/2-y};
+  if (scopeKind(data?.scope) !== 'asset' || !assets.length) return fitView(world, area);
+  const x = Math.min(...assets.map(a => a.x)),
+    y = Math.min(...assets.map(a => a.y));
+  const box = {
+    x,
+    y,
+    width: Math.max(...assets.map(a => a.x + a.width)) - x,
+    height: Math.max(...assets.map(a => a.y + a.height)) - y,
+  };
+  const fit = fitView(box, area, 24);
+  return fit.scale <= 1
+    ? fit
+    : { scale: 1, x: area.x + (area.width - box.width) / 2 - x, y: area.y + (area.height - box.height) / 2 - y };
 }
 function frame(box, padding = 0) {
-  const target=box===world?'all':groups.includes(box)?'group':'selection';
-  for(const name of ['all','group','selection']) $("#zoom-fit-"+name).setAttribute('aria-current',String(name===target));
+  const target = box === world ? 'all' : groups.includes(box) ? 'group' : 'selection';
+  for (const name of ['all', 'group', 'selection'])
+    $('#zoom-fit-' + name).setAttribute('aria-current', String(name === target));
   clearTimeout(idleTimer);
   moving = false;
   window.__adg.ready = false;
-  view = box===world ? fitWorld(cameraArea(),manifest) : fitView(box, cameraArea(), padding);
+  view = box === world ? fitWorld(cameraArea(), manifest) : fitView(box, cameraArea(), padding);
   requestDraw();
   save();
 }
@@ -1070,7 +1378,9 @@ function fit() {
   remember();
   inspection = null;
   selected = null;
-  selectedId = null;selectedForm=null;selectedElement=null;
+  selectedId = null;
+  selectedForm = null;
+  selectedElement = null;
   active = null;
   selection();
   frame(world);
@@ -1078,18 +1388,20 @@ function fit() {
 function focusAsset(a) {
   if (!a) return;
   selectSource(a);
-  frame(a,24);
+  frame(a, 24);
 }
-function inspectForm(a,p,minScale=0) {
+function inspectForm(a, p, minScale = 0) {
   if (!a || !p) return;
-  const item=assets.find(item=>item.path===a.path && (item.component || item.shown[0].id===p.id));
+  const item = assets.find(item => item.path === a.path && (item.component || item.shown[0].id === p.id));
   if (!item) {
     if (initializedScope !== 'all') {
       changeScope(`asset:${a.path}`, { target: { path: a.path, form: p.name } });
     }
     return;
   }
-  inspection=null;selectFrame(item,p);frame(frameBox(item,p),24);
+  inspection = null;
+  selectFrame(item, p);
+  frame(frameBox(item, p), 24);
   if (minScale && view.scale < minScale) zoom(minScale);
 }
 
@@ -1130,16 +1442,21 @@ async function drawCardPreview({ asset, part }, canvas) {
     canvas.dataset.preview = 'unavailable';
     canvas.after(boardElement('span', 'view-board-status', 'Preview unavailable'));
   };
-  const theme = effectiveTheme, generation = viewGeneration;
+  const theme = effectiveTheme,
+    generation = viewGeneration;
   if (part.id === undefined) {
     try {
       const saved = asset.metadata?.[theme] ?? metadataCache.get(sourceKey(asset, theme));
-      const measured = saved ? decorateMetadata(asset, saved)
-        : await readSourceMetadata(asset, theme) ?? await sourceFor(asset, theme);
+      const measured = saved
+        ? decorateMetadata(asset, saved)
+        : ((await readSourceMetadata(asset, theme)) ?? (await sourceFor(asset, theme)));
       if (generation !== viewGeneration || !canvas.isConnected) return;
       metadataCache.set(sourceKey(measured, theme), measuredMetadata(measured));
       part = measured.parts.find(candidate => candidate.name === part.name);
-      if (!part) { unavailable(); return; }
+      if (!part) {
+        unavailable();
+        return;
+      }
       asset = { ...measured, previewCrop: blockForAsset(measured).previewCrop ?? specimenPaintCrop(measured, part) };
     } catch {
       if (canvas.isConnected) unavailable();
@@ -1162,9 +1479,21 @@ async function drawCardPreview({ asset, part }, canvas) {
   canvas.style.width = canvas.width / 2 + 'px';
   canvas.style.height = canvas.height / 2 + 'px';
   canvas.style.aspectRatio = part.width + ' / ' + part.height;
-  const sx = entry.image.width / crop.width, sy = entry.image.height / crop.height;
-  canvas.getContext('2d').drawImage(entry.image, (part.x - crop.x) * sx, (part.y - crop.y) * sy,
-    part.width * sx, part.height * sy, 0, 0, canvas.width, canvas.height);
+  const sx = entry.image.width / crop.width,
+    sy = entry.image.height / crop.height;
+  canvas
+    .getContext('2d')
+    .drawImage(
+      entry.image,
+      (part.x - crop.x) * sx,
+      (part.y - crop.y) * sy,
+      part.width * sx,
+      part.height * sy,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
   canvas.dataset.preview = 'ready';
   previews.evictPending();
 }
@@ -1185,78 +1514,138 @@ function draw() {
     window.__adg.ready = true;
     window.__adg.revision = tokenManifest.revision;
     if (fixtureState) document.documentElement.dataset.fixtureReady = fixtureState.name;
-    endDrawing?.(); return;
+    endDrawing?.();
+    return;
   }
   if (tokenManifest) {
     boardLayer.camera(view, false);
     const percentage = `${Math.round(view.scale * 100)}%`;
-    zoomValue.textContent = percentage; zoomOutput.value = percentage;
+    zoomValue.textContent = percentage;
+    zoomOutput.value = percentage;
     window.__adg.ready = tokenHeight > 0;
     window.__adg.revision = tokenManifest.revision;
-    if (fixtureState && window.__adg.ready) document.documentElement.dataset.fixtureReady=fixtureState.name;
+    if (fixtureState && window.__adg.ready) document.documentElement.dataset.fixtureReady = fixtureState.name;
     drawMap();
-    endDrawing?.(); return;
+    endDrawing?.();
+    return;
   }
-  const displayed = manifest?.renderTheme === effectiveTheme ? inspection ? [inspection] : assets : [];
+  const displayed = manifest?.renderTheme === effectiveTheme ? (inspection ? [inspection] : assets) : [];
   const { drawingReady, drawingCount, drawingMargin } = painter.draw({
-    view, width, height, dpr, moving, loading: manifest?.loading, displayed, inspection, groups, palette,
-    readBoardPalette: () => boardLayer.palette(), visible, ensureImage,
+    view,
+    width,
+    height,
+    dpr,
+    moving,
+    loading: manifest?.loading,
+    displayed,
+    inspection,
+    groups,
+    palette,
+    readBoardPalette: () => boardLayer.palette(),
+    visible,
+    ensureImage,
   });
   updateOutlines();
   boardLayer.camera(view, !!inspection || !!tokenManifest);
   const percentage = `${Math.round(view.scale * 100)}%`;
   if (zoomValue.textContent !== percentage) zoomValue.textContent = percentage;
   if (zoomOutput.value !== percentage) zoomOutput.value = percentage;
-  window.__adg.ready = !!manifest && !manifest.loading && manifest.renderTheme === effectiveTheme && drawingReady === drawingCount && !moving && !arranger.pending;
+  window.__adg.ready =
+    !!manifest &&
+    !manifest.loading &&
+    manifest.renderTheme === effectiveTheme &&
+    drawingReady === drawingCount &&
+    !moving &&
+    !arranger.pending;
   if (window.__adg.ready && manifest?.directory) void recordVisit(manifest.directory);
-  if(fixtureState && fixtureApplied && window.__adg.ready) document.documentElement.dataset.fixtureReady=fixtureState.name;
+  if (fixtureState && fixtureApplied && window.__adg.ready)
+    document.documentElement.dataset.fixtureReady = fixtureState.name;
   window.__adg.revision = manifest?.revision;
-  window.__adg.visibleReady = drawingReady; window.__adg.visibleCount = drawingCount;
-  if (window.__adg.ready && drawingCount > 0) globalThis.__adgTiming?.paint('visible-ready', {count:drawingCount});
+  window.__adg.visibleReady = drawingReady;
+  window.__adg.visibleCount = drawingCount;
+  if (window.__adg.ready && drawingCount > 0) globalThis.__adgTiming?.paint('visible-ready', { count: drawingCount });
   drawMap();
   pump();
   previews.evictAround(displayed, drawingMargin);
   endDrawing?.();
 }
-function backgroundColor() { return backgroundChoice === 'theme' ? palette.canvas : backgroundColors[backgroundChoice]; }
+function backgroundColor() {
+  return backgroundChoice === 'theme' ? palette.canvas : backgroundColors[backgroundChoice];
+}
 
 function mapGeometry() {
-  const scale=Math.min(168/world.width,100/world.height);
-  return {scale,x:(200-world.width*scale)/2,y:(132-world.height*scale)/2};
+  const scale = Math.min(168 / world.width, 100 / world.height);
+  return { scale, x: (200 - world.width * scale) / 2, y: (132 - world.height * scale) / 2 };
 }
 function drawMap() {
-  const map=$("#minimap");if(map.hidden)return;
-  if(map.width!==200*dpr||map.height!==132*dpr){map.width=200*dpr;map.height=132*dpr}
-  const c=map.getContext('2d'),{scale:s,x,y}=mapGeometry();c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,200,132);
+  const map = $('#minimap');
+  if (map.hidden) return;
+  if (map.width !== 200 * dpr || map.height !== 132 * dpr) {
+    map.width = 200 * dpr;
+    map.height = 132 * dpr;
+  }
+  const c = map.getContext('2d'),
+    { scale: s, x, y } = mapGeometry();
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, 200, 132);
   const boxes = tokenManifest
     ? [{ x: 0, y: 0, width: world.width, height: world.height }]
     : manifest?.scope === 'all' && manifest.tokenBoard && tokenHeight
       ? [{ x: 0, y: 0, width: manifest.tokenBoard.width, height: tokenHeight }, ...groups]
       : groups;
-  for(const g of boxes){c.fillStyle=palette['surface-section'];c.strokeStyle=palette.border;c.beginPath();c.roundRect(x+g.x*s,y+g.y*s,g.width*s,g.height*s,4);c.fill();c.stroke()}
-  c.strokeStyle=palette.accent;c.lineWidth=1;
-  const area=cameraArea();
-  c.strokeRect(x+(area.x-view.x)/view.scale*s,y+(area.y-view.y)/view.scale*s,Math.max(6,area.width/view.scale*s),Math.max(6,area.height/view.scale*s));
+  for (const g of boxes) {
+    c.fillStyle = palette['surface-section'];
+    c.strokeStyle = palette.border;
+    c.beginPath();
+    c.roundRect(x + g.x * s, y + g.y * s, g.width * s, g.height * s, 4);
+    c.fill();
+    c.stroke();
+  }
+  c.strokeStyle = palette.accent;
+  c.lineWidth = 1;
+  const area = cameraArea();
+  c.strokeRect(
+    x + ((area.x - view.x) / view.scale) * s,
+    y + ((area.y - view.y) / view.scale) * s,
+    Math.max(6, (area.width / view.scale) * s),
+    Math.max(6, (area.height / view.scale) * s),
+  );
 }
 
 function applyTheme() {
   window.__adg.ready = false;
-  effectiveTheme =
-    theme === "system" ? (media.matches ? "dark" : "light") : theme;
+  effectiveTheme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
   document.documentElement.dataset.themePreference = theme;
   document.documentElement.dataset.theme = effectiveTheme;
   document.documentElement.style.colorScheme = effectiveTheme;
   const css = getComputedStyle(document.documentElement);
   palette = Object.fromEntries(
-    ["canvas", "surface", "surface-section", "surface-sunken", "text", "text-secondary", "text-tertiary", "accent", "border", "dot", "font-ui", "text-caption", "text-meta", "text-section"].map(
-      (k) => [k, css.getPropertyValue("--" + k).trim()],
-    ),
+    [
+      'canvas',
+      'surface',
+      'surface-section',
+      'surface-sunken',
+      'text',
+      'text-secondary',
+      'text-tertiary',
+      'accent',
+      'border',
+      'dot',
+      'font-ui',
+      'text-caption',
+      'text-meta',
+      'text-section',
+    ].map(k => [k, css.getPropertyValue('--' + k).trim()]),
   );
-  palette.raised = css.getPropertyValue("--surface-sunken").trim();
-  palette.muted = css.getPropertyValue("--text-secondary").trim();
+  palette.raised = css.getPropertyValue('--surface-sunken').trim();
+  palette.muted = css.getPropertyValue('--text-secondary').trim();
   for (const sheet of document.styleSheets) {
     let rules;
-    try { rules = sheet.cssRules; } catch { continue; }
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
     for (const rule of rules ?? []) {
       if (rule.selectorText === ':root' && rule.style.getPropertyValue('--canvas')) {
         backgroundColors.light = rule.style.getPropertyValue('--canvas').trim();
@@ -1266,11 +1655,11 @@ function applyTheme() {
       }
     }
   }
-  backgroundColors.neutral=`color-mix(in srgb, ${backgroundColors.light} 50%, ${backgroundColors.dark})`;
+  backgroundColors.neutral = `color-mix(in srgb, ${backgroundColors.light} 50%, ${backgroundColors.dark})`;
   updateChoices();
   requestDraw();
 }
-for (const b of $("#themes").children)
+for (const b of $('#themes').children)
   b.onclick = () => {
     theme = b.dataset.theme;
     writeStoredTheme(theme);
@@ -1278,12 +1667,12 @@ for (const b of $("#themes").children)
     void refresh(true);
     save();
   };
-media.addEventListener("change", () => {
-  if (theme !== "system") return;
+media.addEventListener('change', () => {
+  if (theme !== 'system') return;
   applyTheme();
   void refresh(true);
 });
-window.addEventListener("storage", event => {
+window.addEventListener('storage', event => {
   if (event.key !== 'adg-theme' || fixtureState) return;
   const next = readStoredTheme() ?? 'system';
   if (next === theme) return;
@@ -1293,15 +1682,14 @@ window.addEventListener("storage", event => {
   save();
 });
 viewport.addEventListener(
-  "wheel",
-  (e) => {
+  'wheel',
+  e => {
     e.preventDefault();
     const r = viewport.getBoundingClientRect(),
       unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1;
     if (e.ctrlKey || e.metaKey)
       zoom(
-        view.scale *
-          Math.exp(-Math.max(-300, Math.min(300, e.deltaY * unit)) * 0.008),
+        view.scale * Math.exp(-Math.max(-300, Math.min(300, e.deltaY * unit)) * 0.008),
         e.clientX - r.left,
         e.clientY - r.top,
       );
@@ -1314,17 +1702,16 @@ viewport.addEventListener(
   },
   { passive: false },
 );
-viewport.addEventListener("pointerdown", (e) => {
+viewport.addEventListener('pointerdown', e => {
   if (e.button !== 0 && e.button !== 1) return;
   e.preventDefault();
   viewport.focus({ preventScroll: true });
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 1)
-    gesture = { x: e.clientX, y: e.clientY, button: e.button, moved: false };
+  if (pointers.size === 1) gesture = { x: e.clientX, y: e.clientY, button: e.button, moved: false };
   else gesture.moved = true;
   viewport.setPointerCapture(e.pointerId);
 });
-viewport.addEventListener("pointermove", (e) => {
+viewport.addEventListener('pointermove', e => {
   const old = pointers.get(e.pointerId);
   if (!old) {
     if (commentUI.active()) {
@@ -1334,16 +1721,24 @@ viewport.addEventListener("pointermove", (e) => {
       return;
     }
     if (e.target.closest('.frame-play')) return;
-    const rect = viewport.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
-    hoveredElement = hitSelection(inspection ? [inspection] : assets, (x - view.x) / view.scale, (y - view.y) / view.scale);
+    const rect = viewport.getBoundingClientRect(),
+      x = e.clientX - rect.left,
+      y = e.clientY - rect.top;
+    hoveredElement = hitSelection(
+      inspection ? [inspection] : assets,
+      (x - view.x) / view.scale,
+      (y - view.y) / view.scale,
+    );
     hoveredPlay = playHoverAt(x, y);
-    updateOutlines();return;
+    updateOutlines();
+    return;
   }
-  hoveredElement=hoveredPlay=null;commentUI.hover();updateOutlines();
+  hoveredElement = hoveredPlay = null;
+  commentUI.hover();
+  updateOutlines();
   const before = [...pointers.values()];
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 4)
-    gesture.moved = true;
+  if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 4) gesture.moved = true;
   if (pointers.size === 1)
     commit({
       ...view,
@@ -1352,7 +1747,7 @@ viewport.addEventListener("pointermove", (e) => {
     });
   else if (pointers.size === 2) {
     const after = [...pointers.values()],
-      distance = (p) => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y),
+      distance = p => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y),
       d = distance(before);
     if (d < 1) return;
     const rect = viewport.getBoundingClientRect(),
@@ -1368,102 +1763,128 @@ viewport.addEventListener("pointermove", (e) => {
     });
   }
 });
-viewport.addEventListener('pointerleave',()=>{hoveredElement=hoveredPlay=null;commentUI.hover();updateOutlines()});
+viewport.addEventListener('pointerleave', () => {
+  hoveredElement = hoveredPlay = null;
+  commentUI.hover();
+  updateOutlines();
+});
 function up(e) {
   if (!pointers.delete(e.pointerId)) return;
-  if (e.type === "pointerup" && !gesture.moved && gesture.button === 0) {
+  if (e.type === 'pointerup' && !gesture.moved && gesture.button === 0) {
     const rect = viewport.getBoundingClientRect(),
       x = (e.clientX - rect.left - view.x) / view.scale,
       y = (e.clientY - rect.top - view.y) / view.scale;
-    const hit=hitSelection(inspection?[inspection]:assets,x,y);
+    const hit = hitSelection(inspection ? [inspection] : assets, x, y);
     if (commentUI.active()) commentUI.click(e.clientX, e.clientY, e.altKey);
     else {
       commentUI?.dismiss?.();
-      if(hit?.part) selectFrame(hit.asset,hit.part,hit.element);
-      else if(hit) selectSource(hit.asset);
+      if (hit?.part) selectFrame(hit.asset, hit.part, hit.element);
+      else if (hit) selectSource(hit.asset);
       else clearSelection();
     }
   }
-  if (viewport.hasPointerCapture(e.pointerId))
-    viewport.releasePointerCapture(e.pointerId);
+  if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId);
   if (!pointers.size && gesture.moved) requestDraw();
 }
-for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-  viewport.addEventListener(event, up);
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) viewport.addEventListener(event, up);
 function openSelectionContextMenu({ worldPoint = null, screenX, screenY, deepest, returnFocus = viewport }) {
-  const a = currentItem(), p = a?.parts.find(part => part.id === selectedForm), el = selectedElement;
+  const a = currentItem(),
+    p = a?.parts.find(part => part.id === selectedForm),
+    el = selectedElement;
   const placement = targetOnBoard(screenX, screenY, deepest, worldPoint ?? undefined);
-  const comment = placement && placement.anchor.kind !== 'chapter' ? [{ label: 'Comment', action: () => commentUI.place(placement) }] : [];
+  const comment =
+    placement && placement.anchor.kind !== 'chapter'
+      ? [{ label: 'Comment', action: () => commentUI.place(placement) }]
+      : [];
   if (a && p && el) {
     const owner = elementOwner(el, a.path);
-    contextMenu.open([
-      ...comment,
-      {
-        label: 'Copy element reference',
-        action: () => copyToClipboard(`source=${projectSource(a.path)} export=${owner?.export ? (owner.source === a.path ? owner.export : `${projectSource(owner.source)}#${owner.export}`) : 'none'} frame=${JSON.stringify(p.name)} element=${el.id}`),
-      },
-      {
-        label: 'Show in Inspector',
-        action: () => {
-          inspector = true;
-          commentUI?.closePanel?.();
-          selection();
-          $('#copy-path')?.focus({ preventScroll: true });
+    contextMenu.open(
+      [
+        ...comment,
+        {
+          label: 'Copy element reference',
+          action: () =>
+            copyToClipboard(
+              `source=${projectSource(a.path)} export=${owner?.export ? (owner.source === a.path ? owner.export : `${projectSource(owner.source)}#${owner.export}`) : 'none'} frame=${JSON.stringify(p.name)} element=${el.id}`,
+            ),
         },
-      },
-      {
-        label: 'Select owning component',
-        disabled: !owner?.export,
-        action: async () => {
-          inspector = true;
-          commentUI?.closePanel?.();
-          if (owner?.source && !manifest?.assets.some(item => item.path === owner.source) && !manifest?.extraAssets?.some(item => item.path === owner.source)) {
-            try {
-              const loaded = await sourceFor({ path: owner.source, version: manifest?.revision ?? 0 }, effectiveTheme);
-              if (manifest) manifest.extraAssets = [...(manifest.extraAssets ?? []), loaded];
-            } catch {}
-          }
-          selection();
-          $('#forms-heading')?.scrollIntoView({ block: 'nearest' });
-          ($('#forms button') ?? $('#copy-path'))?.focus({ preventScroll: true });
+        {
+          label: 'Show in Inspector',
+          action: () => {
+            inspector = true;
+            commentUI?.closePanel?.();
+            selection();
+            $('#copy-path')?.focus({ preventScroll: true });
+          },
         },
-      },
-      {
-        label: 'Show usages',
-        action: () => {
-          inspector = true;
-          commentUI?.closePanel?.();
-          selection();
-          $('#used-by-heading')?.scrollIntoView({ block: 'nearest' });
-          ($('#used-by button') ?? $('#copy-path'))?.focus({ preventScroll: true });
+        {
+          label: 'Select owning component',
+          disabled: !owner?.export,
+          action: async () => {
+            inspector = true;
+            commentUI?.closePanel?.();
+            if (
+              owner?.source &&
+              !manifest?.assets.some(item => item.path === owner.source) &&
+              !manifest?.extraAssets?.some(item => item.path === owner.source)
+            ) {
+              try {
+                const loaded = await sourceFor(
+                  { path: owner.source, version: manifest?.revision ?? 0 },
+                  effectiveTheme,
+                );
+                if (manifest) manifest.extraAssets = [...(manifest.extraAssets ?? []), loaded];
+              } catch {}
+            }
+            selection();
+            $('#forms-heading')?.scrollIntoView({ block: 'nearest' });
+            ($('#forms button') ?? $('#copy-path'))?.focus({ preventScroll: true });
+          },
         },
-      },
-    ], { x: screenX, y: screenY, returnFocus });
+        {
+          label: 'Show usages',
+          action: () => {
+            inspector = true;
+            commentUI?.closePanel?.();
+            selection();
+            $('#used-by-heading')?.scrollIntoView({ block: 'nearest' });
+            ($('#used-by button') ?? $('#copy-path'))?.focus({ preventScroll: true });
+          },
+        },
+      ],
+      { x: screenX, y: screenY, returnFocus },
+    );
     return;
   }
   if (a && p) {
-    contextMenu.open([
-      ...comment,
-      { label: 'Copy frame name', action: () => copyToClipboard(p.name) },
-      { label: 'Copy source path', action: () => copyToClipboard(a.path) },
-      {
-        label: 'Show in Inspector',
-        action: () => {
-          inspector = true;
-          commentUI?.closePanel?.();
-          selection();
-          $('#copy-frame')?.focus({ preventScroll: true });
+    contextMenu.open(
+      [
+        ...comment,
+        { label: 'Copy frame name', action: () => copyToClipboard(p.name) },
+        { label: 'Copy source path', action: () => copyToClipboard(a.path) },
+        {
+          label: 'Show in Inspector',
+          action: () => {
+            inspector = true;
+            commentUI?.closePanel?.();
+            selection();
+            $('#copy-frame')?.focus({ preventScroll: true });
+          },
         },
-      },
-      { label: 'Fit frame', action: () => frame(frameBox(a, p), 24) },
-    ], { x: screenX, y: screenY, returnFocus });
+        { label: 'Fit frame', action: () => frame(frameBox(a, p), 24) },
+      ],
+      { x: screenX, y: screenY, returnFocus },
+    );
     return;
   }
-  contextMenu.open([
-    ...comment,
-    { label: 'Fit all', action: () => fit() },
-    { label: 'Arrange current group', action: () => $('#arrange').click() },
-  ], { x: screenX, y: screenY, returnFocus });
+  contextMenu.open(
+    [
+      ...comment,
+      { label: 'Fit all', action: () => fit() },
+      { label: 'Arrange current group', action: () => $('#arrange').click() },
+    ],
+    { x: screenX, y: screenY, returnFocus },
+  );
 }
 viewport.addEventListener('contextmenu', e => {
   if (tokenManifest || !manifest?.directory) return;
@@ -1476,7 +1897,13 @@ viewport.addEventListener('contextmenu', e => {
   if (hit?.part) selectFrame(hit.asset, hit.part, hit.element);
   else if (hit) selectSource(hit.asset);
   else clearSelection();
-  openSelectionContextMenu({ worldPoint: { x: wx, y: wy }, screenX: e.clientX, screenY: e.clientY, deepest: e.altKey, returnFocus: viewport });
+  openSelectionContextMenu({
+    worldPoint: { x: wx, y: wy },
+    screenX: e.clientX,
+    screenY: e.clientY,
+    deepest: e.altKey,
+    returnFocus: viewport,
+  });
 });
 document.addEventListener('keydown', e => {
   if (!(e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) return;
@@ -1487,16 +1914,28 @@ document.addEventListener('keydown', e => {
   const vr = viewport.getBoundingClientRect();
   const sx = box ? vr.left + view.x + (box.x + box.width / 2) * view.scale : vr.left + width / 2;
   const sy = box ? vr.top + view.y + (box.y + box.height / 2) * view.scale : vr.top + height / 2;
-  openSelectionContextMenu({ worldPoint: null, screenX: sx, screenY: sy, returnFocus: activeEl instanceof HTMLElement ? activeEl : viewport });
+  openSelectionContextMenu({
+    worldPoint: null,
+    screenX: sx,
+    screenY: sy,
+    returnFocus: activeEl instanceof HTMLElement ? activeEl : viewport,
+  });
 });
-document.addEventListener("keydown", (e) => {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey ||
-      (tokenManifest && tokenList) ||
-      e.target.matches("input,textarea,select,[contenteditable]") ||
-      document.querySelector("dialog[open], :popover-open")) return;
+document.addEventListener('keydown', e => {
+  if (
+    e.defaultPrevented ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.altKey ||
+    (tokenManifest && tokenList) ||
+    e.target.matches('input,textarea,select,[contenteditable]') ||
+    document.querySelector('dialog[open], :popover-open')
+  )
+    return;
   if (frameFilter !== 'all') return;
   if (!tokenManifest && !e.repeat && e.key.toLowerCase() === 'p') {
-    const item = currentItem(), part = item?.parts.find(p => p.id === selectedForm);
+    const item = currentItem(),
+      part = item?.parts.find(p => p.id === selectedForm);
     if (playableFrames.get(item?.path)?.has(part?.name)) {
       e.preventDefault();
       void startFramePlayer(item.path, part.name, document.activeElement);
@@ -1505,26 +1944,28 @@ document.addEventListener("keydown", (e) => {
   }
   const inPanel = !!e.target.closest('#sidebar, #source, #comments-panel, #scope-tabs, #token-catalog');
   const v = view;
-  if (e.key === "Enter") {
+  if (e.key === 'Enter') {
     if (tokenManifest || inPanel || e.target.closest('button,a,[role="button"]')) return;
-    const a=currentItem(),p=a?.parts.find(p=>p.id===selectedForm);if(p) inspectForm(a,p);else focusAsset(a);
-  }
-  else if (inPanel) return;
-  else if (e.key === "+" || e.key === "=") zoom(v.scale * 1.25);
-  else if (e.key === "-") zoom(v.scale / 1.25);
-  else if (e.key === "0") fit();
-  else if (e.key === "Escape") return;
-  else if (e.key === "1") zoom(1);
-  else if (e.key.startsWith("Arrow"))
+    const a = currentItem(),
+      p = a?.parts.find(p => p.id === selectedForm);
+    if (p) inspectForm(a, p);
+    else focusAsset(a);
+  } else if (inPanel) return;
+  else if (e.key === '+' || e.key === '=') zoom(v.scale * 1.25);
+  else if (e.key === '-') zoom(v.scale / 1.25);
+  else if (e.key === '0') fit();
+  else if (e.key === 'Escape') return;
+  else if (e.key === '1') zoom(1);
+  else if (e.key.startsWith('Arrow'))
     commit({
       ...v,
-      x: v.x + (e.key === "ArrowLeft" ? 80 : e.key === "ArrowRight" ? -80 : 0),
-      y: v.y + (e.key === "ArrowUp" ? 80 : e.key === "ArrowDown" ? -80 : 0),
+      x: v.x + (e.key === 'ArrowLeft' ? 80 : e.key === 'ArrowRight' ? -80 : 0),
+      y: v.y + (e.key === 'ArrowUp' ? 80 : e.key === 'ArrowDown' ? -80 : 0),
     });
   else return;
   e.preventDefault();
 });
-viewport.addEventListener("dblclick", event => {
+viewport.addEventListener('dblclick', event => {
   if (commentUI.active()) return;
   const rect = viewport.getBoundingClientRect();
   const x = (event.clientX - rect.left - view.x) / view.scale;
@@ -1534,23 +1975,26 @@ viewport.addEventListener("dblclick", event => {
   else if (hit) focusAsset(hit.asset);
 });
 for (const [id, action] of Object.entries({
-  "zoom-fit-all": fit,
-  "zoom-fit-group": () => frame(active === null ? world : groups[active]),
-  "zoom-fit-selection": () =>
+  'zoom-fit-all': fit,
+  'zoom-fit-group': () => frame(active === null ? world : groups[active]),
+  'zoom-fit-selection': () =>
     frame(selectedBox() || currentItem() || (active === null ? world : groups[active]), currentItem() ? 24 : 0),
-  "zoom-actual": () => zoom(1),
+  'zoom-actual': () => zoom(1),
 }))
-  $("#" + id).onclick = () => {
-    $("#zoom-menu").hidePopover();
+  $('#' + id).onclick = () => {
+    $('#zoom-menu').hidePopover();
     action();
   };
-$("#back").onclick = back;
-$("#scope-isolation").onclick = () => exitIsolation(true);
-$("#token-view-toggle").onclick = () => setTokenList(!tokenList);
-$("#token-board-button").onclick = () => setTokenList(false);
+$('#back').onclick = back;
+$('#scope-isolation').onclick = () => exitIsolation(true);
+$('#token-view-toggle').onclick = () => setTokenList(!tokenList);
+$('#token-board-button').onclick = () => setTokenList(false);
 $('#sidebar-toggle').onclick = () => {
-  if(frameFilter!=='all' && !tokenManifest){setFrameFilter('all');toggleSidebar(true);$('#sidebar-toggle').focus();}
-  else toggleSidebar();
+  if (frameFilter !== 'all' && !tokenManifest) {
+    setFrameFilter('all');
+    toggleSidebar(true);
+    $('#sidebar-toggle').focus();
+  } else toggleSidebar();
 };
 $('#inspect').onclick = () => {
   inspector = !inspector;
@@ -1558,36 +2002,48 @@ $('#inspect').onclick = () => {
   updateChrome();
   requestDraw(true, false);
 };
-$('#copy-path').onclick=()=>navigator.clipboard.writeText($('#source-path').textContent).then(()=>flashCopied($('#copy-path')),e=>error(e.message));
-$('#copy-frame').onclick=()=>navigator.clipboard.writeText($('#frame-name').textContent).then(()=>flashCopied($('#copy-frame')),e=>error(e.message));
-$("#fullscreen").onclick = () => {
-  $("#more-menu").hidePopover();
-  const p = document.fullscreenElement
-    ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
-  p.catch((e) => error(e.message));
+$('#copy-path').onclick = () =>
+  navigator.clipboard.writeText($('#source-path').textContent).then(
+    () => flashCopied($('#copy-path')),
+    e => error(e.message),
+  );
+$('#copy-frame').onclick = () =>
+  navigator.clipboard.writeText($('#frame-name').textContent).then(
+    () => flashCopied($('#copy-frame')),
+    e => error(e.message),
+  );
+$('#fullscreen').onclick = () => {
+  $('#more-menu').hidePopover();
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  p.catch(e => error(e.message));
 };
-document.addEventListener("fullscreenchange", () => {
-  $("#fullscreen").textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
+document.addEventListener('fullscreenchange', () => {
+  $('#fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
-$("#fit-current").onclick = () =>
+$('#fit-current').onclick = () =>
   frame(selectedBox() || currentItem() || (active !== null ? groups[active] : world), currentItem() ? 24 : 0);
-$("#map-toggle").onclick = () => {
-  $("#minimap").hidden = !$("#minimap").hidden;
-  $("#map-toggle").setAttribute("aria-pressed", String(!$("#minimap").hidden));
+$('#map-toggle').onclick = () => {
+  $('#minimap').hidden = !$('#minimap').hidden;
+  $('#map-toggle').setAttribute('aria-pressed', String(!$('#minimap').hidden));
   requestDraw();
 };
 let minimapDragging = false;
 function scrubMinimap(e) {
-  const map = $("#minimap");
-  const {scale:s,x,y}=mapGeometry(),r=map.getBoundingClientRect(),area=cameraArea();
-  commit({...view,x:area.x+area.width/2-(e.clientX-r.left-x)/s*view.scale,y:area.y+area.height/2-(e.clientY-r.top-y)/s*view.scale});
+  const map = $('#minimap');
+  const { scale: s, x, y } = mapGeometry(),
+    r = map.getBoundingClientRect(),
+    area = cameraArea();
+  commit({
+    ...view,
+    x: area.x + area.width / 2 - ((e.clientX - r.left - x) / s) * view.scale,
+    y: area.y + area.height / 2 - ((e.clientY - r.top - y) / s) * view.scale,
+  });
 }
-$("#minimap").addEventListener("pointerdown", e => {
+$('#minimap').addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   e.preventDefault();
   minimapDragging = true;
-  $("#minimap").setPointerCapture(e.pointerId);
+  $('#minimap').setPointerCapture(e.pointerId);
   if (!tokenManifest) {
     remember();
     inspection = null;
@@ -1595,36 +2051,45 @@ $("#minimap").addEventListener("pointerdown", e => {
   }
   scrubMinimap(e);
 });
-$("#minimap").addEventListener("pointermove", e => {
+$('#minimap').addEventListener('pointermove', e => {
   if (!minimapDragging) return;
   scrubMinimap(e);
 });
-for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  $("#minimap").addEventListener(event, e => {
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  $('#minimap').addEventListener(event, e => {
     if (!minimapDragging) return;
     minimapDragging = false;
-    if ($("#minimap").hasPointerCapture(e.pointerId)) $("#minimap").releasePointerCapture(e.pointerId);
+    if ($('#minimap').hasPointerCapture(e.pointerId)) $('#minimap').releasePointerCapture(e.pointerId);
     requestDraw();
   });
 }
-$("#shortcuts").onclick = () => {
-  $("#more-menu").hidePopover();
-  $("#keys").showModal();
+$('#shortcuts').onclick = () => {
+  $('#more-menu').hidePopover();
+  $('#keys').showModal();
 };
-$("#arrange").onclick = async () => {
-  const data=manifest,previousCatalog=catalog;
+$('#arrange').onclick = async () => {
+  const data = manifest,
+    previousCatalog = catalog;
   if (!data) return;
-  window.__adg.ready=false;
+  window.__adg.ready = false;
   let placed;
-  try {if(!data.loading)placed=await arranger.arrange(layoutData(data));}
-  catch(failure){if(failure.name!=='AbortError')error(failure.message);requestDraw();return;}
-  if(manifest!==data || catalog!==previousCatalog || tokenManifest){requestDraw();return;}
-  layout(manifest,false,{placed,provisional:!!data.loading});
-  $("#more-menu").hidePopover();
+  try {
+    if (!data.loading) placed = await arranger.arrange(layoutData(data));
+  } catch (failure) {
+    if (failure.name !== 'AbortError') error(failure.message);
+    requestDraw();
+    return;
+  }
+  if (manifest !== data || catalog !== previousCatalog || tokenManifest) {
+    requestDraw();
+    return;
+  }
+  layout(manifest, false, { placed, provisional: !!data.loading });
+  $('#more-menu').hidePopover();
   selection();
 };
-$("#search").oninput = () => {
-  const hasQuery = !!$("#search").value.trim();
+$('#search').oninput = () => {
+  const hasQuery = !!$('#search').value.trim();
   if (tokenManifest) {
     if (hasQuery && !tokenList) {
       tokenSearchWasBoard = true;
@@ -1639,7 +2104,17 @@ $("#search").oninput = () => {
     }
     $('.token-scroll').scrollTop = 0;
   } else if (hasQuery) {
-    searchReturn ??= { scope: initializedScope, view: { ...view }, sidebar, active, selected, selectedId, selectedForm, selectedElement, inspection };
+    searchReturn ??= {
+      scope: initializedScope,
+      view: { ...view },
+      sidebar,
+      active,
+      selected,
+      selectedId,
+      selectedForm,
+      selectedElement,
+      inspection,
+    };
     toggleSidebar(true);
   } else if (searchReturn) {
     toggleSidebar(searchReturn.sidebar);
@@ -1647,46 +2122,53 @@ $("#search").oninput = () => {
   }
   renderNav();
 };
-$("#search-clear").onclick=()=>{$("#search").value="";$("#search").oninput();$("#search").focus()};
+$('#search-clear').onclick = () => {
+  $('#search').value = '';
+  $('#search').oninput();
+  $('#search').focus();
+};
 function moduleRows() {
-  if ($("#sidebar").hidden) return [];
-  return [...$("#modules").querySelectorAll("button:is(.tree-row, .group-name):not(:disabled)")].filter(el => el.offsetParent !== null);
+  if ($('#sidebar').hidden) return [];
+  return [...$('#modules').querySelectorAll('button:is(.tree-row, .group-name):not(:disabled)')].filter(
+    el => el.offsetParent !== null,
+  );
 }
-$("#search").onkeydown = (e) => {
-  if (e.key === "Enter") {
-    $("#modules .search-result")?.click();
+$('#search').onkeydown = e => {
+  if (e.key === 'Enter') {
+    $('#modules .search-result')?.click();
     return;
   }
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const rows = moduleRows();
     if (!rows.length) return;
     e.preventDefault();
     e.stopPropagation();
-    (e.key === "ArrowDown" ? rows[0] : rows.at(-1)).focus();
+    (e.key === 'ArrowDown' ? rows[0] : rows.at(-1)).focus();
   }
 };
-$("#modules").addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+$('#modules').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   const rows = moduleRows();
   if (!rows.length) return;
-  const current = e.target.closest(".scope-row, .group-row")?.querySelector("button:is(.tree-row, .group-name)") ?? e.target;
+  const current =
+    e.target.closest('.scope-row, .group-row')?.querySelector('button:is(.tree-row, .group-name)') ?? e.target;
   const index = rows.indexOf(current);
   if (index < 0) return;
   e.preventDefault();
   e.stopPropagation();
-  if (e.key === "ArrowDown") {
+  if (e.key === 'ArrowDown') {
     if (index + 1 < rows.length) rows[index + 1].focus();
-    else if (!$(".search-field").hidden) $("#search").focus();
+    else if (!$('.search-field').hidden) $('#search').focus();
   } else if (index > 0) {
     rows[index - 1].focus();
-  } else if (!$(".search-field").hidden) {
-    $("#search").focus();
+  } else if (!$('.search-field').hidden) {
+    $('#search').focus();
   } else {
     rows.at(-1).focus();
   }
 });
-$("#minus").onclick = () => zoom(view.scale / 1.25);
-$("#plus").onclick = () => zoom(view.scale * 1.25);
+$('#minus').onclick = () => zoom(view.scale / 1.25);
+$('#plus').onclick = () => zoom(view.scale * 1.25);
 function resizeViewport() {
   window.__adg.ready = false;
   const oldW = width,
@@ -1706,10 +2188,10 @@ function resizeViewport() {
 }
 new ResizeObserver(resizeViewport).observe(viewport);
 function relationshipGraph(data, measured) {
-  const entries=new Map(Object.entries(data.sourceImports ?? {}));
-  for (const asset of measured) entries.set(asset.path,asset.imports ?? []);
-  for (const imports of entries.values()) for (const path of imports) if (!entries.has(path)) entries.set(path,[]);
-  return sourceRelationships([...entries].map(([path,imports])=>({path,imports})));
+  const entries = new Map(Object.entries(data.sourceImports ?? {}));
+  for (const asset of measured) entries.set(asset.path, asset.imports ?? []);
+  for (const imports of entries.values()) for (const path of imports) if (!entries.has(path)) entries.set(path, []);
+  return sourceRelationships([...entries].map(([path, imports]) => ({ path, imports })));
 }
 function applyTokenManifest(data) {
   const previous = tokenManifest ?? catalog ?? manifest;
@@ -1729,13 +2211,14 @@ function applyTokenManifest(data) {
   boardLayer.camera(view, false);
   let firstMeasurement = true;
   boardLayer.tokens(data.tokenBoard, boardHeight => {
-    tokenHeight=boardHeight;
-    world={x:0,y:0,width:data.tokenBoard.width,height:boardHeight};
+    tokenHeight = boardHeight;
+    world = { x: 0, y: 0, width: data.tokenBoard.width, height: boardHeight };
     if (entering && firstMeasurement) {
       const query = new URLSearchParams(location.search);
       const section = data.fixture?.section ?? (query.has('pattern') ? 'motion' : query.get('section'));
       const box = section === 'motion' && boardLayer.tokenSection(section);
-      if (box) commit(fitView({ ...box, height: Math.min(box.height, 650) }, fitArea(width, height, sidebar, false), 24));
+      if (box)
+        commit(fitView({ ...box, height: Math.min(box.height, 650) }, fitArea(width, height, sidebar, false), 24));
       else frame(world);
     }
     firstMeasurement = false;
@@ -1770,20 +2253,21 @@ function applyTokenManifest(data) {
 }
 async function applyManifest(data, force = false) {
   if (data.scope === 'tokens') {
-    if (force || tokenManifest?.directory !== data.directory || tokenManifest?.revision !== data.revision) applyTokenManifest(data);
+    if (force || tokenManifest?.directory !== data.directory || tokenManifest?.revision !== data.revision)
+      applyTokenManifest(data);
     return;
   }
   const leavingOverlayView = !!tokenManifest;
-  const changedRoot = initializedDirectory !== data.directory, changedScope = initializedScope !== data.scope || initializedFrame !== onlyFrame;
+  const changedRoot = initializedDirectory !== data.directory,
+    changedScope = initializedScope !== data.scope || initializedFrame !== onlyFrame;
   const first = changedRoot || changedScope;
-  if (!force && !first && !leavingOverlayView && manifest.revision === data.revision)
-    return;
+  if (!force && !first && !leavingOverlayView && manifest.revision === data.revision) return;
   if (leavingOverlayView) {
     initialLink = null;
     $('#search').value = '';
   }
   if (changedRoot) {
-    fixtureState=data.fixture ?? null;
+    fixtureState = data.fixture ?? null;
     if (!derivedLanding || catalog?.directory !== data.directory) {
       const stored = fixtureState ? null : readStoredTheme();
       theme = stored ?? data.theme ?? 'system';
@@ -1811,11 +2295,11 @@ async function applyManifest(data, force = false) {
   if (first) {
     if (catalog?.directory !== data.directory || catalog?.scope !== data.scope) {
       expanded.clear();
-      if (scopedUI(data) && scopeKind(data.scope)==='layer') expanded.add(0);
+      if (scopedUI(data) && scopeKind(data.scope) === 'layer') expanded.add(0);
     }
     catalog = data;
-    for(const element of document.querySelectorAll('.directory-name')) element.textContent=data.label;
-    $("#app-directory").title=data.directory||'';
+    for (const element of document.querySelectorAll('.directory-name')) element.textContent = data.label;
+    $('#app-directory').title = data.directory || '';
     document.title = `${data.label} — Agent Design Gallery`;
     updateChrome();
     renderNav();
@@ -1825,7 +2309,8 @@ async function applyManifest(data, force = false) {
     previews.clear();
     selected = null;
     selectedId = null;
-    selectedForm = null;selectedElement=null;
+    selectedForm = null;
+    selectedElement = null;
     inspection = null;
     active = null;
     assets = [];
@@ -1833,77 +2318,104 @@ async function applyManifest(data, force = false) {
   }
   const versionTheme = effectiveTheme;
   const link = initializedDirectory === undefined && !fixtureState ? initialLink : null;
-  const entry = (!changedRoot || leavingOverlayView) && scopeRequest===data.scope ? scopeEntry : null;
+  const entry = (!changedRoot || leavingOverlayView) && scopeRequest === data.scope ? scopeEntry : null;
   const groupTitle = groups[active]?.title;
 
-  const previous=manifest, results=[], signal=refreshController?.signal;
-  let next=0,publishFrame=0,streamView=null,streamMoved=false,publishedCount=0,nextPublish=1;
-  const streaming=first && !leavingOverlayView;
+  const previous = manifest,
+    results = [],
+    signal = refreshController?.signal;
+  let next = 0,
+    publishFrame = 0,
+    streamView = null,
+    streamMoved = false,
+    publishedCount = 0,
+    nextPublish = 1;
+  const streaming = first && !leavingOverlayView;
   let cachedPlacement;
   const order = data.assets.map((_, i) => i);
-  if (streaming && data.view && data.metadataTheme === versionTheme &&
-      data.assets.length && data.assets.every(a => a.layout)) {
+  if (
+    streaming &&
+    data.view &&
+    data.metadataTheme === versionTheme &&
+    data.assets.length &&
+    data.assets.every(a => a.layout)
+  ) {
     const outlines = data.assets.map(a => decorateMetadata(a, a.layout));
     if (data.scope === 'all' && data.tokenBoard && !tokenHeight)
-      boardLayer.tokens(data.tokenBoard, height => { tokenHeight = height; });
-    const panel = layoutData({...data,assets:outlines});
-    cachedPlacement = await arranger.arrange(panel, {signal});
+      boardLayer.tokens(data.tokenBoard, height => {
+        tokenHeight = height;
+      });
+    const panel = layoutData({ ...data, assets: outlines });
+    cachedPlacement = await arranger.arrange(panel, { signal });
     const priority = new Map();
     const camera = entry?.view ?? data.view;
-    const items = arrange(panel, {placed:cachedPlacement}).items;
+    const items = arrange(panel, { placed: cachedPlacement }).items;
     const offset = data.scope === 'all' && data.tokenBoard && tokenHeight ? tokenHeight + 480 : 0;
     const candidates = [];
     for (const item of items) {
-      const x = camera.x + item.x * camera.scale, y = camera.y + (item.y + offset) * camera.scale;
-      const w = item.width * camera.scale, h = item.height * camera.scale;
+      const x = camera.x + item.x * camera.scale,
+        y = camera.y + (item.y + offset) * camera.scale;
+      const w = item.width * camera.scale,
+        h = item.height * camera.scale;
       const distance = Math.hypot(x + w / 2 - width / 2, y + h / 2 - height / 2);
       priority.set(item.path, Math.min(priority.get(item.path) ?? Infinity, distance));
-      if (x < width && x+w > 0 && y < height && y+h > 0) candidates.push({item,distance});
+      if (x < width && x + w > 0 && y < height && y + h > 0) candidates.push({ item, distance });
     }
     const primed = new Set();
-    for (const {item} of candidates.sort((a,b) => a.distance-b.distance)) {
+    for (const { item } of candidates.sort((a, b) => a.distance - b.distance)) {
       const crop = item.previewCrop ?? item.shown[0];
-      const key = previews.assetURL(item,crop);
+      const key = previews.assetURL(item, crop);
       if (primed.has(key) || !item.previewIds?.[versionTheme]?.includes(crop.id)) continue;
-      ensureImage(item,crop).visiblePriority = true;
+      ensureImage(item, crop).visiblePriority = true;
       primed.add(key);
       if (primed.size === 3) break;
     }
     pump();
-    order.sort((a,b) => priority.get(data.assets[a].path) - priority.get(data.assets[b].path));
+    order.sort((a, b) => priority.get(data.assets[a].path) - priority.get(data.assets[b].path));
   }
   let lastPublish = -Infinity;
-  const publish=()=>{
-    publishFrame=0;
-    if(signal?.aborted||versionTheme!==effectiveTheme)return;
-    const available=results.filter(Boolean);
-    if(!available.length)return;
+  const publish = () => {
+    publishFrame = 0;
+    if (signal?.aborted || versionTheme !== effectiveTheme) return;
+    const available = results.filter(Boolean);
+    if (!available.length) return;
     lastPublish = performance.now();
-    publishedCount=available.length;nextPublish=Math.max(publishedCount+1,publishedCount*2);
-    if(streamView&&view!==streamView)streamMoved=true;
-    manifest={...data,assets:available,renderTheme:versionTheme,loading:true};
+    publishedCount = available.length;
+    nextPublish = Math.max(publishedCount + 1, publishedCount * 2);
+    if (streamView && view !== streamView) streamMoved = true;
+    manifest = { ...data, assets: available, renderTheme: versionTheme, loading: true };
     let placed;
     if (cachedPlacement) {
       const paths = new Set(available.map(a => a.path));
-      placed = cachedPlacement.map(board => ({...board, blocks:board.blocks.filter(b => paths.has(b.asset))}))
+      placed = cachedPlacement
+        .map(board => ({ ...board, blocks: board.blocks.filter(b => paths.has(b.asset)) }))
         .filter(board => board.blocks.length);
     }
-    layout(manifest,false,{provisional:true,placed});
-    if(streaming&&!streamMoved){view=entry?.view??data.view??fitWorld(cameraArea(),data);streamView=view;}
+    layout(manifest, false, { provisional: true, placed });
+    if (streaming && !streamMoved) {
+      view = entry?.view ?? data.view ?? fitWorld(cameraArea(), data);
+      streamView = view;
+    }
     requestDraw();
   };
-  for(let i=0;i<data.assets.length;i++) {
-    const a=data.assets[i],key=sourceKey(a,versionTheme,data.directory);
-    const metadata=a.format === 'scene' ? measuredMetadata(a) : a.metadata?.[versionTheme]??metadataCache.get(key);
-    if(metadata){results[i]=decorateMetadata(a,metadata);metadataCache.set(key,metadata);}
+  for (let i = 0; i < data.assets.length; i++) {
+    const a = data.assets[i],
+      key = sourceKey(a, versionTheme, data.directory);
+    const metadata =
+      a.format === 'scene' ? measuredMetadata(a) : (a.metadata?.[versionTheme] ?? metadataCache.get(key));
+    if (metadata) {
+      results[i] = decorateMetadata(a, metadata);
+      metadataCache.set(key, metadata);
+    }
   }
-  let completed=results.filter(Boolean).length;
-  if(streaming&&completed&&completed<data.assets.length)publish();
+  let completed = results.filter(Boolean).length;
+  if (streaming && completed && completed < data.assets.length) publish();
   const prefetched = new Map();
   let fetchIndex = 0;
   function prefetch() {
     while (fetchIndex < data.assets.length && prefetched.size < 4) {
-      const i = order[fetchIndex++], asset = data.assets[i];
+      const i = order[fetchIndex++],
+        asset = data.assets[i];
       if (results[i]) continue;
       const source = asset.metadataRefs?.[versionTheme]
         ? readSourceMetadata(asset, versionTheme, signal)
@@ -1913,98 +2425,132 @@ async function applyManifest(data, force = false) {
     }
   }
   prefetch();
-  await Promise.all(Array.from({length:4},async()=>{
-    while(next<data.assets.length) {
-      signal?.throwIfAborted();
-      const i=order[next++],a=data.assets[i];
-      if(results[i])continue;
-      const source = prefetched.get(i);
-      prefetched.delete(i);
-      prefetch();
-      let entry = a.metadataRefs?.[versionTheme] ? await source : null;
-      if(!entry) {
-        entry=await prepare(a,versionTheme,{signal,source:a.metadataRefs?.[versionTheme] ? undefined : source});
-        if (a.onlyFrame && !entry.parts.some(part => part.name === a.onlyFrame)) throw Error(`Frame ${a.onlyFrame} does not exist in ${a.path}.`);
-        Object.assign(a,{hash:entry.hash,version:entry.version});
-        persistSource(entry,versionTheme);
-        keepSource(sourceKey(entry,versionTheme,data.directory),entry);
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (next < data.assets.length) {
+        signal?.throwIfAborted();
+        const i = order[next++],
+          a = data.assets[i];
+        if (results[i]) continue;
+        const source = prefetched.get(i);
+        prefetched.delete(i);
+        prefetch();
+        let entry = a.metadataRefs?.[versionTheme] ? await source : null;
+        if (!entry) {
+          entry = await prepare(a, versionTheme, {
+            signal,
+            source: a.metadataRefs?.[versionTheme] ? undefined : source,
+          });
+          if (a.onlyFrame && !entry.parts.some(part => part.name === a.onlyFrame))
+            throw Error(`Frame ${a.onlyFrame} does not exist in ${a.path}.`);
+          Object.assign(a, { hash: entry.hash, version: entry.version });
+          persistSource(entry, versionTheme);
+          keepSource(sourceKey(entry, versionTheme, data.directory), entry);
+        }
+        const metadata = measuredMetadata(entry);
+        metadataCache.set(sourceKey(entry, versionTheme, data.directory), metadata);
+        results[i] = decorateMetadata(a, metadata);
+        completed++;
+        if (streaming && completed >= nextPublish && !publishFrame && performance.now() - lastPublish >= 100)
+          publishFrame = requestAnimationFrame(publish);
       }
-      const metadata=measuredMetadata(entry);
-      metadataCache.set(sourceKey(entry,versionTheme,data.directory),metadata);
-      results[i]=decorateMetadata(a,metadata);completed++;
-      if(streaming&&completed>=nextPublish&&!publishFrame&&performance.now()-lastPublish>=100)publishFrame=requestAnimationFrame(publish);
-    }
-  }));
-  if(publishFrame)cancelAnimationFrame(publishFrame);
-  if(versionTheme!==effectiveTheme){pending=true;return;}
+    }),
+  );
+  if (publishFrame) cancelAnimationFrame(publishFrame);
+  if (versionTheme !== effectiveTheme) {
+    pending = true;
+    return;
+  }
   signal?.throwIfAborted();
-  const complete={...data,assets:results};
-  const placed=await arranger.arrange(layoutData(complete),{signal});
-  if(versionTheme!==effectiveTheme){pending=true;return;}
+  const complete = { ...data, assets: results };
+  const placed = await arranger.arrange(layoutData(complete), { signal });
+  if (versionTheme !== effectiveTheme) {
+    pending = true;
+    return;
+  }
   signal?.throwIfAborted();
-  if(streamView&&view!==streamView)streamMoved=true;
+  if (streamView && view !== streamView) streamMoved = true;
   previews.pruneSources(data.assets, versionTheme, data.directory);
-  const live=new Set(data.assets.flatMap(a=>['light','dark'].map(t=>sourceKey(a,t,data.directory))));
-  for(const key of metadataCache.keys())if(!live.has(key))metadataCache.delete(key);
-  manifest = { ...data, assets: results, relationships:relationshipGraph(data,results), renderTheme: versionTheme };
+  const live = new Set(data.assets.flatMap(a => ['light', 'dark'].map(t => sourceKey(a, t, data.directory))));
+  for (const key of metadataCache.keys()) if (!live.has(key)) metadataCache.delete(key);
+  manifest = { ...data, assets: results, relationships: relationshipGraph(data, results), renderTheme: versionTheme };
   tokenManifest = null;
-  if(streaming&&publishedCount)previews.invalidateBitmaps();
+  if (streaming && publishedCount) previews.invalidateBitmaps();
   catalog = null;
   derivedLanding = false;
-  layout(
-    manifest,
-    !first && !!previous &&
-      JSON.stringify(previous.groups) === JSON.stringify(data.groups),
-    {placed},
-  );
-  for(const element of document.querySelectorAll('.directory-name')) element.textContent=data.label;
-  $("#app-directory").title=data.directory||'';
+  layout(manifest, !first && !!previous && JSON.stringify(previous.groups) === JSON.stringify(data.groups), { placed });
+  for (const element of document.querySelectorAll('.directory-name')) element.textContent = data.label;
+  $('#app-directory').title = data.directory || '';
   document.title = `${data.label} — Agent Design Gallery`;
   if (first || leavingOverlayView) {
-    const target = entry ? entry.target : link ?? data.selection;
+    const target = entry ? entry.target : (link ?? data.selection);
     if (!fixtureState && !(streaming && (selected || active !== null))) restoreSelection(target);
     const saved = data.selection;
-    const sameSelection = link && saved && (link.path
-      ? link.path === saved.path && link.form === saved.form && link.element?.id === saved.element?.id
-      : !saved.path && link.group === saved.group);
+    const sameSelection =
+      link &&
+      saved &&
+      (link.path
+        ? link.path === saved.path && link.form === saved.form && link.element?.id === saved.element?.id
+        : !saved.path && link.group === saved.group);
     const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-    if (entry?.view && !streamMoved) view=entry.view;
+    if (entry?.view && !streamMoved) view = entry.view;
     else if (entry?.target || (link && (onlyFrame || !(reload && sameSelection && data.view)))) {
       const target = selectedBox() || currentItem() || groups[active] || world;
       frame(target, selected ? 24 : 0);
-    } else if (leavingOverlayView && previous?.directory === data.directory && previous.scope === data.scope && previous.view) view = previous.view;
+    } else if (
+      leavingOverlayView &&
+      previous?.directory === data.directory &&
+      previous.scope === data.scope &&
+      previous.view
+    )
+      view = previous.view;
     else if (!streamMoved) {
       if (data.view) view = data.view;
       else frame(world);
     }
   } else if (groupTitle) {
-    const index = groups.findIndex(group=>group.title===groupTitle);
+    const index = groups.findIndex(group => group.title === groupTitle);
     active = index < 0 ? null : index;
   }
-  if (selected && !assets.some((a) => a.path === selected)) {
+  if (selected && !assets.some(a => a.path === selected)) {
     selected = null;
     selectedId = null;
-    selectedForm = null;selectedElement=null;
+    selectedForm = null;
+    selectedElement = null;
     inspection = null;
   } else if (selected) {
-    const a=currentItem(),p=a?.parts.find(p=>p.id===selectedForm);
-    if (!a) {selectedId=assets.find(a=>a.path===selected)?.id;selectedForm=null;selectedElement=null}
-    else if (selectedForm!==null && !p) {selectedForm=null;selectedElement=null}
-    else if (selectedElement) {
-      const next=p?.elements?.find(e=>e.id===selectedElement.id);
-      const nextOwner=next ? elementOwner(next,a.path) : null;
-      selectedElement=next && ((nextOwner.source===selectedElement.owner.source && nextOwner.export===selectedElement.owner.export) || (next.owners ?? []).some(o=>o.source===selectedElement.owner.source && o.export===selectedElement.owner.export))?{...next,owner:selectedElement.owner}:null;
+    const a = currentItem(),
+      p = a?.parts.find(p => p.id === selectedForm);
+    if (!a) {
+      selectedId = assets.find(a => a.path === selected)?.id;
+      selectedForm = null;
+      selectedElement = null;
+    } else if (selectedForm !== null && !p) {
+      selectedForm = null;
+      selectedElement = null;
+    } else if (selectedElement) {
+      const next = p?.elements?.find(e => e.id === selectedElement.id);
+      const nextOwner = next ? elementOwner(next, a.path) : null;
+      selectedElement =
+        next &&
+        ((nextOwner.source === selectedElement.owner.source && nextOwner.export === selectedElement.owner.export) ||
+          (next.owners ?? []).some(
+            o => o.source === selectedElement.owner.source && o.export === selectedElement.owner.export,
+          ))
+          ? { ...next, owner: selectedElement.owner }
+          : null;
     }
   }
   if (inspection) {
-    const a=assets.find(a=>a.path===selected),p={...a.full,id:'full',name:'Full sheet'};
-    inspection={...a,id:a.id+'@full',x:0,y:0,width:p.width,height:p.height,shown:[p],kind:'sheet'};
+    const a = assets.find(a => a.path === selected),
+      p = { ...a.full, id: 'full', name: 'Full sheet' };
+    inspection = { ...a, id: a.id + '@full', x: 0, y: 0, width: p.width, height: p.height, shown: [p], kind: 'sheet' };
   }
-  initializedDirectory=data.directory;
-  initializedScope=scopeRequest=data.scope;
-  initializedFrame=onlyFrame;
-  initialLink=null;
-  scopeEntry=null;
+  initializedDirectory = data.directory;
+  initializedScope = scopeRequest = data.scope;
+  initializedFrame = onlyFrame;
+  initialLink = null;
+  scopeEntry = null;
   selection();
   if (frameFilter === 'recent') openRecentHistory(data);
   if (pendingNavigation) {
@@ -2023,23 +2569,36 @@ async function applyManifest(data, force = false) {
   requestDraw();
 }
 function updateChoices() {
-  for(const button of document.querySelectorAll('#themes button, #backgrounds button')) {
-    const selected=button.dataset.theme ? button.dataset.theme===theme : button.dataset.background===backgroundChoice;
-    button.setAttribute('aria-pressed',String(selected));button.querySelector('svg')?.remove();
-    if(selected) button.insertAdjacentHTML('afterbegin',icon('check',14));
+  for (const button of document.querySelectorAll('#themes button, #backgrounds button')) {
+    const selected = button.dataset.theme
+      ? button.dataset.theme === theme
+      : button.dataset.background === backgroundChoice;
+    button.setAttribute('aria-pressed', String(selected));
+    button.querySelector('svg')?.remove();
+    if (selected) button.insertAdjacentHTML('afterbegin', icon('check', 14));
   }
 }
-for(const button of $("#backgrounds").children) button.onclick=()=>{backgroundChoice=button.dataset.background;updateChoices();requestDraw()};
+for (const button of $('#backgrounds').children)
+  button.onclick = () => {
+    backgroundChoice = button.dataset.background;
+    updateChoices();
+    requestDraw();
+  };
 function menuItems(menu) {
   return [...menu.querySelectorAll('button:not(:disabled)')].filter(el => !el.hidden && el.offsetParent !== null);
 }
-for(const [id,trigger] of [['zoom-menu','zoom-options'],['more-menu','more']]) {
-  const menu = $("#"+id), btn = $("#"+trigger);
-  menu.addEventListener('toggle',event=>{
-    btn.setAttribute(id === "more-menu" ? "aria-expanded" : "aria-pressed", String(event.newState === "open"));
-    if(event.newState==='open') {
-      for(const other of document.querySelectorAll(':popover-open')) if(other.id!==id) other.hidePopover();
-      hideTooltip();positionZoomMenu();
+for (const [id, trigger] of [
+  ['zoom-menu', 'zoom-options'],
+  ['more-menu', 'more'],
+]) {
+  const menu = $('#' + id),
+    btn = $('#' + trigger);
+  menu.addEventListener('toggle', event => {
+    btn.setAttribute(id === 'more-menu' ? 'aria-expanded' : 'aria-pressed', String(event.newState === 'open'));
+    if (event.newState === 'open') {
+      for (const other of document.querySelectorAll(':popover-open')) if (other.id !== id) other.hidePopover();
+      hideTooltip();
+      positionZoomMenu();
     }
     requestDraw();
   });
@@ -2047,11 +2606,16 @@ for(const [id,trigger] of [['zoom-menu','zoom-options'],['more-menu','more']]) {
     const items = menuItems(menu);
     if (!items.length) return;
     const index = items.indexOf(document.activeElement);
-    const next = event.key === 'ArrowDown' ? items[index < 0 ? 0 : (index + 1) % items.length]
-      : event.key === 'ArrowUp' ? items[index <= 0 ? items.length - 1 : index - 1]
-      : event.key === 'Home' ? items[0]
-      : event.key === 'End' ? items.at(-1)
-      : null;
+    const next =
+      event.key === 'ArrowDown'
+        ? items[index < 0 ? 0 : (index + 1) % items.length]
+        : event.key === 'ArrowUp'
+          ? items[index <= 0 ? items.length - 1 : index - 1]
+          : event.key === 'Home'
+            ? items[0]
+            : event.key === 'End'
+              ? items.at(-1)
+              : null;
     if (!next) return;
     event.preventDefault();
     event.stopPropagation();
@@ -2073,83 +2637,156 @@ for(const [id,trigger] of [['zoom-menu','zoom-options'],['more-menu','more']]) {
   });
 }
 let tooltipTimer;
-function hideTooltip() { clearTimeout(tooltipTimer);if (!$("#tooltip").hidden) { $("#tooltip").hidden=true;requestDraw(); } }
-function bindTooltip(button, trailing = false) {
-  const show=()=>{clearTimeout(tooltipTimer);tooltipTimer=setTimeout(()=>{
-    if(!button.isConnected||document.querySelector(':popover-open, dialog[open]'))return;
-    const tip=$("#tooltip"),r=button.getBoundingClientRect();tip.textContent=button.dataset.tooltip;tip.hidden=false;
-    const beside=trailing && r.right+16+tip.offsetWidth<=width-4;
-    const x=beside?r.right+16:r.x+r.width/2-tip.offsetWidth/2;
-    const y=beside?r.y+(r.height-tip.offsetHeight)/2:r.y>height/2?r.top-tip.offsetHeight-12:r.bottom+12;
-    tip.style.left=`${Math.max(4,Math.min(width-tip.offsetWidth-4,x))}px`;
-    tip.style.top=`${y}px`;requestDraw();
-  },400)};
-  button.addEventListener('pointerenter',show);button.addEventListener('focus',show);
-  button.addEventListener('pointerleave',()=>{hideTooltip();requestDraw()});button.addEventListener('blur',hideTooltip);button.addEventListener('click',hideTooltip);
+function hideTooltip() {
+  clearTimeout(tooltipTimer);
+  if (!$('#tooltip').hidden) {
+    $('#tooltip').hidden = true;
+    requestDraw();
+  }
 }
-for(const button of document.querySelectorAll('[data-tooltip]')) bindTooltip(button);
-$("#keys-close").onclick=()=>$("#keys").close();
-$("#keys").addEventListener('click', event => {
-  if (event.target !== $("#keys")) return;
-  const r = $("#keys").getBoundingClientRect();
+function bindTooltip(button, trailing = false) {
+  const show = () => {
+    clearTimeout(tooltipTimer);
+    tooltipTimer = setTimeout(() => {
+      if (!button.isConnected || document.querySelector(':popover-open, dialog[open]')) return;
+      const tip = $('#tooltip'),
+        r = button.getBoundingClientRect();
+      tip.textContent = button.dataset.tooltip;
+      tip.hidden = false;
+      const beside = trailing && r.right + 16 + tip.offsetWidth <= width - 4;
+      const x = beside ? r.right + 16 : r.x + r.width / 2 - tip.offsetWidth / 2;
+      const y = beside
+        ? r.y + (r.height - tip.offsetHeight) / 2
+        : r.y > height / 2
+          ? r.top - tip.offsetHeight - 12
+          : r.bottom + 12;
+      tip.style.left = `${Math.max(4, Math.min(width - tip.offsetWidth - 4, x))}px`;
+      tip.style.top = `${y}px`;
+      requestDraw();
+    }, 400);
+  };
+  button.addEventListener('pointerenter', show);
+  button.addEventListener('focus', show);
+  button.addEventListener('pointerleave', () => {
+    hideTooltip();
+    requestDraw();
+  });
+  button.addEventListener('blur', hideTooltip);
+  button.addEventListener('click', hideTooltip);
+}
+for (const button of document.querySelectorAll('[data-tooltip]')) bindTooltip(button);
+$('#keys-close').onclick = () => $('#keys').close();
+$('#keys').addEventListener('click', event => {
+  if (event.target !== $('#keys')) return;
+  const r = $('#keys').getBoundingClientRect();
   if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) {
-    $("#keys").close();
+    $('#keys').close();
   }
 });
-for(const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('toggle', () => requestDraw());
-  dialog.addEventListener('close',()=>{viewport.focus({preventScroll:true});requestDraw()});
+  dialog.addEventListener('close', () => {
+    viewport.focus({ preventScroll: true });
+    requestDraw();
+  });
 }
-document.addEventListener('keydown',event=>{
-  if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey || event.target.matches('input,textarea,select,[contenteditable]')) return;
-  if ($("#keys").open) {
+document.addEventListener('keydown', event => {
+  if (
+    event.key !== '?' ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.target.matches('input,textarea,select,[contenteditable]')
+  )
+    return;
+  if ($('#keys').open) {
     event.preventDefault();
-    $("#keys").close();
+    $('#keys').close();
     return;
   }
   if (!document.querySelector('dialog[open]')) {
     event.preventDefault();
     hideTooltip();
-    $("#keys").showModal();
+    $('#keys').showModal();
   }
 });
 async function applyFixture() {
-  const state=fixtureState;if(!state)return;
+  const state = fixtureState;
+  if (!state) return;
   if (tokenManifest) return;
-  fixtureApplied=false;delete document.documentElement.dataset.fixtureReady;
-  sidebar=state.sidebar;inspector=!!state.inspector;history=[];inspection=null;selected=null;selectedId=null;selectedForm=null;selectedElement=null;expanded.clear();
-  active=state.group ? groups.findIndex(g=>g.title===state.group) : null;
-  if(active===-1) throw new Error(`Fixture group not found: ${state.group}`);
-  if(active!==null) expanded.add(active);
-  if(state.asset) {
-    const source=manifest.assets.find(a=>a.path===state.asset),form=state.form?source?.parts.find(p=>p.name===state.form):null;
-    const item=assets.find(a=>a.path===state.asset && (!form || a.component || a.shown[0].id===form.id));
-    if(!item)throw new Error(`Fixture asset/form not found: ${state.asset} ${state.form??''}`);
-    selected=item.path;selectedId=item.id;selectedForm=form?.id ?? (state.sourceOnly ? null : item.parts[0]?.id);
+  fixtureApplied = false;
+  delete document.documentElement.dataset.fixtureReady;
+  sidebar = state.sidebar;
+  inspector = !!state.inspector;
+  history = [];
+  inspection = null;
+  selected = null;
+  selectedId = null;
+  selectedForm = null;
+  selectedElement = null;
+  expanded.clear();
+  active = state.group ? groups.findIndex(g => g.title === state.group) : null;
+  if (active === -1) throw new Error(`Fixture group not found: ${state.group}`);
+  if (active !== null) expanded.add(active);
+  if (state.asset) {
+    const source = manifest.assets.find(a => a.path === state.asset),
+      form = state.form ? source?.parts.find(p => p.name === state.form) : null;
+    const item = assets.find(a => a.path === state.asset && (!form || a.component || a.shown[0].id === form.id));
+    if (!item) throw new Error(`Fixture asset/form not found: ${state.asset} ${state.form ?? ''}`);
+    selected = item.path;
+    selectedId = item.id;
+    selectedForm = form?.id ?? (state.sourceOnly ? null : item.parts[0]?.id);
   }
-  $("#search").value=state.query??'';$("#minimap").hidden=!state.minimap;$("#map-toggle").setAttribute('aria-pressed',String(!!state.minimap));
+  $('#search').value = state.query ?? '';
+  $('#minimap').hidden = !state.minimap;
+  $('#map-toggle').setAttribute('aria-pressed', String(!!state.minimap));
   selection();
-  if(state.camera==='origin') commit({scale:state.scale,x:state.origin[0]-groups[active].x*state.scale,y:state.origin[1]-groups[active].y*state.scale});
-  else if(state.camera==='group') frame(groups[active]);
-  else if(state.camera==='selection') frame(currentItem(),24);
+  if (state.camera === 'origin')
+    commit({
+      scale: state.scale,
+      x: state.origin[0] - groups[active].x * state.scale,
+      y: state.origin[1] - groups[active].y * state.scale,
+    });
+  else if (state.camera === 'group') frame(groups[active]);
+  else if (state.camera === 'selection') frame(currentItem(), 24);
   else frame(world);
-  if(state.scale && state.camera!=='origin') zoom(state.scale);
-  if(state.asset){history=[{view:fitView(world,fitArea(width,height,state.sidebar,false)),active:null,selected:null,selectedId:null,selectedForm:null,inspection:null,inspector:false}];$("#back").disabled=false}
-  if(state.menu){positionZoomMenu();$("#"+state.menu).showPopover()}
-  if(state.dialog) $("#"+state.dialog).showModal();
-  fixtureApplied=true;requestDraw();
+  if (state.scale && state.camera !== 'origin') zoom(state.scale);
+  if (state.asset) {
+    history = [
+      {
+        view: fitView(world, fitArea(width, height, state.sidebar, false)),
+        active: null,
+        selected: null,
+        selectedId: null,
+        selectedForm: null,
+        inspection: null,
+        inspector: false,
+      },
+    ];
+    $('#back').disabled = false;
+  }
+  if (state.menu) {
+    positionZoomMenu();
+    $('#' + state.menu).showPopover();
+  }
+  if (state.dialog) $('#' + state.dialog).showModal();
+  fixtureApplied = true;
+  requestDraw();
 }
 let fetching = false,
-  pending = false, refreshController=null;
+  pending = false,
+  refreshController = null;
 async function refresh(force = false) {
   if (fetching) {
-    pending = true;refreshController?.abort();
+    pending = true;
+    refreshController?.abort();
     return;
   }
-  fetching = true;refreshController=new AbortController();
+  fetching = true;
+  refreshController = new AbortController();
   try {
     if (routeError) throw routeError;
-    const query=new URLSearchParams({context:metadataContext(),theme:effectiveTheme,scope:scopeRequest});
+    const query = new URLSearchParams({ context: metadataContext(), theme: effectiveTheme, scope: scopeRequest });
     if (frameFilter === 'playable') query.set('view', 'playable');
     if (strictRoute) query.set('strict', '1');
     if (onlyFrame) query.set('frame', onlyFrame);
@@ -2158,9 +2795,13 @@ async function refresh(force = false) {
       if (initialLink.form) query.set('target-frame', initialLink.form);
     }
     if (!manifest) query.set('initial', '1');
-    if (!(frameFilter !== 'all' && (!manifest || derivedLanding)) &&
-        (!manifest || manifest.renderTheme !== effectiveTheme || scopeRequest !== initializedScope)) query.set('metadata', !manifest && !onlyFrame ? 'layout' : '1');
-    const signal=refreshController.signal, data=await api(`manifest?${query}`,null,false,signal);
+    if (
+      !(frameFilter !== 'all' && (!manifest || derivedLanding)) &&
+      (!manifest || manifest.renderTheme !== effectiveTheme || scopeRequest !== initializedScope)
+    )
+      query.set('metadata', !manifest && !onlyFrame ? 'layout' : '1');
+    const signal = refreshController.signal,
+      data = await api(`manifest?${query}`, null, false, signal);
     signal.throwIfAborted();
     data.scope ??= 'all';
     if (data.legacyTarget) {
@@ -2171,14 +2812,24 @@ async function refresh(force = false) {
     }
     if (strictRoute && initialLink?.path && !data.assets.some(asset => asset.path === initialLink.path))
       throw Error(`Design link target ${initialLink.path} is outside this scope.`);
-    if (onlyFrame && data.assets.some(asset => asset.format === 'scene' && !asset.parts.some(part => part.name === onlyFrame)))
+    if (
+      onlyFrame &&
+      data.assets.some(asset => asset.format === 'scene' && !asset.parts.some(part => part.name === onlyFrame))
+    )
       throw Error('Frame ' + onlyFrame + ' does not exist in ' + data.assets[0].path + '.');
-    if (onlyFrame) data.assets = data.assets.map(asset => ({ ...asset, onlyFrame, metadata: null, metadataRefs: null, previewIds: null }));
+    if (onlyFrame)
+      data.assets = data.assets.map(asset => ({
+        ...asset,
+        onlyFrame,
+        metadata: null,
+        metadataRefs: null,
+        previewIds: null,
+      }));
     await applyManifest(data, force);
-    error("");
+    error('');
   } catch (e) {
-    if(e.name!=='AbortError')error(e.message);
-    else if(!refreshController.signal.aborted)pending=true;
+    if (e.name !== 'AbortError') error(e.message);
+    else if (!refreshController.signal.aborted) pending = true;
   } finally {
     fetching = false;
     if (pending) {
@@ -2188,22 +2839,28 @@ async function refresh(force = false) {
   }
 }
 await refresh();
-if(fixtureState) { try { await applyFixture(); } catch(e) { error(e.message); } }
+if (fixtureState) {
+  try {
+    await applyFixture();
+  } catch (e) {
+    error(e.message);
+  }
+}
 if ((tokenManifest || manifest) && !isUnauthorized()) {
   const events = new EventSource(keyURL('events'));
   const refreshComments = () => commentUI.refresh().catch(err => error(err.message));
   events.addEventListener('comments', refreshComments);
-  let connectedOnce=false;
-  events.addEventListener('open',()=>{
+  let connectedOnce = false;
+  events.addEventListener('open', () => {
     refreshComments();
-    if(connectedOnce)void refresh();
-    connectedOnce=true;
+    if (connectedOnce) void refresh();
+    connectedOnce = true;
   });
   window.addEventListener('adg-unauthorized', () => events.close(), { once: true });
-  events.onmessage = async (e) => {
+  events.onmessage = async e => {
     const data = JSON.parse(e.data);
     if (data.changed || data.motionSources) recentFilter.invalidate();
-    if(data.motionSources){
+    if (data.motionSources) {
       if (manifest) {
         manifest.motionFrames = data.motionFrames;
         manifest.motionEdges = data.motionEdges;
@@ -2227,7 +2884,9 @@ if ((tokenManifest || manifest) && !isUnauthorized()) {
       const response = await dataFetch('manifest');
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       error('Local server disconnected. Reconnecting…');
-    } catch (e) { error(e.message); }
+    } catch (e) {
+      error(e.message);
+    }
   };
   void refreshComments().then(async () => {
     const number = new URL(location.href).searchParams.get('comment');
@@ -2238,14 +2897,14 @@ if ((tokenManifest || manifest) && !isUnauthorized()) {
   });
 }
 
-document.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
-    if (frameFilter === 'all') $("#search").focus();
+    if (frameFilter === 'all') $('#search').focus();
     return;
   }
-  if (e.key !== "Escape" || document.querySelector("dialog[open]")) return;
-  if (document.querySelector(":popover-open")) return;
+  if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+  if (document.querySelector(':popover-open')) return;
   if (e.defaultPrevented) return;
   if (frameFilter !== 'all') {
     e.preventDefault();
@@ -2264,7 +2923,7 @@ document.addEventListener("keydown", (e) => {
   if (searchReturn) {
     const old = searchReturn;
     searchReturn = null;
-    $("#search").value = "";
+    $('#search').value = '';
     toggleSidebar(old.sidebar);
     if (old.scope === initializedScope) {
       ({ active, selected, selectedId, selectedForm, selectedElement = null, inspection } = old);
@@ -2273,12 +2932,12 @@ document.addEventListener("keydown", (e) => {
     } else {
       renderNav();
     }
-  } else if ($("#search").value) {
-    $("#search").value = "";
-    $("#search").oninput();
+  } else if ($('#search').value) {
+    $('#search').value = '';
+    $('#search').oninput();
   } else if (selected) {
     clearSelection();
-  } else if (!$("#back").disabled) {
+  } else if (!$('#back').disabled) {
     back();
   }
   viewport.focus({ preventScroll: true });

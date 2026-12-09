@@ -14,16 +14,31 @@ import { compareFixtureUrl, validateCompareFixture } from './compare-fixture.mjs
 
 function compareReport(asset, frame, fixture, design, implementation) {
   const { pairs, missing, extra } = matchTexts(design.texts, implementation.texts);
-  const rows = pairs.map(([d, i]) => ({ text: d.text, ...textDelta(d, i) })).map(row => ({ ...row, off: Math.max(Math.abs(row.dx), Math.abs(row.dy), Math.abs(row.dw)) }));
-  return { asset, frame, fixture, size: { design: [Math.round(design.box.width), Math.round(design.box.height)], implementation: [Math.round(implementation.box.width), Math.round(implementation.box.height)] }, matched: rows.length,
-    offBy2px: rows.filter(row => row.off > 2).sort((a, b) => b.off - a.off), missing: missing.map(m => m.text), extra: extra.map(e => e.text) };
+  const rows = pairs
+    .map(([d, i]) => ({ text: d.text, ...textDelta(d, i) }))
+    .map(row => ({ ...row, off: Math.max(Math.abs(row.dx), Math.abs(row.dy), Math.abs(row.dw)) }));
+  return {
+    asset,
+    frame,
+    fixture,
+    size: {
+      design: [Math.round(design.box.width), Math.round(design.box.height)],
+      implementation: [Math.round(implementation.box.width), Math.round(implementation.box.height)],
+    },
+    matched: rows.length,
+    offBy2px: rows.filter(row => row.off > 2).sort((a, b) => b.off - a.off),
+    missing: missing.map(m => m.text),
+    extra: extra.map(e => e.text),
+  };
 }
 const cell = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const themeIcons = {
-  monitor: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
+  monitor:
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
   sun: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
   moon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>',
-  check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+  check:
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
 };
 const compareThemeStyles = `:root{color-scheme:light;--page:#f4f4f4;--panel:#ffffff;--sunken:#eaeaea;--line:#d4d4d4;--ink:#1c1c1a;--muted:#5b5b57;--accent:#284b9e}
 :root[data-theme="dark"]{color-scheme:dark;--page:#12141a;--panel:#1b1f27;--sunken:#242934;--line:#313846;--ink:#eff3f9;--muted:#a5b0c2;--accent:#afc4ff}
@@ -56,16 +71,29 @@ ${screenshots ? `<div class="row">${['design', 'implementation', 'overlay'].map(
 <h2>Missing in implementation</h2><p>${report.missing.map(cell).join(' · ') || 'None'}</p><h2>Extra in implementation</h2><p>${report.extra.map(cell).join(' · ') || 'None'}</p>${compareThemeScript}</body></html>`;
 }
 async function overlay(page, target) {
-  const images = ['design', 'implementation'].map(name => `data:image/png;base64,${readFileSync(path.join(target, `${name}.png`)).toString('base64')}`);
+  const images = ['design', 'implementation'].map(
+    name => `data:image/png;base64,${readFileSync(path.join(target, `${name}.png`)).toString('base64')}`,
+  );
   const data = await page.evaluate(async sources => {
-    const [a, b] = await Promise.all(sources.map(src => new Promise((resolve, reject) => {
-      const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = src;
-    })));
+    const [a, b] = await Promise.all(
+      sources.map(
+        src =>
+          new Promise((resolve, reject) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = reject;
+            image.src = src;
+          }),
+      ),
+    );
     const canvas = document.createElement('canvas');
-    canvas.width = Math.min(a.width, b.width); canvas.height = Math.min(a.height, b.height);
+    canvas.width = Math.min(a.width, b.width);
+    canvas.height = Math.min(a.height, b.height);
     const context = canvas.getContext('2d');
-    context.drawImage(a, 0, 0); const first = context.getImageData(0, 0, canvas.width, canvas.height);
-    context.clearRect(0, 0, canvas.width, canvas.height); context.drawImage(b, 0, 0);
+    context.drawImage(a, 0, 0);
+    const first = context.getImageData(0, 0, canvas.width, canvas.height);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(b, 0, 0);
     const second = context.getImageData(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < first.data.length; i += 4) {
       for (let c = 0; c < 3; c++) first.data[i + c] = Math.round((first.data[i + c] + second.data[i + c]) / 2);
@@ -79,33 +107,56 @@ async function overlay(page, target) {
 const safeName = value => encodeURIComponent(value).replace(/\./g, '%2E');
 async function settle(read, { now: monotonicNow = () => performance.now(), sleep = delay } = {}) {
   const started = monotonicNow();
-  let previous, changed = started;
+  let previous,
+    changed = started;
   for (;;) {
     const implementation = await read();
-    const state = JSON.stringify({ box: implementation.box, texts: implementation.texts.map(({ text, x, y, width, height }) => ({ text, x, y, width, height })) });
+    const state = JSON.stringify({
+      box: implementation.box,
+      texts: implementation.texts.map(({ text, x, y, width, height }) => ({ text, x, y, width, height })),
+    });
     const now = monotonicNow();
-    if (state !== previous) { previous = state; changed = now; }
+    if (state !== previous) {
+      previous = state;
+      changed = now;
+    }
     if (now - changed >= 300) return { implementation, settled: true };
     if (now - started >= 5000) return { implementation, settled: false };
     await sleep(Math.min(50, 5000 - (now - started)));
   }
 }
 async function adapterCall(adapter, method, ...args) {
-  try { return await adapter[method](...args); }
-  catch (cause) {
+  try {
+    return await adapter[method](...args);
+  } catch (cause) {
     if (cause instanceof CliError) throw cause;
     const code = classifyError(cause).error.code;
     throw new CliError(code === 'INTERNAL_ERROR' ? 'COMPARE_ADAPTER_FAILED' : code, cause.message, { cause });
   }
 }
 
-async function compareFrame(config, file, definition, options, data, { ensureBrowser, ensureServer, clock, log, output }) {
-  const adapter = config.compare, frame = definition.name;
-  if (!adapter.fixture) throw new CliError('CONFIG_INVALID', 'Compare needs compare.fixture(name); add it to adg.config.mjs');
-  if ([options.region,options.selector,options.page].filter(Boolean).length > 1) throw new CliError('USAGE_INVALID', 'Choose --region, --selector or --page');
-  const settings = {...definition.capture};
-  if (options.region || options.selector || options.page) { delete settings.region; delete settings.selector; delete settings.page; }
-  for (const key of ['region','selector','page','origin','viewport']) if (options[key] !== undefined) settings[key] = options[key];
+async function compareFrame(
+  config,
+  file,
+  definition,
+  options,
+  data,
+  { ensureBrowser, ensureServer, clock, log, output },
+) {
+  const adapter = config.compare,
+    frame = definition.name;
+  if (!adapter.fixture)
+    throw new CliError('CONFIG_INVALID', 'Compare needs compare.fixture(name); add it to adg.config.mjs');
+  if ([options.region, options.selector, options.page].filter(Boolean).length > 1)
+    throw new CliError('USAGE_INVALID', 'Choose --region, --selector or --page');
+  const settings = { ...definition.capture };
+  if (options.region || options.selector || options.page) {
+    delete settings.region;
+    delete settings.selector;
+    delete settings.page;
+  }
+  for (const key of ['region', 'selector', 'page', 'origin', 'viewport'])
+    if (options[key] !== undefined) settings[key] = options[key];
   settings.clicks = options.click ?? settings.clicks ?? [];
   const browser = await ensureBrowser();
   let sheet, app, overlayPage;
@@ -115,47 +166,105 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
     const fixture = await adapterCall(adapter, 'fixture', fixtureName);
     validateCompareFixture(adapter, fixture);
     // Why: Fresh browser context per capture prevents Chromium image resampling state from leaking across frames and altering PNG bytes.
-    sheet = await browser.newPage({colorScheme:fixture.theme,locale:fixture.locale,timezoneId:fixture.timezone,reducedMotion:'reduce'});
-    const frameBox = await loadFrame(sheet,definition,fixture.theme);
+    sheet = await browser.newPage({
+      colorScheme: fixture.theme,
+      locale: fixture.locale,
+      timezoneId: fixture.timezone,
+      reducedMotion: 'reduce',
+    });
+    const frameBox = await loadFrame(sheet, definition, fixture.theme);
     let design = await sheet.locator('[data-adg-frame] > :first-child').evaluate(implementationTexts);
     const size = viewport(settings.viewport ?? adapter.viewport);
     const origin = (settings.origin ?? '0 0').trim().split(/\s+/).map(Number);
-    if (settings.page && (origin.length !== 2 || !origin.every(Number.isFinite) || origin.some(n=>n<0) || origin[0]+frameBox.width>size.width || origin[1]+frameBox.height>size.height)) throw new CliError('CONFIG_INVALID', 'Frame does not fit capture viewport; fix origin or viewport');
-    if (!settings.page && !settings.region && !settings.selector) throw new CliError('CONFIG_INVALID', 'Frame needs capture; supply --page, --region or --selector');
+    if (
+      settings.page &&
+      (origin.length !== 2 ||
+        !origin.every(Number.isFinite) ||
+        origin.some(n => n < 0) ||
+        origin[0] + frameBox.width > size.width ||
+        origin[1] + frameBox.height > size.height)
+    )
+      throw new CliError('CONFIG_INVALID', 'Frame does not fit capture viewport; fix origin or viewport');
+    if (!settings.page && !settings.region && !settings.selector)
+      throw new CliError('CONFIG_INVALID', 'Frame needs capture; supply --page, --region or --selector');
     const serverBinding = await ensureServer();
     const url = compareFixtureUrl(adapter, fixture, { ...serverBinding, requireBound: true });
     await sheet.emulateMedia({ colorScheme: fixture.theme, reducedMotion: 'reduce' });
     await sheet.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), fixture.theme);
     design = await sheet.locator('[data-adg-frame] > :first-child').evaluate(implementationTexts);
-    const target = path.join(output, `${path.relative(config.design,file).replace(/\.tsx$/, '').split(path.sep).join('-')}-${safeName(frame)}-${safeName(fixtureName)}`);
+    const target = path.join(
+      output,
+      `${path
+        .relative(config.design, file)
+        .replace(/\.tsx$/, '')
+        .split(path.sep)
+        .join('-')}-${safeName(frame)}-${safeName(fixtureName)}`,
+    );
     mkdirSync(target, { recursive: true });
     const screenshots = !options['no-screenshots'];
     if (screenshots) await sheet.screenshot({ path: path.join(target, 'design.png'), clip: frameBox });
-    app = await browser.newPage({ viewport: size, colorScheme: fixture.theme, reducedMotion: 'reduce', locale: fixture.locale, timezoneId: fixture.timezone });
+    app = await browser.newPage({
+      viewport: size,
+      colorScheme: fixture.theme,
+      reducedMotion: 'reduce',
+      locale: fixture.locale,
+      timezoneId: fixture.timezone,
+    });
     for (const pattern of adapter.block ?? []) await app.route(pattern, route => route.abort());
-    await app.addInitScript(({ clock, theme }) => {
-      const original = Date, fixed = original.parse(clock);
-      function FixedDate(...values) {
-        if (!new.target) return new original(fixed).toString();
-        return Reflect.construct(original, values.length ? values : [fixed], new.target);
-      }
-      Object.setPrototypeOf(FixedDate, original); FixedDate.prototype = original.prototype; FixedDate.now = () => fixed;
-      globalThis.Date = FixedDate;
-      const apply = () => document.documentElement?.setAttribute('data-theme', theme);
-      if (document.documentElement) apply();
-      else { const observer = new MutationObserver(() => { if (document.documentElement) { apply(); observer.disconnect(); } }); observer.observe(document, { childList: true }); }
-      document.addEventListener('DOMContentLoaded', apply, { once: true });
-    }, { clock: fixture.clock, theme: fixture.theme });
+    await app.addInitScript(
+      ({ clock, theme }) => {
+        const original = Date,
+          fixed = original.parse(clock);
+        function FixedDate(...values) {
+          if (!new.target) return new original(fixed).toString();
+          return Reflect.construct(original, values.length ? values : [fixed], new.target);
+        }
+        Object.setPrototypeOf(FixedDate, original);
+        FixedDate.prototype = original.prototype;
+        FixedDate.now = () => fixed;
+        globalThis.Date = FixedDate;
+        const apply = () => document.documentElement?.setAttribute('data-theme', theme);
+        if (document.documentElement) apply();
+        else {
+          const observer = new MutationObserver(() => {
+            if (document.documentElement) {
+              apply();
+              observer.disconnect();
+            }
+          });
+          observer.observe(document, { childList: true });
+        }
+        document.addEventListener('DOMContentLoaded', apply, { once: true });
+      },
+      { clock: fixture.clock, theme: fixture.theme },
+    );
     let response;
-    try { response = await app.goto(url, { waitUntil: 'load' }); }
-    catch (cause) { throw new CliError(browser.isConnected() ? 'NETWORK_FAILED' : 'BROWSER_FAILED', cause.message, { cause }); }
-    if ([401,403].includes(response?.status())) throw new CliError('AUTH_REQUIRED', `Fixture navigation was refused with HTTP ${response.status()}.`);
+    try {
+      response = await app.goto(url, { waitUntil: 'load' });
+    } catch (cause) {
+      throw new CliError(browser.isConnected() ? 'NETWORK_FAILED' : 'BROWSER_FAILED', cause.message, { cause });
+    }
+    if ([401, 403].includes(response?.status()))
+      throw new CliError('AUTH_REQUIRED', `Fixture navigation was refused with HTTP ${response.status()}.`);
     if (adapter.ready) await adapterCall(adapter, 'ready', app, fixtureName);
     for (const name of settings.clicks) {
       let control;
-      for (const role of ['button', 'radio', 'tab', 'checkbox', 'switch', 'menuitem', 'menuitemradio', 'option', 'link']) {
+      for (const role of [
+        'button',
+        'radio',
+        'tab',
+        'checkbox',
+        'switch',
+        'menuitem',
+        'menuitemradio',
+        'option',
+        'link',
+      ]) {
         const candidate = app.getByRole(role, { name, exact: true }).filter({ visible: true }).first();
-        if (await candidate.count()) { control = candidate; break; }
+        if (await candidate.count()) {
+          control = candidate;
+          break;
+        }
       }
       if (!control) {
         throw new CliError('COMPARE_TARGET_NOT_FOUND', `No visible control matches --click=${JSON.stringify(name)}`);
@@ -163,20 +272,53 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
       await control.click();
     }
     await app.evaluate(() => document.fonts.ready);
-    const capture = settings.page ? { x: origin[0], y: origin[1], width: frameBox.width, height: frameBox.height } : undefined;
-    const panel = capture ? app.locator('html') : settings.selector ? app.locator(settings.selector).first() : app.getByRole('region', { name: settings.region, exact: true }).or(app.getByRole('dialog', { name: settings.region, exact: true })).first();
+    const capture = settings.page
+      ? { x: origin[0], y: origin[1], width: frameBox.width, height: frameBox.height }
+      : undefined;
+    const panel = capture
+      ? app.locator('html')
+      : settings.selector
+        ? app.locator(settings.selector).first()
+        : app
+            .getByRole('region', { name: settings.region, exact: true })
+            .or(app.getByRole('dialog', { name: settings.region, exact: true }))
+            .first();
     if (!capture) {
-      if (!await panel.count()) throw new CliError('COMPARE_TARGET_NOT_FOUND', 'Frame capture target does not exist.');
+      if (!(await panel.count()))
+        throw new CliError('COMPARE_TARGET_NOT_FOUND', 'Frame capture target does not exist.');
       await panel.scrollIntoViewIfNeeded();
     }
     const { implementation, settled } = await settle(async () => {
       const result = await panel.evaluate(implementationTexts, capture);
       if (adapter.texts) {
-        const additional = await adapterCall(adapter, 'texts', app), box = result.box;
-        if (!Array.isArray(additional) || additional.some(t => typeof t.text !== 'string' || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(t[key])))) throw new CliError('CONFIG_INVALID', 'compare.texts must return text boxes in page coordinates; fix adg.config.mjs');
-        result.texts.push(...additional.filter(t => t.x >= box.x && t.y >= box.y && t.x + t.width <= box.x + box.width && t.y + t.height <= box.y + box.height).map(t => ({
-          ...t, order: undefined, x: t.x - box.x, y: t.y - box.y,
-        })));
+        const additional = await adapterCall(adapter, 'texts', app),
+          box = result.box;
+        if (
+          !Array.isArray(additional) ||
+          additional.some(
+            t => typeof t.text !== 'string' || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(t[key])),
+          )
+        )
+          throw new CliError(
+            'CONFIG_INVALID',
+            'compare.texts must return text boxes in page coordinates; fix adg.config.mjs',
+          );
+        result.texts.push(
+          ...additional
+            .filter(
+              t =>
+                t.x >= box.x &&
+                t.y >= box.y &&
+                t.x + t.width <= box.x + box.width &&
+                t.y + t.height <= box.y + box.height,
+            )
+            .map(t => ({
+              ...t,
+              order: undefined,
+              x: t.x - box.x,
+              y: t.y - box.y,
+            })),
+        );
       }
       return result;
     }, clock);
@@ -187,20 +329,35 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
       overlayPage = await browser.newPage();
       await overlay(overlayPage, target);
     }
-    const report = { ...compareReport(relative(config, file), frame, fixtureName, {...design,box:frameBox}, implementation), settled };
+    const report = {
+      ...compareReport(relative(config, file), frame, fixtureName, { ...design, box: frameBox }, implementation),
+      settled,
+    };
     writeFileSync(path.join(target, 'report.json'), JSON.stringify(report, null, 2) + '\n');
     writeFileSync(path.join(target, 'index.html'), reportHtml(report, screenshots));
-    const paths = { ...(screenshots ? { design: path.join(target,'design.png'), implementation: path.join(target,'implementation.png'), overlay: path.join(target,'overlay.png') } : {}), report: path.join(target,'report.json'), html: path.join(target,'index.html') };
-    const {asset, ...measured} = report;
-    data.comparisons.push({source:asset, ...measured, theme:fixture.theme, paths});
+    const paths = {
+      ...(screenshots
+        ? {
+            design: path.join(target, 'design.png'),
+            implementation: path.join(target, 'implementation.png'),
+            overlay: path.join(target, 'overlay.png'),
+          }
+        : {}),
+      report: path.join(target, 'report.json'),
+      html: path.join(target, 'index.html'),
+    };
+    const { asset, ...measured } = report;
+    data.comparisons.push({ source: asset, ...measured, theme: fixture.theme, paths });
     data.summary.frames++;
     data.summary.matched += report.matched;
     data.summary.offsets += report.offBy2px.length;
     data.summary.missing += report.missing.length;
     data.summary.extra += report.extra.length;
     if (!data.all && !options.impacted) data.indexPath = paths.html;
-    log(`${relative(config, paths.html)}: matched ${report.matched}, ${report.offBy2px.length} off by >2px, ${report.missing.length} missing, ${report.extra.length} extra.`);
-    return {...report, report:path.relative(output,paths.html)};
+    log(
+      `${relative(config, paths.html)}: matched ${report.matched}, ${report.offBy2px.length} off by >2px, ${report.missing.length} missing, ${report.extra.length} extra.`,
+    );
+    return { ...report, report: path.relative(output, paths.html) };
   } catch (cause) {
     throw commandFailure(cause, data, [], browser.isConnected() ? 'RENDER_FAILED' : 'BROWSER_FAILED');
   } finally {
@@ -208,12 +365,34 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
   }
 }
 
-export async function compare(config, args = [], options = {}, { launchBrowser = launch, clock, log = console.log, session } = {}) {
-  if (options.impacted && !session) return withImpacted(config, args, options, 'compare', selected =>
-    compare(config, args, options, { launchBrowser, clock, log, session: selected }));
-  const data = {project:config.root, complete:false, impact:session?.selection ?? null, all:!!options.all, comparisons:[], skipped:[], summary:{frames:0,matched:0,offsets:0,missing:0,extra:0}, indexPath:null, summaryPath:null};
-  const warnings = [], reports = [];
-  let browser, stop, started = false, serverBinding = { port: config.compare?.port }, primary;
+export async function compare(
+  config,
+  args = [],
+  options = {},
+  { launchBrowser = launch, clock, log = console.log, session } = {},
+) {
+  if (options.impacted && !session)
+    return withImpacted(config, args, options, 'compare', selected =>
+      compare(config, args, options, { launchBrowser, clock, log, session: selected }),
+    );
+  const data = {
+    project: config.root,
+    complete: false,
+    impact: session?.selection ?? null,
+    all: !!options.all,
+    comparisons: [],
+    skipped: [],
+    summary: { frames: 0, matched: 0, offsets: 0, missing: 0, extra: 0 },
+    indexPath: null,
+    summaryPath: null,
+  };
+  const warnings = [],
+    reports = [];
+  let browser,
+    stop,
+    started = false,
+    serverBinding = { port: config.compare?.port },
+    primary;
   const ensureBrowser = async () => {
     if (!browser) browser = await launchBrowser();
     return browser;
@@ -228,12 +407,19 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
       return serverBinding;
     }
     if (!handle || typeof handle !== 'object' || typeof handle.stop !== 'function') {
-      throw new CliError('CONFIG_INVALID', 'compare.start must return a stop function or { stop, port?, url? }; fix adg.config.mjs');
+      throw new CliError(
+        'CONFIG_INVALID',
+        'compare.start must return a stop function or { stop, port?, url? }; fix adg.config.mjs',
+      );
     }
     stop = handle.stop;
     if (handle.url !== undefined) {
       let parsed;
-      try { parsed = new URL(handle.url); } catch { parsed = null; }
+      try {
+        parsed = new URL(handle.url);
+      } catch {
+        parsed = null;
+      }
       if (!parsed || !['http:', 'https:'].includes(parsed.protocol)) {
         throw new CliError('CONFIG_INVALID', 'compare.start url must be a valid HTTP or HTTPS URL; fix adg.config.mjs');
       }
@@ -247,74 +433,128 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
     return serverBinding;
   };
   try {
-    if (options['out-dir'] !== undefined && !options['out-dir'].trim()) throw new CliError('USAGE_INVALID', 'Set --out-dir to a directory.');
-    const output = options['out-dir'] === undefined ? path.join(config.output, 'compare') : path.resolve(config.root, options['out-dir']);
-    const requestedFrames = options.frame === undefined ? null
-      : [...new Set((Array.isArray(options.frame) ? options.frame : [options.frame]).filter(v => v !== undefined))];
+    if (options['out-dir'] !== undefined && !options['out-dir'].trim())
+      throw new CliError('USAGE_INVALID', 'Set --out-dir to a directory.');
+    const output =
+      options['out-dir'] === undefined
+        ? path.join(config.output, 'compare')
+        : path.resolve(config.root, options['out-dir']);
+    const requestedFrames =
+      options.frame === undefined
+        ? null
+        : [...new Set((Array.isArray(options.frame) ? options.frame : [options.frame]).filter(v => v !== undefined))];
     if (requestedFrames?.some(name => typeof name !== 'string' || !name.trim())) {
       throw new CliError('USAGE_INVALID', 'Choose a non-empty --frame name.');
     }
     const multiFrame = requestedFrames !== null && requestedFrames.length > 1;
     const batch = !!options.all || !!session || multiFrame;
     const activeFrames = session
-      ? new Set(session.chosen.filter(row => row.after && session.themes.some(theme => session.scheduled(row, theme))).map(row => JSON.stringify([row.source, row.frame])))
+      ? new Set(
+          session.chosen
+            .filter(row => row.after && session.themes.some(theme => session.scheduled(row, theme)))
+            .map(row => JSON.stringify([row.source, row.frame])),
+        )
       : null;
     const files = session
-      ? session.sources.filter(source => !source.endsWith('.mmd')).map(source => path.join(config.root, source)).filter(existsSync)
+      ? session.sources
+          .filter(source => !source.endsWith('.mmd'))
+          .map(source => path.join(config.root, source))
+          .filter(existsSync)
       : selectSources(config, args);
     const matchedRequested = new Set();
     for (const file of files) {
       const sourceRel = relative(config, file);
-      const built = session?.views[1].built.get(sourceRel) ?? await buildSource(config, file, { allowLegacy: false });
-      const frames = requestedFrames !== null
-        ? built.frames.filter(frame => requestedFrames.includes(frame.name))
-        : built.frames;
+      const built = session?.views[1].built.get(sourceRel) ?? (await buildSource(config, file, { allowLegacy: false }));
+      const frames =
+        requestedFrames !== null ? built.frames.filter(frame => requestedFrames.includes(frame.name)) : built.frames;
       for (const frame of frames) matchedRequested.add(frame.name);
-      if (!batch && requestedFrames && !frames.length) throw new CliError('FRAME_NOT_FOUND', `Unknown frame ${requestedFrames[0]}; choose a declared frame`);
+      if (!batch && requestedFrames && !frames.length)
+        throw new CliError('FRAME_NOT_FOUND', `Unknown frame ${requestedFrames[0]}; choose a declared frame`);
       for (const frame of frames) {
         if (activeFrames && !activeFrames.has(JSON.stringify([sourceRel, frame.name]))) continue;
         if (batch && !frame.fixture) {
-          data.skipped.push({source:sourceRel,frame:frame.name,reason:'no_fixture'});
-          if (!warnings.some(warning => warning.code === 'COMPARE_FRAMES_SKIPPED')) warnings.push({code:'COMPARE_FRAMES_SKIPPED',message:'Frames without fixtures were skipped.',next:[]});
+          data.skipped.push({ source: sourceRel, frame: frame.name, reason: 'no_fixture' });
+          if (!warnings.some(warning => warning.code === 'COMPARE_FRAMES_SKIPPED'))
+            warnings.push({
+              code: 'COMPARE_FRAMES_SKIPPED',
+              message: 'Frames without fixtures were skipped.',
+              next: [],
+            });
           continue;
         }
-        const frameOptions = batch ? { frame: frame.name, 'no-screenshots': options['no-screenshots'] } : { ...options, frame: frame.name };
-        reports.push(await compareFrame(config,file,frame,frameOptions,data,{ensureBrowser,ensureServer,clock,log,output}));
-        if (!data.comparisons.at(-1).settled) throw new CliError('COMPARE_UNSETTLED', 'Comparison text boxes did not settle within 5 seconds.', {humanReported:true});
+        const frameOptions = batch
+          ? { frame: frame.name, 'no-screenshots': options['no-screenshots'] }
+          : { ...options, frame: frame.name };
+        reports.push(
+          await compareFrame(config, file, frame, frameOptions, data, {
+            ensureBrowser,
+            ensureServer,
+            clock,
+            log,
+            output,
+          }),
+        );
+        if (!data.comparisons.at(-1).settled)
+          throw new CliError('COMPARE_UNSETTLED', 'Comparison text boxes did not settle within 5 seconds.', {
+            humanReported: true,
+          });
       }
     }
     if (multiFrame && !session) {
       const missingFrame = requestedFrames.find(name => !matchedRequested.has(name));
       if (missingFrame) throw new CliError('FRAME_NOT_FOUND', `Unknown frame ${missingFrame}; choose a declared frame`);
     }
-    if (data.skipped.length && !data.comparisons.length &&
-        data.skipped.every(item => isStudySource(path.relative(config.design, path.join(config.root, item.source)).split(path.sep).join('/')))) {
+    if (
+      data.skipped.length &&
+      !data.comparisons.length &&
+      data.skipped.every(item =>
+        isStudySource(path.relative(config.design, path.join(config.root, item.source)).split(path.sep).join('/')),
+      )
+    ) {
       const warning = warnings.find(item => item.code === 'COMPARE_FRAMES_SKIPPED');
       if (warning) {
-        warning.message = 'Study frames under studies/ have no runtime compare fixtures; verify them with adg render --theme=both and adg review.';
-        warning.next = [{ argv: ['adg', 'render', '--theme=both', '--json'], reason: 'Render study frames in both themes for visual comparison.' }];
+        warning.message =
+          'Study frames under studies/ have no runtime compare fixtures; verify them with adg render --theme=both and adg review.';
+        warning.next = [
+          {
+            argv: ['adg', 'render', '--theme=both', '--json'],
+            reason: 'Render study frames in both themes for visual comparison.',
+          },
+        ];
       }
     }
     if (options.all || ((options.impacted || multiFrame) && reports.length)) {
-      const target=output; mkdirSync(target,{recursive:true});
-      writeFileSync(path.join(target,'summary.json'),JSON.stringify(reports,null,2)+'\n');
-      data.summaryPath = path.join(target,'summary.json');
-      writeFileSync(path.join(target,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Design comparisons</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body><div class="page-head"><h1>Design comparisons</h1>${compareThemeControl}</div><table><tr><th>Source</th><th>Frame</th><th>Matched</th><th>Offsets</th><th>Missing</th><th>Extra</th></tr>${reports.map(r=>`<tr><td>${cell(r.asset)}</td><td><a href="${cell(r.report)}">${cell(r.frame)}</a></td><td>${r.matched}</td><td>${r.offBy2px.length}</td><td>${r.missing.length}</td><td>${r.extra.length}</td></tr>`).join('')}</table>${compareThemeScript}</body></html>`);
-      data.indexPath = path.join(target,'index.html');
+      const target = output;
+      mkdirSync(target, { recursive: true });
+      writeFileSync(path.join(target, 'summary.json'), JSON.stringify(reports, null, 2) + '\n');
+      data.summaryPath = path.join(target, 'summary.json');
+      writeFileSync(
+        path.join(target, 'index.html'),
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Design comparisons</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body><div class="page-head"><h1>Design comparisons</h1>${compareThemeControl}</div><table><tr><th>Source</th><th>Frame</th><th>Matched</th><th>Offsets</th><th>Missing</th><th>Extra</th></tr>${reports.map(r => `<tr><td>${cell(r.asset)}</td><td><a href="${cell(r.report)}">${cell(r.frame)}</a></td><td>${r.matched}</td><td>${r.offBy2px.length}</td><td>${r.missing.length}</td><td>${r.extra.length}</td></tr>`).join('')}</table>${compareThemeScript}</body></html>`,
+      );
+      data.indexPath = path.join(target, 'index.html');
     }
     if (!data.comparisons.length) emptySelection(warnings);
     data.complete = true;
-    if (data.summary.offsets || data.summary.missing || data.summary.extra) throw new CliError('COMPARE_FAILED', 'Comparison found text or position differences.', {data,warnings,humanReported:true});
-    return {data,warnings};
+    if (data.summary.offsets || data.summary.missing || data.summary.extra)
+      throw new CliError('COMPARE_FAILED', 'Comparison found text or position differences.', {
+        data,
+        warnings,
+        humanReported: true,
+      });
+    return { data, warnings };
   } catch (cause) {
     primary = commandFailure(cause, data, warnings);
     throw primary;
   } finally {
     try {
-      if (browser) await cleanup(() => browser.close(), primary).catch(cause => {
-        primary = commandFailure(cause, data, warnings);
-        throw primary;
-      });
-    } finally { if (typeof stop === 'function') await cleanup(stop, primary); }
+      if (browser)
+        await cleanup(() => browser.close(), primary).catch(cause => {
+          primary = commandFailure(cause, data, warnings);
+          throw primary;
+        });
+    } finally {
+      if (typeof stop === 'function') await cleanup(stop, primary);
+    }
   }
 }

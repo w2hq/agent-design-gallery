@@ -35,9 +35,13 @@ function viewOptions(themePreference, changed, codex) {
       ${item('system')}${item('light')}${item('dark')}
     </div>
   </div>
-  ${changed ? `<div class="icon-group" data-compare-options role="group" aria-label="Comparison mode">
+  ${
+    changed
+      ? `<div class="icon-group" data-compare-options role="group" aria-label="Comparison mode">
     ${toggle('columns-2', 'Split view', 'split', false)}${toggle('arrow-left-right', 'Slider view', 'slider', true)}
-  </div>` : ''}`;
+  </div>`
+      : ''
+  }`;
 }
 
 function summaryLine(report) {
@@ -47,23 +51,34 @@ function summaryLine(report) {
     if (omitted) parts.push(`${omitted} more in full HTML`);
     return parts.join(' · ');
   }
-  const parts = ['added', 'changed', 'removed', 'moved'].filter(kind => counts[kind]).map(kind => `${counts[kind]} ${kind}`);
+  const parts = ['added', 'changed', 'removed', 'moved']
+    .filter(kind => counts[kind])
+    .map(kind => `${counts[kind]} ${kind}`);
   if (omitted) parts.push(`${omitted} more in full HTML`);
   return parts.join(' · ') || 'No changes';
 }
 
 function cardHtml(card, index, codex) {
   const { origin } = card;
-  const badge = card.proposed ? 'Proposed' : card.status === 'added' ? 'Added' : card.change?.kind === 'inherited' ? 'Inherited' : '';
+  const badge = card.proposed
+    ? 'Proposed'
+    : card.status === 'added'
+      ? 'Added'
+      : card.change?.kind === 'inherited'
+        ? 'Inherited'
+        : '';
   const commitBadge = card.commit
     ? `<span class="badge commit-badge" title="${escape(`${card.commit.sha.slice(0, 10)} · ${card.commit.author}: ${card.commit.subject}`)}">${escape(short(card.commit.sha))}${card.commit.author ? ` · ${escape(card.commit.author)}` : ''}</span>`
     : '';
   const title = escape(origin.frame);
-  const noteText = [card.exemptReason ? `Capture exemption: ${card.exemptReason}` : '', card.note ?? ''].filter(Boolean).join(' · ');
+  const noteText = [card.exemptReason ? `Capture exemption: ${card.exemptReason}` : '', card.note ?? '']
+    .filter(Boolean)
+    .join(' · ');
   return `<article class="frame-card" data-embed-card="${index}" aria-labelledby="embed-frame-${index}">
     <header class="card-head">
-      <h2 id="embed-frame-${index}">${origin.href
-        ? `<a href="${escape(origin.href)}" target="_blank" rel="noopener">${title}</a>` : title}</h2>
+      <h2 id="embed-frame-${index}">${
+        origin.href ? `<a href="${escape(origin.href)}" target="_blank" rel="noopener">${title}</a>` : title
+      }</h2>
       ${badge ? `<span class="badge">${badge}</span>` : ''}${card.kind === 'specimen' ? '<span class="badge">Specimen</span>' : card.kind === 'host' ? '<span class="badge">Host</span>' : ''}${card.exemptReason ? '<span class="badge">Exempt</span>' : ''}${commitBadge}
       ${card.expressive ? `<span class="badge">Signature moment · ${escape(card.expressive)}</span>` : ''}
       <div class="card-actions">
@@ -87,18 +102,32 @@ function revisionsHtml(report) {
     const label = changed === commits.length ? `${commits.length} commits` : `${changed}/${commits.length} commits`;
     return `<span title="${escape(commits.map(item => `${short(item.sha)} ${item.subject}`).join('\n'))}">${escape(label)}</span>`;
   }
-  const right = currentKind === 'revision' ? short(head) : (!head || head === base ? 'Working' : short(head));
+  const right = currentKind === 'revision' ? short(head) : !head || head === base ? 'Working' : short(head);
   return `<code>${escape(short(base))}</code> → <code>${escape(right)}</code>`;
 }
 
-export function reviewEmbedDocument(report, { properties, styleChunks, styles, templates, attributes = [] }, target = 'antigravity') {
+export function reviewEmbedDocument(
+  report,
+  { properties, styleChunks, styles, templates, attributes = [] },
+  target = 'antigravity',
+) {
   const { title, theme, base, head, cards, failures } = report;
   const themePreference = ['system', 'light', 'dark'].includes(report.themePreference) ? report.themePreference : theme;
   const codex = target === 'codex';
   const changed = cards.some(card => card.before);
   const payload = {
-    title, base, head, attributes,
-    cards: cards.map(({ source, frame, origin, before, after, proposed }) => ({ source, frame, origin, before, after, proposed })),
+    title,
+    base,
+    head,
+    attributes,
+    cards: cards.map(({ source, frame, origin, before, after, proposed }) => ({
+      source,
+      frame,
+      origin,
+      before,
+      after,
+      proposed,
+    })),
   };
   const stylesPayload = `{\n"chunks":[\n${styleChunks.map(chunk => safeJson(chunk)).join(',\n')}\n],\n"specs":${safeJson(styles)}\n}`;
   const zoomButton = (icon, label, action) => iconButton(icon, label, `data-zoom="${action}"`, { codex });
@@ -113,10 +142,18 @@ export function reviewEmbedDocument(report, { properties, styleChunks, styles, t
     <span class="summary">${escape(summaryLine(report))}</span>
     <span class="revisions">${revisionsHtml(report)}</span>
   </header>
-  ${failures.length ? `<section class="failures" role="alert"><strong>Some sources could not be built</strong><ul>${failures.map(f =>
-    `<li><code>${escape(f.source)}</code> (${escape(f.side)}): ${escape(f.message)}</li>`).join('')}</ul></section>` : ''}
-  ${cards.length ? `<div class="cards">${cards.map((card, index) => cardHtml(card, index, codex)).join('')}</div>`
-    : `<div class="empty">${report.omitted ? 'Open the full HTML review for previews.' : report.selection ? 'No matching frames.' : 'No changed frames.'}</div>`}
+  ${
+    failures.length
+      ? `<section class="failures" role="alert"><strong>Some sources could not be built</strong><ul>${failures
+          .map(f => `<li><code>${escape(f.source)}</code> (${escape(f.side)}): ${escape(f.message)}</li>`)
+          .join('')}</ul></section>`
+      : ''
+  }
+  ${
+    cards.length
+      ? `<div class="cards">${cards.map((card, index) => cardHtml(card, index, codex)).join('')}</div>`
+      : `<div class="empty">${report.omitted ? 'Open the full HTML review for previews.' : report.selection ? 'No matching frames.' : 'No changed frames.'}</div>`
+  }
   ${renderCaptureExemptions(bottomExemptions)}
   <p data-handoff-status role="status" hidden></p>
   <dialog id="embed-zoom" aria-labelledby="embed-zoom-title">
@@ -183,9 +220,15 @@ function mountEmbed(restore) {
   const zoomScale = dialog.querySelector('[data-zoom-scale]');
   const sheetCache = new Map();
   const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const resolveTheme = preference => preference === 'system' ? (media.matches ? 'dark' : 'light') : preference;
-  const initialPreference = ['system', 'light', 'dark'].includes(root.dataset.themePreference) ? root.dataset.themePreference : 'system';
-  const appearance = { preference: initialPreference, theme: resolveTheme(initialPreference), mode: root.dataset.comparisonMode };
+  const resolveTheme = preference => (preference === 'system' ? (media.matches ? 'dark' : 'light') : preference);
+  const initialPreference = ['system', 'light', 'dark'].includes(root.dataset.themePreference)
+    ? root.dataset.themePreference
+    : 'system';
+  const appearance = {
+    preference: initialPreference,
+    theme: resolveTheme(initialPreference),
+    mode: root.dataset.comparisonMode,
+  };
   const zoomState = { ...appearance };
   const themeLabels = { system: 'System', light: 'Light', dark: 'Dark' };
   root.dataset.previewTheme = appearance.theme;
@@ -209,7 +252,10 @@ function mountEmbed(restore) {
     const cacheKey = base ? 'b:' + index : 'e:' + index;
     if (!sheetCache.has(cacheKey)) {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync((base ? 'review-document,review-body{display:block}review-document{min-height:100%}' : '') + expandStyle(styleSpecs[index]));
+      sheet.replaceSync(
+        (base ? 'review-document,review-body{display:block}review-document{min-height:100%}' : '') +
+          expandStyle(styleSpecs[index]),
+      );
       sheetCache.set(cacheKey, sheet);
     }
     return sheetCache.get(cacheKey);
@@ -221,7 +267,12 @@ function mountEmbed(restore) {
     const { width, height } = preview;
     specimen.style.width = width + 'px';
     specimen.style.height = height + 'px';
-    for (const [unit, extent] of Object.entries({ vw: width, vh: height, vmin: Math.min(width, height), vmax: Math.max(width, height) })) {
+    for (const [unit, extent] of Object.entries({
+      vw: width,
+      vh: height,
+      vmin: Math.min(width, height),
+      vmax: Math.max(width, height),
+    })) {
       specimen.style.setProperty('--review-' + unit, extent / 100 + 'px');
     }
     const shadow = specimen.attachShadow({ mode: 'open' });
@@ -255,8 +306,7 @@ function mountEmbed(restore) {
     function fit() {
       if (!element.clientWidth) return;
       const sliderMode = element.dataset.mode === 'slider';
-      const room = sliderMode ? curtain.clientWidth
-        : views[1].well.clientWidth;
+      const room = sliderMode ? curtain.clientWidth : views[1].well.clientWidth;
       if (!room) return;
       const available = Math.max(1, room - 4) / width;
       const scale = enlarged ? Math.min(4, available) : Math.min(1, available, 172 / height);
@@ -357,22 +407,43 @@ function mountEmbed(restore) {
     });
     if (menu && trigger) {
       menu.addEventListener('keydown', event => {
-        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.focus(); return; }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          trigger.focus();
+          return;
+        }
         const index = choices.indexOf(document.activeElement);
-        const next = event.key === 'ArrowDown' ? choices[index < 0 ? 0 : (index + 1) % choices.length]
-          : event.key === 'ArrowUp' ? choices[index <= 0 ? choices.length - 1 : index - 1]
-          : event.key === 'Home' ? choices[0]
-          : event.key === 'End' ? choices.at(-1)
-          : null;
+        const next =
+          event.key === 'ArrowDown'
+            ? choices[index < 0 ? 0 : (index + 1) % choices.length]
+            : event.key === 'ArrowUp'
+              ? choices[index <= 0 ? choices.length - 1 : index - 1]
+              : event.key === 'Home'
+                ? choices[0]
+                : event.key === 'End'
+                  ? choices.at(-1)
+                  : null;
         if (!next) return;
         event.preventDefault();
         next.focus();
       });
       trigger.addEventListener('keydown', event => {
         if (menu.hidden) return;
-        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setOpen(false); return; }
-        if (event.key === 'ArrowDown' || event.key === 'Home') { event.preventDefault(); choices[0]?.focus(); }
-        else if (event.key === 'ArrowUp' || event.key === 'End') { event.preventDefault(); choices.at(-1)?.focus(); }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          return;
+        }
+        if (event.key === 'ArrowDown' || event.key === 'Home') {
+          event.preventDefault();
+          choices[0]?.focus();
+        } else if (event.key === 'ArrowUp' || event.key === 'End') {
+          event.preventDefault();
+          choices.at(-1)?.focus();
+        }
       });
     }
   }
@@ -420,8 +491,13 @@ function mountEmbed(restore) {
     if (compareOptions) compareOptions.hidden = !before;
     dialog.querySelector('#embed-zoom-title').textContent = origin.frame;
     const dimensions = frame => Math.round(frame.width) + ' × ' + Math.round(frame.height);
-    const size = before && dimensions(before) !== dimensions(after) ? dimensions(before) + ' → ' + dimensions(after) : dimensions(after);
-    dialog.querySelector('[data-zoom-info]').textContent = [origin.layer, origin.title, size].filter(Boolean).join(' · ');
+    const size =
+      before && dimensions(before) !== dimensions(after)
+        ? dimensions(before) + ' → ' + dimensions(after)
+        : dimensions(after);
+    dialog.querySelector('[data-zoom-info]').textContent = [origin.layer, origin.title, size]
+      .filter(Boolean)
+      .join(' · ');
     activeZoom = makeComparison(card, zoomState, true);
     zoomContent.replaceChildren(activeZoom.element);
     zoom = 100;

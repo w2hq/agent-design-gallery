@@ -27,17 +27,20 @@ export function createServerMotion({ cacheDirectoryFor, readOnly, readProject, s
     if (!changed.size) return;
     const summaries = await createIndexStore({
       directory: path.join(cacheDirectoryFor(directory), 'motion-frames'),
-      persist: !readOnly
+      persist: !readOnly,
     });
     try {
       for (const source of changed) {
-        if (!inventory.has(source)) { motionOwners.delete(source); continue; }
+        if (!inventory.has(source)) {
+          motionOwners.delete(source);
+          continue;
+        }
         try {
           const file = path.join(directory, source.replace(/\.tsx$/, '.motion.json'));
           const { ino, size, ctimeNs } = await stat(file, { bigint: true });
           const key = JSON.stringify([3, project.root, source, String(ino), String(size), String(ctimeNs)]);
           const usesPatterns = (await readFile(file, 'utf8')).includes('"pattern"');
-          const saved = reopening && !usesPatterns && await summaries.get(key);
+          const saved = reopening && !usesPatterns && (await summaries.get(key));
           if (Array.isArray(saved?.frames) && Array.isArray(saved?.edges) && Array.isArray(saved?.declarations)) {
             motionOwners.set(source, saved);
             continue;
@@ -45,7 +48,13 @@ export function createServerMotion({ cacheDirectoryFor, readOnly, readProject, s
           const { sourceMotion } = await import('./toolkit/play-endpoint.mjs');
           const motion = sourceMotion(project, directory, source);
           const frames = [...new Set(motion.records.map(r => r.edge.from.frame))];
-          const edges = motion.records.map(({ edge: { id, from, to, trigger, label } }) => ({ id, from, to, trigger, label }));
+          const edges = motion.records.map(({ edge: { id, from, to, trigger, label } }) => ({
+            id,
+            from,
+            to,
+            trigger,
+            label,
+          }));
           const entry = { frames, edges, declarations: motion.declarations };
           motionOwners.set(source, { ...entry, motion });
           if (!usesPatterns) await summaries.put(key, entry);
@@ -67,7 +76,10 @@ export function createServerMotion({ cacheDirectoryFor, readOnly, readProject, s
     const owners = [...motionOwners.keys()].sort().map(source => motionOwners.get(source));
     const edges = owners.flatMap(row => row.edges ?? []);
     const declarations = owners.flatMap(row => row.declarations ?? []);
-    const { byFrame } = motionFlows(edges.filter(edge => available(edge.from) && available(edge.to)).map(edge => ({ edge })), declarations);
+    const { byFrame } = motionFlows(
+      edges.filter(edge => available(edge.from) && available(edge.to)).map(edge => ({ edge })),
+      declarations,
+    );
     motionEdges = edges.map(({ trigger, ...edge }) => {
       const { on, key, value, target } = trigger;
       const flow = byFrame.get(frameKey(edge.from));
@@ -81,7 +93,12 @@ export function createServerMotion({ cacheDirectoryFor, readOnly, readProject, s
   }
 
   function changedSources(motionSources, sidecars, inputsChanged) {
-    const changedMotion = new Set([...motionSources,...[...new Set([...sidecars,...motionOwners.keys()])].filter(name=>sidecars.has(name)!==motionOwners.has(name))]);
+    const changedMotion = new Set([
+      ...motionSources,
+      ...[...new Set([...sidecars, ...motionOwners.keys()])].filter(
+        name => sidecars.has(name) !== motionOwners.has(name),
+      ),
+    ]);
     if (inputsChanged) for (const source of sidecars) changedMotion.add(source);
     return changedMotion;
   }
@@ -97,25 +114,48 @@ export function createServerMotion({ cacheDirectoryFor, readOnly, readProject, s
     }
     if (url.pathname === '/api/play') {
       const { activeProject, codePaths } = readProject();
-      const source = url.searchParams.get('source'), frame = url.searchParams.get('frame');
-      if (!activeProject || !codePaths.has(source) || !source.endsWith('.tsx')) return json(response,404,{error:'Unknown playback source.'});
+      const source = url.searchParams.get('source'),
+        frame = url.searchParams.get('frame');
+      if (!activeProject || !codePaths.has(source) || !source.endsWith('.tsx'))
+        return json(response, 404, { error: 'Unknown playback source.' });
       const indexed = motionOwners.get(source);
       if (indexed?.error) throw indexed.error;
-      if (!url.searchParams.has('scene')) return json(response, 200, { available: indexed?.frames.includes(frame) ?? false });
+      if (!url.searchParams.has('scene'))
+        return json(response, 200, { available: indexed?.frames.includes(frame) ?? false });
       const { playEndpoint, playbackGraph } = await import('./toolkit/play-endpoint.mjs');
       const current = readProject();
       playGraph ??= playbackGraph(current.activeProject, current.root, motionOwners, current.codePaths);
       if (indexed?.error) throw indexed.error;
-      const result = await playEndpoint(current.activeProject, current.root, source, frame, url.searchParams.get('theme'), sourceBuild, playGraph);
+      const result = await playEndpoint(
+        current.activeProject,
+        current.root,
+        source,
+        frame,
+        url.searchParams.get('theme'),
+        sourceBuild,
+        playGraph,
+      );
       return json(response, 200, result);
     }
   }
 
   return {
-    boardMotionEdges, changedSources, handle, indexMotion,
-    get hasOwners() { return motionOwners.size > 0; },
-    get frames() { return motionFrames; },
-    reset() { motionOwners.clear(); motionFrames = motionEdges = undefined; },
-    invalidate() { playGraph = motionEdges = null; },
+    boardMotionEdges,
+    changedSources,
+    handle,
+    indexMotion,
+    get hasOwners() {
+      return motionOwners.size > 0;
+    },
+    get frames() {
+      return motionFrames;
+    },
+    reset() {
+      motionOwners.clear();
+      motionFrames = motionEdges = undefined;
+    },
+    invalidate() {
+      playGraph = motionEdges = null;
+    },
   };
 }

@@ -12,11 +12,12 @@ export function sourceMotion(config, root, source) {
   const graph = readMotion(config, existsSync(sidecar) ? [sidecar] : []);
   return {
     records: graph.records.filter(r => r.valid && r.edge.from.source === owner),
-    declarations: graph.declarations
+    declarations: graph.declarations,
   };
 }
 export function playbackGraph(config, root, owners, inventory) {
-  const records = [], declarations = [];
+  const records = [],
+    declarations = [];
   for (const source of [...owners.keys()].sort()) {
     const indexed = owners.get(source);
     if (indexed.error) continue;
@@ -30,7 +31,7 @@ export function playbackGraph(config, root, owners, inventory) {
   }
   const design = relative(config, root);
   const prefix = design ? design + '/' : '';
-  const available = (ref) => ref.source.startsWith(prefix) && inventory.has(ref.source.slice(prefix.length));
+  const available = ref => ref.source.startsWith(prefix) && inventory.has(ref.source.slice(prefix.length));
   const playable = records.filter(({ edge }) => available(edge.from) && available(edge.to));
   return { records, flows: motionFlows(playable, declarations).byFrame };
 }
@@ -39,7 +40,7 @@ export async function playEndpoint(config, root, source, frame, theme, build, gr
   const ref = { source: relative(config, path.join(root, source)), frame };
   const records = graph.records.filter(r => r.edge.from.source === ref.source && r.edge.from.frame === frame);
   const built = await build(source),
-    endpoint = built.frames.find((f) => f.name === frame);
+    endpoint = built.frames.find(f => f.name === frame);
   if (!endpoint) throw new CliError('FRAME_NOT_FOUND', 'Unknown playback frame.');
   const tokens = loadTokens(config),
     design = relative(config, root);
@@ -53,16 +54,24 @@ export async function playEndpoint(config, root, source, frame, theme, build, gr
     width: endpoint.width,
     height: endpoint.height,
     edges,
-    flow: graph.flows.get(frameKey(ref)) ?? null
+    flow: graph.flows.get(frameKey(ref)) ?? null,
   };
 }
 
 function playbackEdge(edge, endpoint, tokens, theme, design) {
-  const resolve = refs => Object.fromEntries(refs.map(({ pointer, name, kind }) =>
-    [pointer, resolveMotionToken(tokens, theme, name, kind).value]));
-  const timings = resolve(timingRefs(edge)), transforms = resolve(transformRefs(edge));
+  const resolve = refs =>
+    Object.fromEntries(
+      refs.map(({ pointer, name, kind }) => [pointer, resolveMotionToken(tokens, theme, name, kind).value]),
+    );
+  const timings = resolve(timingRefs(edge)),
+    transforms = resolve(transformRefs(edge));
   if ([...Object.values(timings), ...Object.values(transforms)].includes(null))
     throw Error('Unresolved motion token on ' + edge.id + '. Run adg check.');
-  return { ...edge, ...edgePresentation(edge, endpoint.html, design), authoredLabel: !!edge.label, timings,
-    ...(Object.keys(transforms).length && { transforms }) };
+  return {
+    ...edge,
+    ...edgePresentation(edge, endpoint.html, design),
+    authoredLabel: !!edge.label,
+    timings,
+    ...(Object.keys(transforms).length && { transforms }),
+  };
 }

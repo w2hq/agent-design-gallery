@@ -17,10 +17,10 @@ export async function runRecentJob(options, signal, onProgress) {
         TMPDIR: temporaryDirectory,
         TMP: temporaryDirectory,
         TEMP: temporaryDirectory,
-        GIT_OPTIONAL_LOCKS: '0'
-      }
+        GIT_OPTIONAL_LOCKS: '0',
+      },
     });
-    const kill = (force) => {
+    const kill = force => {
       if (!child.pid || child.exitCode !== null || child.signalCode) return;
       if (process.platform === 'win32') execFile('taskkill', ['/pid', String(child.pid), '/T', '/F'], () => {});
       else {

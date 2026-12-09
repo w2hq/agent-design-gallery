@@ -30,10 +30,13 @@ function readStoredTheme() {
   try {
     const saved = localStorage.getItem('adg-theme');
     return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
-  } catch { return 'system'; }
+  } catch {
+    return 'system';
+  }
 }
 function applyTheme(nextPreference = readStoredTheme()) {
-  themePreference = nextPreference === 'light' || nextPreference === 'dark' || nextPreference === 'system' ? nextPreference : 'system';
+  themePreference =
+    nextPreference === 'light' || nextPreference === 'dark' || nextPreference === 'system' ? nextPreference : 'system';
   const resolved = themePreference === 'system' ? (media.matches ? 'dark' : 'light') : themePreference;
   document.documentElement.dataset.themePreference = themePreference;
   document.documentElement.dataset.theme = resolved;
@@ -56,8 +59,12 @@ function applyTheme(nextPreference = readStoredTheme()) {
 }
 hydrateIcons();
 applyTheme();
-media.addEventListener('change', () => { if (themePreference === 'system') applyTheme('system'); });
-window.addEventListener('storage', event => { if (event.key === 'adg-theme') applyTheme(); });
+media.addEventListener('change', () => {
+  if (themePreference === 'system') applyTheme('system');
+});
+window.addEventListener('storage', event => {
+  if (event.key === 'adg-theme') applyTheme();
+});
 if (themeMenu && themeButton) {
   const choices = [...themeMenu.querySelectorAll('[data-theme-choice]')];
   themeMenu.addEventListener('toggle', event => {
@@ -66,26 +73,38 @@ if (themeMenu && themeButton) {
   themeMenu.addEventListener('click', event => {
     const choice = event.target.closest('[data-theme-choice]')?.dataset.themeChoice;
     if (!choice) return;
-    try { localStorage.setItem('adg-theme', choice); } catch {}
+    try {
+      localStorage.setItem('adg-theme', choice);
+    } catch {}
     applyTheme(choice);
     themeMenu.hidePopover();
     themeButton.focus({ preventScroll: true });
   });
   themeMenu.addEventListener('keydown', event => {
     const index = choices.indexOf(document.activeElement);
-    const next = event.key === 'ArrowDown' ? choices[index < 0 ? 0 : (index + 1) % choices.length]
-      : event.key === 'ArrowUp' ? choices[index <= 0 ? choices.length - 1 : index - 1]
-      : event.key === 'Home' ? choices[0]
-      : event.key === 'End' ? choices.at(-1)
-      : null;
+    const next =
+      event.key === 'ArrowDown'
+        ? choices[index < 0 ? 0 : (index + 1) % choices.length]
+        : event.key === 'ArrowUp'
+          ? choices[index <= 0 ? choices.length - 1 : index - 1]
+          : event.key === 'Home'
+            ? choices[0]
+            : event.key === 'End'
+              ? choices.at(-1)
+              : null;
     if (!next) return;
     event.preventDefault();
     next.focus();
   });
   themeButton.addEventListener('keydown', event => {
     if (!themeMenu.matches(':popover-open')) return;
-    if (event.key === 'ArrowDown' || event.key === 'Home') { event.preventDefault(); choices[0]?.focus(); }
-    else if (event.key === 'ArrowUp' || event.key === 'End') { event.preventDefault(); choices.at(-1)?.focus(); }
+    if (event.key === 'ArrowDown' || event.key === 'Home') {
+      event.preventDefault();
+      choices[0]?.focus();
+    } else if (event.key === 'ArrowUp' || event.key === 'End') {
+      event.preventDefault();
+      choices.at(-1)?.focus();
+    }
   });
 }
 
@@ -111,7 +130,10 @@ function relativeTime(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
   if (seconds < 60) return 'just now';
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) { const hours = Math.floor(seconds / 3600); return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`; }
+  if (seconds < 86400) {
+    const hours = Math.floor(seconds / 3600);
+    return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
+  }
   const days = Math.floor(seconds / 86400);
   return `${days} ${days === 1 ? 'day' : 'days'} ago`;
 }
@@ -156,7 +178,11 @@ function destination(name, url, kind) {
   const title = element(url ? 'a' : 'span', 'hub-title', name);
   if (url) title.href = url;
   node.append(glyph(kind), title);
-  if (url) { const arrow = glyph('arrow-up-right', 12); arrow.classList.add('hub-external'); node.append(arrow); }
+  if (url) {
+    const arrow = glyph('arrow-up-right', 12);
+    arrow.classList.add('hub-external');
+    node.append(arrow);
+  }
   return node;
 }
 function projectRow(project) {
@@ -170,14 +196,25 @@ function projectRow(project) {
   const pathNode = element('div', 'hub-path', path);
   pathNode.title = path;
   identity.append(name, pathNode);
-  columns.append(identity, change(project), git(project.branch, project.head),
-    element('div', 'hub-counts', formatCounts(project)));
+  columns.append(
+    identity,
+    change(project),
+    git(project.branch, project.head),
+    element('div', 'hub-counts', formatCounts(project)),
+  );
   row.append(columns);
   if (incompatible || project.error) {
     const warning = element('div', 'hub-warning');
     warning.append(glyph('circle-alert', 14));
-    if (incompatible) warning.append(element('span', '', 'Version incompatible'),
-      element('span', 'hub-warning-detail', `Requires ADG ${project.compatibility.requires?.replace(/>=/g, '≥')} · hub ${project.compatibility.version}`));
+    if (incompatible)
+      warning.append(
+        element('span', '', 'Version incompatible'),
+        element(
+          'span',
+          'hub-warning-detail',
+          `Requires ADG ${project.compatibility.requires?.replace(/>=/g, '≥')} · hub ${project.compatibility.version}`,
+        ),
+      );
     else warning.append(element('span', '', project.error));
     row.append(warning);
   }
@@ -186,8 +223,13 @@ function projectRow(project) {
 function instanceRow(instance) {
   const row = element('div', 'instance-row');
   const identity = element('div', 'instance-identity');
-  identity.append(destination(instance.projectName ?? instance.name ?? instance.id,
-    instance.proxyable ? instance.url ?? `/i/${encodeURIComponent(instance.id)}/` : null, 'radio'));
+  identity.append(
+    destination(
+      instance.projectName ?? instance.name ?? instance.id,
+      instance.proxyable ? (instance.url ?? `/i/${encodeURIComponent(instance.id)}/`) : null,
+      'radio',
+    ),
+  );
   const meta = element('div', 'hub-git instance-meta');
   if (instance.branch) {
     const branchLabel = element('span', '', instance.branch);
@@ -200,7 +242,11 @@ function instanceRow(instance) {
     dir.title = instance.directory;
     meta.append(dir);
   }
-  const started = element('span', 'instance-start', `${meta.childElementCount ? '· ' : ''}Started ${relativeTime(instance.startedAt)}`);
+  const started = element(
+    'span',
+    'instance-start',
+    `${meta.childElementCount ? '· ' : ''}Started ${relativeTime(instance.startedAt)}`,
+  );
   started.title = instance.startedAt || '';
   meta.append(started);
   identity.append(meta);
@@ -212,11 +258,20 @@ function instanceRow(instance) {
   }
   if (instance.stoppable) {
     row.classList.add('instance-row-closeable');
-    row.append(instanceCloseButton(instance, 'instance-close', () => {
-      instanceData = instanceData.filter(item => item !== instance);
-      renderLists();
-      (instances.querySelector('a, button') ?? (rescan.disabled ? document.querySelector('#projects a') : rescan))?.focus({ preventScroll: true });
-    }, report));
+    row.append(
+      instanceCloseButton(
+        instance,
+        'instance-close',
+        () => {
+          instanceData = instanceData.filter(item => item !== instance);
+          renderLists();
+          (
+            instances.querySelector('a, button') ?? (rescan.disabled ? document.querySelector('#projects a') : rescan)
+          )?.focus({ preventScroll: true });
+        },
+        report,
+      ),
+    );
   }
   return row;
 }
@@ -235,8 +290,10 @@ function updateRescanState() {
   rescan.disabled = rescanning || rootData.length === 0;
   rescan.toggleAttribute('data-loading', rescanning);
   rescan.title = !rescanning && rootData.length === 0 ? 'No roots registered' : '';
-  rescan.replaceChildren(glyph(rescanning ? 'loader-circle' : 'refresh-cw', 14),
-    element('span', '', rescanning ? 'Rescanning…' : 'Rescan'));
+  rescan.replaceChildren(
+    glyph(rescanning ? 'loader-circle' : 'refresh-cw', 14),
+    element('span', '', rescanning ? 'Rescanning…' : 'Rescan'),
+  );
 }
 function renderLists() {
   const total = projectData.length + instanceData.length;
@@ -249,9 +306,21 @@ function renderLists() {
   }
   const query = showSearch ? searchInput.value.trim().toLowerCase() : '';
   const filteredProjects = projectData.filter(project =>
-    matchesQuery([project.name, project.design, project.path, project.branch, project.head], query));
+    matchesQuery([project.name, project.design, project.path, project.branch, project.head], query),
+  );
   const filteredInstances = instanceData.filter(instance =>
-    matchesQuery([instance.projectName, instance.name, instance.id, instance.directory, instance.branch, instance.port != null ? `:${instance.port}` : ''], query));
+    matchesQuery(
+      [
+        instance.projectName,
+        instance.name,
+        instance.id,
+        instance.directory,
+        instance.branch,
+        instance.port != null ? `:${instance.port}` : '',
+      ],
+      query,
+    ),
+  );
 
   if (filteredProjects.length) {
     projects.hidden = false;
@@ -271,9 +340,14 @@ function renderLists() {
   } else {
     projects.hidden = false;
     projects.className = '';
-    projects.replaceChildren(empty(rootData.length ? 'No projects found' : 'No roots registered', rootData.length
-      ? `No design sources found in the ${rootData.length} registered ${rootData.length === 1 ? 'root' : 'roots'}.`
-      : 'Run adg root add <dir> to register a workspace.'));
+    projects.replaceChildren(
+      empty(
+        rootData.length ? 'No projects found' : 'No roots registered',
+        rootData.length
+          ? `No design sources found in the ${rootData.length} registered ${rootData.length === 1 ? 'root' : 'roots'}.`
+          : 'Run adg root add <dir> to register a workspace.',
+      ),
+    );
   }
 
   instances.className = 'hub-list';
@@ -281,7 +355,11 @@ function renderLists() {
   liveSection.hidden = !filteredInstances.length;
 }
 async function refresh() {
-  [projectData, instanceData, rootData] = await Promise.all([api('api/projects'), api('api/instances'), api('api/roots')]);
+  [projectData, instanceData, rootData] = await Promise.all([
+    api('api/projects'),
+    api('api/instances'),
+    api('api/roots'),
+  ]);
   updateRescanState();
   renderLists();
 }
@@ -325,8 +403,17 @@ document.addEventListener('keydown', event => {
 rescan.addEventListener('click', async () => {
   pending(true);
   error.hidden = true;
-  try { await api('api/rescan', { method: 'POST' }); await refresh(); }
-  catch (failure) { report(failure); }
-  finally { pending(false); }
+  try {
+    await api('api/rescan', { method: 'POST' });
+    await refresh();
+  } catch (failure) {
+    report(failure);
+  } finally {
+    pending(false);
+  }
 });
-try { await refresh(); } catch (failure) { report(failure); }
+try {
+  await refresh();
+} catch (failure) {
+  report(failure);
+}

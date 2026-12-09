@@ -1,5 +1,21 @@
 import { viewerBase } from './view-route.js';
-import { element, button, closeButton, authorName, timeLabel, messageMeta, label, secondaryTarget, replyCount, clamp, position, setStatus, makeStateBadge, editor, gutter } from './comment-elements.js';
+import {
+  element,
+  button,
+  closeButton,
+  authorName,
+  timeLabel,
+  messageMeta,
+  label,
+  secondaryTarget,
+  replyCount,
+  clamp,
+  position,
+  setStatus,
+  makeStateBadge,
+  editor,
+  gutter,
+} from './comment-elements.js';
 import { createCommentThread } from './comment-thread.js';
 
 const endpoint = 'api/comments';
@@ -13,7 +29,8 @@ function placeCard(node, anchor, width, height, panelBox) {
   let x = anchor.x + 12;
   if (x + cardWidth + gutter > right) x = anchor.x - cardWidth - 12;
   x = clamp(x, gutter, Math.max(gutter, right - cardWidth - gutter));
-  if (panelBox && anchor.x >= panelBox.left) x = clamp(panelBox.left - cardWidth - gutter, gutter, width - cardWidth - gutter);
+  if (panelBox && anchor.x >= panelBox.left)
+    x = clamp(panelBox.left - cardWidth - gutter, gutter, width - cardWidth - gutter);
   position(node, x, clamp(anchor.y - pinHeight, gutter, height - cardHeight - gutter));
 }
 
@@ -22,7 +39,11 @@ function fanOut(point, width, occupied, viewportWidth, viewportHeight) {
     x: clamp(point.x, 1, viewportWidth - width - 1),
     y: clamp(point.y, pinHeight + 1, viewportHeight - 1),
   };
-  const available = (x, y) => x >= 1 && x + width < viewportWidth && y > pinHeight && y < viewportHeight &&
+  const available = (x, y) =>
+    x >= 1 &&
+    x + width < viewportWidth &&
+    y > pinHeight &&
+    y < viewportHeight &&
     !occupied.some(pin => Math.abs(pin.y - y) < pinHeight + 3 && pin.x < x + width + 3 && pin.x + pin.width + 3 > x);
   if (available(origin.x, origin.y)) return origin;
   const dx = width + 5;
@@ -42,9 +63,20 @@ function fanOut(point, width, occupied, viewportWidth, viewportHeight) {
 }
 
 export function createComments({
-  toolButton, panelButton, panel, layer, hitTest, locate, navigate, boardPlace,
-  boardOrder = () => 0, request, onPanelToggle,
-  initialThreads = [], initialComment, storageKey = `adg-comments-visible:${viewerBase(location.pathname)}`,
+  toolButton,
+  panelButton,
+  panel,
+  layer,
+  hitTest,
+  locate,
+  navigate,
+  boardPlace,
+  boardOrder = () => 0,
+  request,
+  onPanelToggle,
+  initialThreads = [],
+  initialComment,
+  storageKey = `adg-comments-visible:${viewerBase(location.pathname)}`,
 }) {
   panel.classList.add('adg-comments-panel');
   panel.hidden = true;
@@ -69,7 +101,10 @@ export function createComments({
     button('Show (⇧C)', 'adg-comment-action', () => setVisible(true)),
   );
 
-  header.append(element('h2', null, 'Comments'), closeButton('Close comments', () => setPanel(false, true)));
+  header.append(
+    element('h2', null, 'Comments'),
+    closeButton('Close comments', () => setPanel(false, true)),
+  );
   panel.replaceChildren(header, filterBar, hiddenBanner, list);
   const count = element('span', 'adg-comment-count');
   count.setAttribute('aria-hidden', 'true');
@@ -92,7 +127,9 @@ export function createComments({
   let available = !toolButton.disabled;
   let unavailableReason = '';
   let visible = true;
-  try { visible = localStorage.getItem(storageKey) !== 'false'; } catch {}
+  try {
+    visible = localStorage.getItem(storageKey) !== 'false';
+  } catch {}
   let threads = new Map(initialThreads.map(thread => [thread.id, thread]));
   let filter = 'open';
   let highlightPoint = null;
@@ -114,8 +151,12 @@ export function createComments({
   const pendingMoves = new Map();
   const unlocated = new Set();
 
-  function canUseTool() { return available && !toolButton.disabled; }
-  function active() { return tool && canUseTool(); }
+  function canUseTool() {
+    return available && !toolButton.disabled;
+  }
+  function active() {
+    return tool && canUseTool();
+  }
 
   function showNotice(text = '') {
     clearTimeout(noticeTimer);
@@ -128,7 +169,9 @@ export function createComments({
     toolButton.setAttribute('aria-pressed', String(isActive));
     toolButton.dataset.tooltip = isActive
       ? 'Exit comment mode (C)'
-      : (canUseTool() ? 'Comment (C)' : (unavailableReason || 'Comments unavailable in this view.'));
+      : canUseTool()
+        ? 'Comment (C)'
+        : unavailableReason || 'Comments unavailable in this view.';
     document.body.classList.toggle('adg-comment-tool-active', isActive);
     if (!isActive) delete document.body.dataset.commentTarget;
     hiddenBanner.hidden = visible;
@@ -162,7 +205,9 @@ export function createComments({
 
   function setVisible(next = !visible) {
     visible = Boolean(next);
-    try { localStorage.setItem(storageKey, String(visible)); } catch {}
+    try {
+      localStorage.setItem(storageKey, String(visible));
+    } catch {}
     if (!visible) {
       cancelDrag();
       previewId = null;
@@ -194,7 +239,9 @@ export function createComments({
     render();
   }
 
-  function report(error) { showNotice(error?.message || 'Could not update comments.'); }
+  function report(error) {
+    showNotice(error?.message || 'Could not update comments.');
+  }
 
   function currentLocation(thread) {
     const point = locate(thread);
@@ -218,22 +265,50 @@ export function createComments({
     if (panel.hidden) return;
     openFilter.setAttribute('aria-pressed', String(filter === 'open'));
     resolvedFilter.setAttribute('aria-pressed', String(filter === 'resolved'));
-    const items = [...threads.values()].filter(thread => thread.status === filter).map(thread => {
-      const point = locations.get(thread.id);
-      const board = !point?.layer || !point?.chapter ? boardPlace?.(thread) : null;
-      const group = [point?.layer ?? board?.layer ?? thread.anchor?.layer, point?.chapter ?? board?.chapter ?? thread.anchor?.chapter]
-        .filter(Boolean).join(' / ');
-      const state = threadState(thread, point, !!board?.changed);
-      return { thread, group, state, detail: secondaryTarget(thread), order: filter === 'open' ? boardOrder(thread) : 0 };
-    });
-    items.sort((a, b) => filter === 'open'
-      ? (a.order ?? Infinity) - (b.order ?? Infinity) || a.thread.number - b.thread.number
-      : (Date.parse(b.thread.resolvedAt) - Date.parse(a.thread.resolvedAt)) || b.thread.number - a.thread.number);
-    const emptyCopy = filter === 'open'
-      ? (canUseTool() ? 'Press C and click a frame to start a comment.' : (unavailableReason || 'Comments unavailable in this view.'))
-      : 'No resolved comments.';
-    const signature = JSON.stringify([filter, card?.id, emptyCopy, items.map(({ thread, group, state, detail }) =>
-      [thread.id, thread.updatedAt, thread.messages.length, group, state, detail])]);
+    const items = [...threads.values()]
+      .filter(thread => thread.status === filter)
+      .map(thread => {
+        const point = locations.get(thread.id);
+        const board = !point?.layer || !point?.chapter ? boardPlace?.(thread) : null;
+        const group = [
+          point?.layer ?? board?.layer ?? thread.anchor?.layer,
+          point?.chapter ?? board?.chapter ?? thread.anchor?.chapter,
+        ]
+          .filter(Boolean)
+          .join(' / ');
+        const state = threadState(thread, point, !!board?.changed);
+        return {
+          thread,
+          group,
+          state,
+          detail: secondaryTarget(thread),
+          order: filter === 'open' ? boardOrder(thread) : 0,
+        };
+      });
+    items.sort((a, b) =>
+      filter === 'open'
+        ? (a.order ?? Infinity) - (b.order ?? Infinity) || a.thread.number - b.thread.number
+        : Date.parse(b.thread.resolvedAt) - Date.parse(a.thread.resolvedAt) || b.thread.number - a.thread.number,
+    );
+    const emptyCopy =
+      filter === 'open'
+        ? canUseTool()
+          ? 'Press C and click a frame to start a comment.'
+          : unavailableReason || 'Comments unavailable in this view.'
+        : 'No resolved comments.';
+    const signature = JSON.stringify([
+      filter,
+      card?.id,
+      emptyCopy,
+      items.map(({ thread, group, state, detail }) => [
+        thread.id,
+        thread.updatedAt,
+        thread.messages.length,
+        group,
+        state,
+        detail,
+      ]),
+    ]);
     if (listSignature === signature) return;
     listSignature = signature;
     const focused = list.contains(document.activeElement) ? document.activeElement.dataset.commentId : null;
@@ -250,7 +325,9 @@ export function createComments({
         group = item.group;
         if (group) list.append(element('h3', 'adg-comment-group', group));
       }
-      const row = button('', 'adg-comment-row', () => { void openThread(thread.id, { go: true, from: row }); });
+      const row = button('', 'adg-comment-row', () => {
+        void openThread(thread.id, { go: true, from: row });
+      });
       row.dataset.commentId = thread.id;
       if (card?.id === thread.id) row.setAttribute('aria-current', 'true');
       const title = element('span', 'adg-comment-row-title');
@@ -285,8 +362,11 @@ export function createComments({
     outline.style.width = `${box.width}px`;
     outline.style.height = `${box.height}px`;
     highlightLabel.textContent = target.hint || label(target);
-    position(highlightLabel, clamp(x, gutter, window.innerWidth - highlightLabel.offsetWidth - gutter),
-      clamp(y >= 28 ? y - 26 : y + box.height + 4, gutter, window.innerHeight - 28));
+    position(
+      highlightLabel,
+      clamp(x, gutter, window.innerWidth - highlightLabel.offsetWidth - gutter),
+      clamp(y >= 28 ? y - 26 : y + box.height + 4, gutter, window.innerHeight - 28),
+    );
   }
 
   function hover(x, y, deepest) {
@@ -346,7 +426,10 @@ export function createComments({
     const id = thread.id;
     let suppressClick = false;
     const pin = button(`#${thread.number}`, 'adg-comment-pin', event => {
-      if (suppressClick && event.detail) { suppressClick = false; return; }
+      if (suppressClick && event.detail) {
+        suppressClick = false;
+        return;
+      }
       if (card?.id === id) closeThread(true);
       else void openThread(id, { from: pin });
       render();
@@ -356,7 +439,14 @@ export function createComments({
     pin.addEventListener('pointerdown', event => {
       if (event.button !== 0 || drag) return;
       suppressClick = false;
-      drag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY };
+      drag = {
+        id,
+        pointerId: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        startX: event.clientX,
+        startY: event.clientY,
+      };
       pin.setPointerCapture(event.pointerId);
     });
     pin.addEventListener('pointermove', event => {
@@ -392,7 +482,9 @@ export function createComments({
       if (previewId === id) previewId = null;
       render();
     }
-    pin.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') showPreview(); });
+    pin.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch') showPreview();
+    });
     pin.addEventListener('pointerleave', hidePreview);
     pin.addEventListener('focus', showPreview);
     pin.addEventListener('blur', hidePreview);
@@ -410,7 +502,8 @@ export function createComments({
       const point = dragged ? drag : locations.get(thread.id);
       const pinWidth = Math.max(34, 15 + String(thread.number).length * 7);
       const onScreen = point && point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height;
-      const shown = visible && onScreen && (selected || thread.status !== 'resolved' || (!panel.hidden && filter === 'resolved'));
+      const shown =
+        visible && onScreen && (selected || thread.status !== 'resolved' || (!panel.hidden && filter === 'resolved'));
       let nodes = pinNodes.get(thread.id);
       if (!shown) {
         if (nodes) nodes.pin.hidden = nodes.stem.hidden = true;
@@ -469,7 +562,13 @@ export function createComments({
       if (thread) {
         if (!geometryOnly) card.update(thread, threadState(thread, point));
         const fallback = (rowNodes.get(card.id) ?? panelButton).getBoundingClientRect();
-        placeCard(card.node, positions.get(card.id) ?? point ?? { x: fallback.left, y: fallback.bottom }, width, height, panelBox);
+        placeCard(
+          card.node,
+          positions.get(card.id) ?? point ?? { x: fallback.left, y: fallback.bottom },
+          width,
+          height,
+          panelBox,
+        );
       }
     }
     if (draft) {
@@ -505,7 +604,13 @@ export function createComments({
     const node = element('section', 'adg-comment-card adg-comment-composer');
     const title = element('h2', null, 'New comment');
     const heading = element('header', 'adg-comment-card-header');
-    heading.append(title, closeButton('Discard draft', () => { closeDraft(true); render(); }));
+    heading.append(
+      title,
+      closeButton('Discard draft', () => {
+        closeDraft(true);
+        render();
+      }),
+    );
     const input = editor(`Comment on ${target.hint || label(target)}…`, 'Post', async message => {
       const thread = await mutate('create', { ...snapshot, message });
       if (draft?.node !== node) return;
@@ -542,7 +647,8 @@ export function createComments({
   function dismiss() {
     const closedMenu = card?.closeMenu() ?? false;
     const closedCard = closeThread(false);
-    const closedDraft = draft && !draft.editor.pending() && !draft.editor.field.value.trim() ? closeDraft(false) : false;
+    const closedDraft =
+      draft && !draft.editor.pending() && !draft.editor.field.value.trim() ? closeDraft(false) : false;
     if (closedMenu || closedCard || closedDraft) {
       render();
       return true;
@@ -570,8 +676,12 @@ export function createComments({
     if (restore) {
       const pin = pinNodes.get(previous.id)?.pin;
       const row = panel.hidden ? null : rowNodes.get(previous.id);
-      (previous.from?.isConnected && !previous.from.hidden ? previous.from : pin && !pin.hidden ? pin : row ?? panelButton)
-        .focus({ preventScroll: true });
+      (previous.from?.isConnected && !previous.from.hidden
+        ? previous.from
+        : pin && !pin.hidden
+          ? pin
+          : (row ?? panelButton)
+      ).focus({ preventScroll: true });
     }
     return true;
   }
@@ -585,8 +695,9 @@ export function createComments({
       try {
         const located = await navigate(thread);
         if (sequence === navigation && located === false && !currentLocation(thread)) unlocated.add(id);
+      } catch (error) {
+        if (sequence === navigation) report(error);
       }
-      catch (error) { if (sequence === navigation) report(error); }
     }
     if (sequence !== navigation || !threads.has(id)) return false;
     closeDraft(false);
@@ -597,8 +708,17 @@ export function createComments({
     }
     previewId = null;
     card = createCommentThread({
-      id, from, layer, readThread: () => threads.get(id), mutate, render,
-      close() { navigation++; closeThread(true); render(); },
+      id,
+      from,
+      layer,
+      readThread: () => threads.get(id),
+      mutate,
+      render,
+      close() {
+        navigation++;
+        closeThread(true);
+        render();
+      },
       draftText: replyDrafts.get(id) ?? '',
       saveDraft: text => replyDrafts.set(id, text),
       async submitReply(message, reply) {
@@ -639,7 +759,11 @@ export function createComments({
         threads.delete(fields.id);
         removeThread(fields.id);
       }
-      if (action === 'reopen' || (action === 'reply' && result?.thread?.status === 'open' && card?.id === fields.id && filter === 'resolved')) filter = 'open';
+      if (
+        action === 'reopen' ||
+        (action === 'reply' && result?.thread?.status === 'open' && card?.id === fields.id && filter === 'resolved')
+      )
+        filter = 'open';
       render();
       return result?.thread;
     });
@@ -657,21 +781,28 @@ export function createComments({
         refreshAgain = false;
         const started = version;
         const result = await request(endpoint);
-        if (started !== version) { refreshAgain = true; continue; }
+        if (started !== version) {
+          refreshAgain = true;
+          continue;
+        }
         const next = new Map(result.threads.map(thread => [thread.id, thread]));
         for (const id of threads.keys()) if (!next.has(id)) removeThread(id);
         threads = next;
         render();
       } while (refreshAgain);
     })();
-    try { await refreshing; }
-    finally { refreshing = null; }
+    try {
+      await refreshing;
+    } finally {
+      refreshing = null;
+    }
   }
 
   async function openLink(value = new URLSearchParams(location.search).get('comment')) {
     if (value == null || value === '') return false;
     const reference = String(value).replace(/^#/, '');
-    const find = () => [...threads.values()].find(thread => thread.id === reference || String(thread.number) === reference);
+    const find = () =>
+      [...threads.values()].find(thread => thread.id === reference || String(thread.number) === reference);
     try {
       if (!find()) await refresh();
       const thread = find();
@@ -686,24 +817,43 @@ export function createComments({
   function escape() {
     const hadNotice = !notice.hidden;
     if (hadNotice) showNotice();
-    const handled = cancelDrag() || card?.closeMenu(true) || card?.cancelConfirm(true) || card?.stopEditing() || closeDraft(true) || closeThread(true);
+    const handled =
+      cancelDrag() ||
+      card?.closeMenu(true) ||
+      card?.cancelConfirm(true) ||
+      card?.stopEditing() ||
+      closeDraft(true) ||
+      closeThread(true);
     if (handled || hadNotice) {
       if (handled) navigation++;
       render();
       return true;
     }
-    if (active()) { toggle(false); return true; }
-    if (!panel.hidden) { setPanel(false, true); return true; }
+    if (active()) {
+      toggle(false);
+      return true;
+    }
+    if (!panel.hidden) {
+      setPanel(false, true);
+      return true;
+    }
     return false;
   }
 
   function key(event) {
-    if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open], :popover-open')) return false;
+    if (event.defaultPrevented || event.isComposing || document.querySelector('dialog[open], :popover-open'))
+      return false;
     if (event.key === 'Escape') {
       if (!escape()) return false;
     } else {
-      if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || event.altKey ||
-        event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return false;
+      if (
+        event.key.toLowerCase() !== 'c' ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+      )
+        return false;
       if (!event.shiftKey && !canUseTool()) return false;
       if (!event.repeat) {
         if (event.shiftKey) setVisible();
@@ -717,15 +867,32 @@ export function createComments({
   document.addEventListener('pointerdown', event => {
     card?.dismissMenuOutside(event.target);
   });
-  for (const type of ['keydown', 'keyup']) document.addEventListener(type, event => {
-    if (event.key !== 'Alt' || (!highlightPoint && !drag?.moved)) return;
-    if (highlightPoint) highlightPoint.deepest = event.altKey;
-    if (drag) drag.deepest = event.altKey;
-    renderHighlight();
-  });
+  for (const type of ['keydown', 'keyup'])
+    document.addEventListener(type, event => {
+      if (event.key !== 'Alt' || (!highlightPoint && !drag?.moved)) return;
+      if (highlightPoint) highlightPoint.deepest = event.altKey;
+      if (drag) drag.deepest = event.altKey;
+      renderHighlight();
+    });
   toolButton.addEventListener('click', () => toggle());
   panelButton.addEventListener('click', () => setPanel(panel.hidden, panel.hidden));
   render();
-  if (initialComment != null) queueMicrotask(() => { void openLink(initialComment); });
-  return { active, place, click, hover, render, reposition: () => render(true), refresh, key, openLink, closePanel, dismiss, setAvailable };
+  if (initialComment != null)
+    queueMicrotask(() => {
+      void openLink(initialComment);
+    });
+  return {
+    active,
+    place,
+    click,
+    hover,
+    render,
+    reposition: () => render(true),
+    refresh,
+    key,
+    openLink,
+    closePanel,
+    dismiss,
+    setAvailable,
+  };
 }

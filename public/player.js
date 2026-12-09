@@ -6,9 +6,14 @@ import { createStage, mountScene, observeScene } from './motion-scene.js';
 import { flowLayout } from './motion-flow.js';
 import { preparePaint, playTimeline } from './motion-paint.js';
 
-let preference = 'system', hotspots = false;
-try { preference = sessionStorage.getItem('adg-player-reduced') ?? preference; } catch {}
-try { hotspots = localStorage.getItem('adg-player-hotspots') === 'true'; } catch {}
+let preference = 'system',
+  hotspots = false;
+try {
+  preference = sessionStorage.getItem('adg-player-reduced') ?? preference;
+} catch {}
+try {
+  hotspots = localStorage.getItem('adg-player-hotspots') === 'true';
+} catch {}
 const exact = (rows, target) => {
   const found = target && candidates(rows, target);
   return found?.length === 1 ? found[0].el : null;
@@ -54,7 +59,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   document.head.append(link);
   document.body.append(dialog);
   dialog.showModal();
-  const control = (id) => dialog.querySelector('[data-control="' + id + '"]');
+  const control = id => dialog.querySelector('[data-control="' + id + '"]');
   const stageHost = dialog.querySelector('.play-stage'),
     label = control('current'),
     status = dialog.querySelector(':scope > [role=status]');
@@ -97,7 +102,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     dialog.remove();
     link.remove();
     const caption = document.querySelector(
-      '[data-frame-source="' + CSS.escape(source) + '"][data-frame-name="' + CSS.escape(frame) + '"] .caption-play'
+      '[data-frame-source="' + CSS.escape(source) + '"][data-frame-name="' + CSS.escape(frame) + '"] .caption-play',
     );
     (invoker.isConnected
       ? invoker
@@ -112,22 +117,22 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     button.focus();
     return true;
   }
-  dialog.addEventListener('cancel', (e) => {
+  dialog.addEventListener('cancel', e => {
     e.preventDefault();
     if (!dismissPopover()) exit();
   });
-  dialog.addEventListener('keydown', (e) => {
+  dialog.addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Escape' && !panels.length && dispatch(e, 'key', stage?.firstElementChild)) return;
     playerKey(e);
   });
-  dialog.addEventListener('keyup', (e) => e.stopPropagation());
+  dialog.addEventListener('keyup', e => e.stopPropagation());
   control('source').textContent = source
     .split('/')
     .at(-1)
     .replace(/\.tsx$/, '')
     .replace(/-/g, ' ')
-    .replace(/^./, (c) => c.toUpperCase());
+    .replace(/^./, c => c.toUpperCase());
   function fail(err) {
     if (signal.aborted) return;
     busy = false;
@@ -148,11 +153,11 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   const sceneKey = ({ source, frame }) => JSON.stringify([source, frame]);
   const localRef = (ref, design) => ({
     source: design && design !== '.' ? ref.source.slice(design.length + 1) : ref.source,
-    frame: ref.frame
+    frame: ref.frame,
   });
   async function prepareStage(initial) {
     const flow = initial.flow ?? { frames: [], triggers: [] };
-    const refs = flow.frames.map((ref) => localRef(ref, initial.design));
+    const refs = flow.frames.map(ref => localRef(ref, initial.design));
     const endpoints = refs.length ? await Promise.allSettled(refs.map(fetchScene)) : [{ value: initial }];
     const frames = [];
     for (const { value: endpoint } of endpoints) {
@@ -165,13 +170,16 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     const layout = flowLayout(frames.length < endpoints.length ? { triggers: [] } : flow, frames);
     pin = layout.pin?.target;
     frames.forEach(({ endpoint }, i) => offsets.set(sceneKey(endpoint), layout.offsets[i]));
-    startScene = frames.find(({ endpoint }) => flow.start &&
-      sceneKey(endpoint) === sceneKey(localRef(flow.start, initial.design)))?.endpoint ?? initial;
+    startScene =
+      frames.find(({ endpoint }) => flow.start && sceneKey(endpoint) === sceneKey(localRef(flow.start, initial.design)))
+        ?.endpoint ?? initial;
     prototype = doc.createElement('div');
     Object.assign(prototype.style, {
-      position: 'relative', flex: 'none', margin: 'auto',
+      position: 'relative',
+      flex: 'none',
+      margin: 'auto',
       width: Math.max(layout.width, flow.stage?.width ?? 0) + 'px',
-      height: Math.max(layout.height, flow.stage?.height ?? 0) + 'px'
+      height: Math.max(layout.height, flow.stage?.height ?? 0) + 'px',
     });
     doc.body.replaceChildren(prototype);
   }
@@ -195,7 +203,9 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   hotspotButton.setAttribute('aria-pressed', String(hotspots));
   hotspotButton.onclick = () => {
     hotspots = !hotspots;
-    try { localStorage.setItem('adg-player-hotspots', String(hotspots)); } catch {}
+    try {
+      localStorage.setItem('adg-player-hotspots', String(hotspots));
+    } catch {}
     hotspotButton.setAttribute('aria-pressed', String(hotspots));
     hints();
   };
@@ -230,18 +240,23 @@ export async function openPlayer({ source, frame, theme, invoker }) {
         overlay.inert = true;
         overlay.setAttribute('aria-hidden', 'true');
         Object.assign(overlay.style, {
-          position: 'fixed', inset: '0', overflow: 'hidden', pointerEvents: 'none', zIndex: '2147483647'
+          position: 'fixed',
+          inset: '0',
+          overflow: 'hidden',
+          pointerEvents: 'none',
+          zIndex: '2147483647',
         });
         doc.body.append(overlay);
       }
-      const box = doc.createElement('div'), tag = doc.createElement('span');
+      const box = doc.createElement('div'),
+        tag = doc.createElement('span');
       Object.assign(box.style, {
         position: 'absolute',
         left: b.left + 'px',
         top: b.top + 'px',
         width: b.width + 'px',
         height: b.height + 'px',
-        outline: '2px dashed var(--accent)'
+        outline: '2px dashed var(--accent)',
       });
       const gap = 4;
       Object.assign(tag.style, {
@@ -255,13 +270,14 @@ export async function openPlayer({ source, frame, theme, invoker }) {
         padding: '2px 4px',
         background: 'var(--surface)',
         color: 'var(--text)',
-        font: '11px system-ui'
+        font: '11px system-ui',
       });
       tag.textContent = [...labels].join(' · ');
       box.append(tag);
       overlay.append(box);
       const measured = tag.getBoundingClientRect();
-      const above = b.top - gap - measured.height, below = b.bottom + gap;
+      const above = b.top - gap - measured.height,
+        below = b.bottom + gap;
       const top = above >= gap ? above : below;
       if (top < gap || top + measured.height > height - gap || width <= 2 * gap) {
         tag.remove();
@@ -281,13 +297,13 @@ export async function openPlayer({ source, frame, theme, invoker }) {
       groups.get(key).push(edge);
     }
     actions.replaceChildren();
-    const names = [...groups.values()].map((edges) => edges[0].label);
+    const names = [...groups.values()].map(edges => edges[0].label);
     for (const edges of groups.values()) {
       const row = document.createElement('div'),
         name = document.createElement('strong');
       name.textContent = edges[0].label;
       row.append(name);
-      if (names.filter((label) => label === edges[0].label).length > 1) {
+      if (names.filter(label => label === edges[0].label).length > 1) {
         const detail = document.createElement('small');
         detail.textContent = 'To ' + edges[0].to.frame;
         row.append(detail);
@@ -297,7 +313,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
         const chip = document.createElement('button');
         chip.type = 'button';
         chip.dataset.edge = edge.id;
-        chip.textContent = edges.some((other) => other !== edge && other.gesture === edge.gesture)
+        chip.textContent = edges.some(other => other !== edge && other.gesture === edge.gesture)
           ? edge.gesture + ' → ' + edge.to.frame
           : edge.gesture;
         chip.setAttribute('aria-label', edge.label + ' · ' + chip.textContent);
@@ -322,8 +338,9 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     const dest = active?.to ?? scene,
       transition = active ?? last;
     label.textContent = scene?.frame ?? 'Loading…';
-    control('path').textContent = [...history.map((h) => h.scene.frame), scene?.frame].filter(Boolean).join(' › ');
-    const previous = history.at(-1)?.scene.frame, next = future.at(-1)?.scene.frame;
+    control('path').textContent = [...history.map(h => h.scene.frame), scene?.frame].filter(Boolean).join(' › ');
+    const previous = history.at(-1)?.scene.frame,
+      next = future.at(-1)?.scene.frame;
     control('back').disabled = busy || (!previous && !active);
     control('back').title = previous && !active ? 'Back to ' + previous + ' (←)' : 'Back (←)';
     control('forward').hidden = !next;
@@ -349,34 +366,59 @@ export async function openPlayer({ source, frame, theme, invoker }) {
       control('action').textContent = edge.label;
       control('endpoints').textContent = edge.from.frame + ' → ' + edge.to.frame;
       control('pause').hidden = !active;
-      control('pause').innerHTML = run ? icon('pause', 14) + 'Pause transition' : icon('play', 14) + 'Resume transition';
+      control('pause').innerHTML = run
+        ? icon('pause', 14) + 'Pause transition'
+        : icon('play', 14) + 'Resume transition';
       control('elapsed').hidden = instant;
       control('replay').disabled = busy;
       control('seek').disabled = busy || reduced() || !!edge.unsupported;
       dialog.querySelector('.play-clock').hidden = instant;
       control('instant').textContent = instant ? 'Applied instantly · 0 ms' : '';
-      const effects = [...new Set(edge.phases.flatMap((phase, i) => phase.flatMap(({ transform }, j) => {
-        if (!transform) return [];
-        const path = '/phases/' + i + '/' + j + '/transform/';
-        const distance = edge.transforms[path + 'distance'], scale = edge.transforms[path + 'scale'];
-        const offset = distance && (transform.axis === 'y'
-          ? (distance.startsWith('-') ? distance.slice(1) : '−' + distance) : distance);
-        return [
-          ...(offset ? ['Translate ' + transform.axis.toUpperCase() + ': ' + offset] : []),
-          ...(scale === undefined ? [] : ['Scale: ' + scale]),
-        ];
-      })))];
+      const effects = [
+        ...new Set(
+          edge.phases.flatMap((phase, i) =>
+            phase.flatMap(({ transform }, j) => {
+              if (!transform) return [];
+              const path = '/phases/' + i + '/' + j + '/transform/';
+              const distance = edge.transforms[path + 'distance'],
+                scale = edge.transforms[path + 'scale'];
+              const offset =
+                distance &&
+                (transform.axis === 'y' ? (distance.startsWith('-') ? distance.slice(1) : '−' + distance) : distance);
+              return [
+                ...(offset ? ['Translate ' + transform.axis.toUpperCase() + ': ' + offset] : []),
+                ...(scale === undefined ? [] : ['Scale: ' + scale]),
+              ];
+            }),
+          ),
+        ),
+      ];
       for (const { anchor, frame, part, key } of edge.instant ?? [])
-        effects.push('Cut: ' + (anchor ? '#' + anchor : frame ? 'Frame' : part + (key === undefined ? '' : ' [' + key + ']')));
+        effects.push(
+          'Cut: ' + (anchor ? '#' + anchor : frame ? 'Frame' : part + (key === undefined ? '' : ' [' + key + ']')),
+        );
       effects.push(...(edge.playbackOmissions ?? []).map(reason => 'Omitted: ' + reason));
       control('effect').textContent = effects.join(' · ');
       const playback = [];
       if (edge.interrupt !== 'finish')
-        playback.push('Runtime interruption: ' + edge.interrupt + '. The player finishes the current transition before the next action.');
+        playback.push(
+          'Runtime interruption: ' +
+            edge.interrupt +
+            '. The player finishes the current transition before the next action.',
+        );
       if (edge.reduced !== 'instant')
-        playback.push('Runtime reduced motion: ' + edge.reduced + '. The player shows the destination immediately in reduced motion.');
+        playback.push(
+          'Runtime reduced motion: ' +
+            edge.reduced +
+            '. The player shows the destination immediately in reduced motion.',
+        );
       control('policy').textContent = playback.join(' ');
-      control('duration').textContent = 'Duration  ' + edge.duration + ' · ' + edge.timings['/duration'] + ' ms' +
+      control('duration').textContent =
+        'Duration  ' +
+        edge.duration +
+        ' · ' +
+        edge.timings['/duration'] +
+        ' ms' +
         (edge.delay ? ' · Delay ' + edge.delay + ' · ' + edge.timings['/delay'] + ' ms' : '');
       control('easing').textContent = 'Easing  ' + edge.easing + ' · ' + edge.timings['/easing'];
       control('end').textContent = transition.duration + ' ms';
@@ -386,12 +428,12 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     for (const b of settings.querySelectorAll('button'))
       b.setAttribute(
         'aria-pressed',
-        String(b.dataset.speed !== undefined ? Number(b.dataset.speed) === speed : b.dataset.reduce === preference)
+        String(b.dataset.speed !== undefined ? Number(b.dataset.speed) === speed : b.dataset.reduce === preference),
       );
     hints();
   }
   function focusIdentity(el) {
-    const row = rows.find((r) => r.el === el);
+    const row = rows.find(r => r.el === el);
     if (!row) return null;
     if (row.anchor) return { anchor: row.anchor };
     if (row.parts.length) {
@@ -428,16 +470,12 @@ export async function openPlayer({ source, frame, theme, invoker }) {
       priorFocus,
       priorStack,
       duration: reduced() ? 0 : (paint?.duration ?? 0),
-      instant: reduced() || !!edge.unsupported || !paint?.duration
+      instant: reduced() || !!edge.unsupported || !paint?.duration,
     };
     progress = 1;
     update();
     const target =
-      edge.focus === 'preserve'
-        ? priorFocus
-        : edge.focus === 'restore-trigger'
-          ? focusStack.pop()
-          : edge.focus.target;
+      edge.focus === 'preserve' ? priorFocus : edge.focus === 'restore-trigger' ? focusStack.pop() : edge.focus.target;
     focus(target);
   }
   function play() {
@@ -449,11 +487,17 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     stop();
     run = true;
     update();
-    cancelClock = playTimeline(active.paint.duration, progress, speed, p => {
-      progress = p;
-      active.paint.seek(p);
-      clock();
-    }, commit);
+    cancelClock = playTimeline(
+      active.paint.duration,
+      progress,
+      speed,
+      p => {
+        progress = p;
+        active.paint.seek(p);
+        clock();
+      },
+      commit,
+    );
   }
   async function begin(edge, seek = null, restore = null) {
     busy = true;
@@ -475,10 +519,20 @@ export async function openPlayer({ source, frame, theme, invoker }) {
       }
       const instant = reduced() || !!edge.unsupported;
       const paint = instant ? null : preparePaint(stage, first, observeScene(stage, to.design, true), edge, pin);
-      active = { edge, from, to, paint, priorFocus, priorStack, replaying: !!restore, duration: paint?.duration ?? 0, instant };
+      active = {
+        edge,
+        from,
+        to,
+        paint,
+        priorFocus,
+        priorStack,
+        replaying: !!restore,
+        duration: paint?.duration ?? 0,
+        instant,
+      };
       progress = seek ?? 0;
       busy = false;
-      if (edge.unsupported) status.textContent = edge.unsupported.map((u) => u.effect + ' — ' + u.reason).join(' · ');
+      if (edge.unsupported) status.textContent = edge.unsupported.map(u => u.effect + ' — ' + u.reason).join(' · ');
       if (instant) {
         commit();
         return;
@@ -546,7 +600,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     visit(entry).catch(fail);
   }
   function initialFocus(endpoint) {
-    return endpoint.edges.find((edge) => !edge.trigger.target.frame)?.trigger.target;
+    return endpoint.edges.find(edge => !edge.trigger.target.frame)?.trigger.target;
   }
   function restart() {
     if (busy || !startScene) return;
@@ -557,8 +611,17 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   control('forward').onclick = () => step(future, history);
   control('restart').onclick = restart;
   function playerKey(e) {
-    if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || composing ||
-        e.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')) return;
+    if (
+      e.defaultPrevented ||
+      e.repeat ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.isComposing ||
+      composing ||
+      e.target.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
+    )
+      return;
     if (e.key === 'ArrowLeft') step(history, future);
     else if (e.key === 'ArrowRight') step(future, history);
     else if (e.key.toLowerCase() === 'r') restart();
@@ -575,7 +638,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   control('replay').onclick = () => replay().catch(fail);
   const seek = control('seek');
   seek.oninput = () => replay(Number(seek.value) / 100).catch(fail);
-  seek.onkeydown = (e) => {
+  seek.onkeydown = e => {
     if (['PageUp', 'PageDown'].includes(e.key)) {
       e.preventDefault();
       seek.value = Number(seek.value) + (e.key === 'PageUp' ? 10 : -10);
@@ -603,7 +666,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   };
   for (const [title, options] of [
     ['Playback speed', ['0.25', '0.5', '1']],
-    ['Reduced motion', ['system', 'on', 'off']]
+    ['Reduced motion', ['system', 'on', 'off']],
   ]) {
     const field = document.createElement('fieldset'),
       legend = document.createElement('legend');
@@ -624,7 +687,9 @@ export async function openPlayer({ source, frame, theme, invoker }) {
         button.textContent = value[0].toUpperCase() + value.slice(1);
         button.onclick = () => {
           preference = value;
-          try { sessionStorage.setItem('adg-player-reduced', value); } catch {}
+          try {
+            sessionStorage.setItem('adg-player-reduced', value);
+          } catch {}
           preferenceChanged();
         };
       }
@@ -634,7 +699,7 @@ export async function openPlayer({ source, frame, theme, invoker }) {
   }
   media.addEventListener('change', preferenceChanged, { signal });
   let composing;
-  const editingValue = (el) => el.value ?? el.innerText;
+  const editingValue = el => el.value ?? el.innerText;
   function dispatch(event, on, target = event.target) {
     if (
       busy ||
@@ -648,17 +713,15 @@ export async function openPlayer({ source, frame, theme, invoker }) {
       return;
     const dest = active?.to ?? scene;
     const origin =
-      on === 'key' && [doc.body, doc.documentElement, doc].includes(target)
-        ? stage?.firstElementChild
-        : target;
+      on === 'key' && [doc.body, doc.documentElement, doc].includes(target) ? stage?.firstElementChild : target;
     for (let node = origin; node && node !== doc; node = node.parentElement) {
       const edge = dest?.edges.find(
-        (e) =>
+        e =>
           e.trigger.on === on &&
           (on !== 'key' || event.key === e.trigger.key) &&
           (on !== 'input' || (!event.isComposing && editingValue(node) === e.trigger.value)) &&
           exact(rows, e.trigger.target) === node &&
-          (on !== 'hover' || !node.contains(event.relatedTarget))
+          (on !== 'hover' || !node.contains(event.relatedTarget)),
       );
       if (edge) {
         event.preventDefault();
@@ -671,14 +734,17 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     iframe = await createStage(stageHost);
     if (signal.aborted) return;
     doc = iframe.contentDocument;
-    const boardRoot = document.documentElement, stageRoot = doc.documentElement;
-    stageRoot.style.background = 'radial-gradient(var(--player-dot) 1px, transparent 1px) 0 0/20px 20px var(--player-canvas)';
+    const boardRoot = document.documentElement,
+      stageRoot = doc.documentElement;
+    stageRoot.style.background =
+      'radial-gradient(var(--player-dot) 1px, transparent 1px) 0 0/20px 20px var(--player-canvas)';
     Object.assign(doc.body.style, { background: 'transparent', margin: '0', minHeight: '100vh' });
     const applyStageTheme = () => {
       const board = getComputedStyle(boardRoot);
       stageRoot.style.setProperty('--player-canvas', board.getPropertyValue('--canvas'));
       stageRoot.style.setProperty('--player-dot', board.getPropertyValue('--dot'));
-      const next = currentTheme(), changed = stageRoot.dataset.theme !== next;
+      const next = currentTheme(),
+        changed = stageRoot.dataset.theme !== next;
       stageRoot.dataset.theme = stageRoot.style.colorScheme = next;
       if (changed && active) commit();
       hints();
@@ -687,31 +753,32 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     const themeObserver = new MutationObserver(applyStageTheme);
     themeObserver.observe(boardRoot, { attributes: true, attributeFilter: ['data-theme'] });
     signal.addEventListener('abort', () => themeObserver.disconnect(), { once: true });
-    doc.addEventListener('compositionstart', (e) => {
+    doc.addEventListener('compositionstart', e => {
       composing = { el: e.target, value: editingValue(e.target) };
     });
-    doc.addEventListener('input', (e) => {
+    doc.addEventListener('input', e => {
       if (!composing) dispatch(e, 'input');
     });
-    doc.addEventListener('compositionend', (e) => {
+    doc.addEventListener('compositionend', e => {
       const prior = composing;
       composing = null;
       if (prior?.el === e.target && prior.value !== editingValue(e.target)) dispatch(e, 'input');
     });
-    doc.addEventListener('click', (e) => {
+    doc.addEventListener('click', e => {
       if (!dispatch(e, 'click')) {
         const edges = (active?.to ?? scene)?.edges ?? [];
-        const hits = edges.filter(
-          (x) => exact(rows, x.trigger.target)?.contains(e.target) && !x.trigger.target.frame
-        );
-        if (hits.length && !hits.some((x) => x.trigger.on === 'input'))
-          (actions.closest('[hidden]') ? control('flow') : actions.querySelector('[data-edge="' + CSS.escape(hits[0].id) + '"]'))?.focus();
+        const hits = edges.filter(x => exact(rows, x.trigger.target)?.contains(e.target) && !x.trigger.target.frame);
+        if (hits.length && !hits.some(x => x.trigger.on === 'input'))
+          (actions.closest('[hidden]')
+            ? control('flow')
+            : actions.querySelector('[data-edge="' + CSS.escape(hits[0].id) + '"]')
+          )?.focus();
       }
     });
-    doc.addEventListener('beforeinput', (e) => {
+    doc.addEventListener('beforeinput', e => {
       if (
         !e.target.closest(
-          'input[data-player-text-entry]:not([readonly]),textarea[data-player-text-entry]:not([readonly]),[contenteditable="plaintext-only"]'
+          'input[data-player-text-entry]:not([readonly]),textarea[data-player-text-entry]:not([readonly]),[contenteditable="plaintext-only"]',
         )
       )
         e.preventDefault();
@@ -721,20 +788,34 @@ export async function openPlayer({ source, frame, theme, invoker }) {
     for (const [name, input] of [
       ['pointerover', 'hover'],
       ['focusin', 'focus'],
-      ['keydown', 'key']
+      ['keydown', 'key'],
     ])
       doc.addEventListener(
         name,
-        (e) => {
-          if (name === 'keydown' && e.key === 'Escape' && !e.repeat && !e.isComposing && !composing && dismissPopover()) {
+        e => {
+          if (
+            name === 'keydown' &&
+            e.key === 'Escape' &&
+            !e.repeat &&
+            !e.isComposing &&
+            !composing &&
+            dismissPopover()
+          ) {
             e.preventDefault();
             return;
           }
           if (dispatch(e, input)) return;
           if (name === 'keydown') {
             const button = e.target.closest?.('[role="button"], a[tabindex]');
-            if (button && !e.repeat && !e.isComposing && !composing &&
-                ['Enter', ' '].includes(e.key) && dispatch(e, 'click', button)) return;
+            if (
+              button &&
+              !e.repeat &&
+              !e.isComposing &&
+              !composing &&
+              ['Enter', ' '].includes(e.key) &&
+              dispatch(e, 'click', button)
+            )
+              return;
             playerKey(e);
           }
           if (
@@ -750,16 +831,16 @@ export async function openPlayer({ source, frame, theme, invoker }) {
             exit();
           }
         },
-        true
+        true,
       );
     for (const name of ['click', 'auxclick', 'submit', 'drop', 'dragstart', 'contextmenu'])
-      doc.addEventListener(name, (e) => e.preventDefault(), true);
+      doc.addEventListener(name, e => e.preventDefault(), true);
     doc.addEventListener(
       'pointerdown',
-      (e) => {
+      e => {
         if (active) e.preventDefault();
       },
-      true
+      true,
     );
     scene = await fetchScene({ source, frame });
     await prepareStage(scene);

@@ -106,7 +106,9 @@ if (existsSync(skillsRoot)) {
         failures.push(`skills/${entry.name}/SKILL.md: frontmatter description is required`);
       }
     }
-    for (const match of stripFences(text).matchAll(/`docs\/(?:asset-rules|design-toolkit|agent-interface)\.md(?:#[a-z0-9-]+)?`/g)) {
+    for (const match of stripFences(text).matchAll(
+      /`docs\/(?:asset-rules|design-toolkit|agent-interface)\.md(?:#[a-z0-9-]+)?`/g,
+    )) {
       failures.push(`skills/${entry.name}/SKILL.md: non-portable repo-relative ref ${match[0]} (use full GitHub URL)`);
     }
   }
@@ -148,12 +150,16 @@ for (const [docRel, maxBytes] of [
 }
 const commandsPath = path.join(root, 'src/toolkit/commands.mjs');
 if (existsSync(commandsPath) && /\bconsole\.log\s*\(/.test(readFileSync(commandsPath, 'utf8'))) {
-  failures.push('src/toolkit/commands.mjs: raw console.log() is forbidden; route output through cli-output.mjs to preserve --json stdout discipline.');
+  failures.push(
+    'src/toolkit/commands.mjs: raw console.log() is forbidden; route output through cli-output.mjs to preserve --json stdout discipline.',
+  );
 }
 
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`ADG docs & package check passed: ${mdFiles.length} markdown files, asset parity, errorCatalog parity, skill portability, and zero test files.`);
+  console.log(
+    `ADG docs & package check passed: ${mdFiles.length} markdown files, asset parity, errorCatalog parity, skill portability, and zero test files.`,
+  );
 }

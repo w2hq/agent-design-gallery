@@ -10,8 +10,8 @@ function groupTexts(texts) {
 }
 
 function orderedPairs(left, right) {
-  const order = ({ row }) => Number.isFinite(row.order) ? row.order : Infinity;
-  const byOrder = (a, b) => order(a) === order(b) ? a.index - b.index : order(a) - order(b);
+  const order = ({ row }) => (Number.isFinite(row.order) ? row.order : Infinity);
+  const byOrder = (a, b) => (order(a) === order(b) ? a.index - b.index : order(a) - order(b));
   left.sort(byOrder);
   right.sort(byOrder);
   const flipped = left.length > right.length;
@@ -39,8 +39,11 @@ function orderedPairs(left, right) {
 }
 
 export function matchTexts(design, implementation) {
-  const designGroups = groupTexts(design), implementationGroups = groupTexts(implementation);
-  const usedD = new Set(), usedI = new Set(), matches = [];
+  const designGroups = groupTexts(design),
+    implementationGroups = groupTexts(implementation);
+  const usedD = new Set(),
+    usedI = new Set(),
+    matches = [];
   for (const [text, left] of designGroups) {
     const right = implementationGroups.get(text);
     if (!right) continue;
@@ -51,11 +54,19 @@ export function matchTexts(design, implementation) {
     }
   }
   matches.sort((a, b) => a.distance - b.distance || a.d.index - b.d.index || a.i.index - b.i.index);
-  return { pairs: matches.map(({ d, i }) => [d.row, i.row]),
-    missing: design.filter((_, i) => !usedD.has(i)), extra: implementation.filter((_, i) => !usedI.has(i)) };
+  return {
+    pairs: matches.map(({ d, i }) => [d.row, i.row]),
+    missing: design.filter((_, i) => !usedD.has(i)),
+    extra: implementation.filter((_, i) => !usedI.has(i)),
+  };
 }
 
 export function textDelta(design, implementation) {
-  const edge = box => design.anchor === 'middle' ? box.x + box.width / 2 : design.anchor === 'end' ? box.x + box.width : box.x;
-  return { dx: edge(implementation) - edge(design), dy: (implementation.y + implementation.height / 2) - (design.y + design.height / 2), dw: implementation.width - design.width };
+  const edge = box =>
+    design.anchor === 'middle' ? box.x + box.width / 2 : design.anchor === 'end' ? box.x + box.width : box.x;
+  return {
+    dx: edge(implementation) - edge(design),
+    dy: implementation.y + implementation.height / 2 - (design.y + design.height / 2),
+    dw: implementation.width - design.width,
+  };
 }

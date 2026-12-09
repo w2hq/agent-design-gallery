@@ -38,7 +38,9 @@ function resolveGroupFiles(config, groups, directories) {
       if (ci.length === 1) chapter = ci[0];
     }
     if (!chapter) {
-      const list = available.length ? ` Available groups: ${available.join(', ')}.` : ' No chapters are declared in design/gallery.json.';
+      const list = available.length
+        ? ` Available groups: ${available.join(', ')}.`
+        : ' No chapters are declared in design/gallery.json.';
       throw new CliError('USAGE_INVALID', `Unknown group ${JSON.stringify(query)}.${list}`);
     }
     matchedTitles.push(chapter.title);
@@ -58,7 +60,10 @@ function resolveLayerFiles(config, layers, directories, allDiscovered) {
   for (const query of layers) {
     const exact = valid.find(item => item === query) ?? valid.find(item => item.toLowerCase() === query.toLowerCase());
     if (!exact) {
-      throw new CliError('USAGE_INVALID', `Unknown layer ${JSON.stringify(query)}. Available layers: ${valid.join(', ')}.`);
+      throw new CliError(
+        'USAGE_INVALID',
+        `Unknown layer ${JSON.stringify(query)}. Available layers: ${valid.join(', ')}.`,
+      );
     }
     chosen.add(exact);
   }
@@ -68,7 +73,16 @@ function resolveLayerFiles(config, layers, directories, allDiscovered) {
   };
 }
 
-function defaultSelectionLabel({ title, exempt, proposed, kinds = [], groupTitles, resolvedLayers, positionalCount, singleSourceLabel }) {
+function defaultSelectionLabel({
+  title,
+  exempt,
+  proposed,
+  kinds = [],
+  groupTitles,
+  resolvedLayers,
+  positionalCount,
+  singleSourceLabel,
+}) {
   if (title) return title;
   if (exempt && proposed) return 'Proposed capture exemptions';
   if (exempt) return 'Capture exemptions';
@@ -83,20 +97,23 @@ function defaultSelectionLabel({ title, exempt, proposed, kinds = [], groupTitle
   return 'Selected frames';
 }
 
-export async function collectSelection(config, {
-  sources = [],
-  frames = [],
-  groups = [],
-  layers = [],
-  kinds = [],
-  exempt = false,
-  proposed = false,
-  title,
-  theme,
-  format,
-  scale,
-  sharedBrowser,
-}) {
+export async function collectSelection(
+  config,
+  {
+    sources = [],
+    frames = [],
+    groups = [],
+    layers = [],
+    kinds = [],
+    exempt = false,
+    proposed = false,
+    title,
+    theme,
+    format,
+    scale,
+    sharedBrowser,
+  },
+) {
   const directories = sourceDirectories(config);
   const allDiscovered = selectSources(config, [], { write: false });
   const allTsxRelative = listSources(config.design, directories).map(file => relative(config, file));
@@ -119,10 +136,12 @@ export async function collectSelection(config, {
 
   let candidateFiles;
   if (positionalFiles.size || groupScope || layerScope) {
-    const sets = [positionalFiles.size ? positionalFiles : null, groupScope?.files ?? null, layerScope?.files ?? null].filter(Boolean);
-    const orderedBase = positionalFiles.size
-      ? [...positionalFiles]
-      : allDiscovered.filter(file => sets[0].has(file));
+    const sets = [
+      positionalFiles.size ? positionalFiles : null,
+      groupScope?.files ?? null,
+      layerScope?.files ?? null,
+    ].filter(Boolean);
+    const orderedBase = positionalFiles.size ? [...positionalFiles] : allDiscovered.filter(file => sets[0].has(file));
     candidateFiles = orderedBase.filter(file => sets.every(set => set.has(file)));
   } else if (exempt) {
     const exemptFiles = [];
@@ -152,7 +171,11 @@ export async function collectSelection(config, {
   for (const file of candidateFiles) {
     const rel = relative(config, file);
     try {
-      const built = await buildSource(config, file, { allowLegacy: false, write: false, browser: file.endsWith('.mmd') ? archBrowser : undefined });
+      const built = await buildSource(config, file, {
+        allowLegacy: false,
+        write: false,
+        browser: file.endsWith('.mmd') ? archBrowser : undefined,
+      });
       builtAfter.set(rel, built);
     } catch (error) {
       const diagnostic = classifyError(error).error;
@@ -164,7 +187,9 @@ export async function collectSelection(config, {
   let activeExemptions = [];
   if (mapExemptions.length && builtAfter.size) {
     const builtSources = [...builtAfter.keys()].filter(source => !source.endsWith('.mmd'));
-    const relevantSources = [...new Set(mapExemptions.map(({ source }) => source))].filter(source => builtAfter.has(source));
+    const relevantSources = [...new Set(mapExemptions.map(({ source }) => source))].filter(source =>
+      builtAfter.has(source),
+    );
     if (relevantSources.length) {
       const { bindings } = await validateImplementationMap(config, map, {
         sources: allTsxRelative,
@@ -218,7 +243,10 @@ export async function collectSelection(config, {
       if (target.frame !== null) {
         const found = built.frames.find(candidate => candidate.name === target.frame);
         if (!found) {
-          throw new CliError('FRAME_NOT_FOUND', `Unknown frame ${target.frame} in ${target.source}; choose a declared frame.`);
+          throw new CliError(
+            'FRAME_NOT_FOUND',
+            `Unknown frame ${target.frame} in ${target.source}; choose a declared frame.`,
+          );
         }
         pushEntry(target.source, found);
       } else {
@@ -262,31 +290,42 @@ export async function collectSelection(config, {
     const browser = await sharedBrowser();
     const concurrency = Math.min(4, availableParallelism(), needMeasure.length);
     const deviceScaleFactor = needsPng ? Number(scale ?? 2) : 1;
-    const measureFailures = await runBrowserJobs(needMeasure, concurrency, async item => {
-      let page, failure;
-      try {
-        page = await browserTask(browser, () => browser.newPage({ deviceScaleFactor }));
-        const box = await loadFrame(page, item.builtFrame, theme);
-        if (!box) throw new Error('Frame has no visible bounds.');
-        const size = { width: Math.max(1, Math.ceil(box.width)), height: Math.max(1, Math.ceil(box.height)) };
-        if (!needsPng) return { size, image: null };
-        const png = await browserTask(browser, () => page.locator('[data-adg-frame]').screenshot());
-        return { size, image: `data:image/png;base64,${png.toString('base64')}` };
-      } catch (error) {
-        failure = error;
-        throw error;
-      } finally {
-        if (page) await cleanup(() => page.close(), failure);
-      }
-    }, (item, settled) => {
-      if (settled.error) {
-        const diagnostic = classifyError(settled.error).error;
-        failures.push({ source: item.source, frame: item.frame, side: 'current', code: diagnostic.code, message: diagnostic.message });
-      } else {
-        sizes.set(item, settled.value.size);
-        if (settled.value.image) captures.set(item, settled.value.image);
-      }
-    });
+    const measureFailures = await runBrowserJobs(
+      needMeasure,
+      concurrency,
+      async item => {
+        let page, failure;
+        try {
+          page = await browserTask(browser, () => browser.newPage({ deviceScaleFactor }));
+          const box = await loadFrame(page, item.builtFrame, theme);
+          if (!box) throw new Error('Frame has no visible bounds.');
+          const size = { width: Math.max(1, Math.ceil(box.width)), height: Math.max(1, Math.ceil(box.height)) };
+          if (!needsPng) return { size, image: null };
+          const png = await browserTask(browser, () => page.locator('[data-adg-frame]').screenshot());
+          return { size, image: `data:image/png;base64,${png.toString('base64')}` };
+        } catch (error) {
+          failure = error;
+          throw error;
+        } finally {
+          if (page) await cleanup(() => page.close(), failure);
+        }
+      },
+      (item, settled) => {
+        if (settled.error) {
+          const diagnostic = classifyError(settled.error).error;
+          failures.push({
+            source: item.source,
+            frame: item.frame,
+            side: 'current',
+            code: diagnostic.code,
+            message: diagnostic.message,
+          });
+        } else {
+          sizes.set(item, settled.value.size);
+          if (settled.value.image) captures.set(item, settled.value.image);
+        }
+      },
+    );
     if (measureFailures.length && !failures.length) throw measureFailures[0];
   }
 

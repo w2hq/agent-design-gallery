@@ -1,13 +1,23 @@
 import { icon } from './icons.js';
 
-const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sourceIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13l-2 2 2 2m6-4 2 2-2 2"/></svg>';
+const escape = value =>
+  String(value ?? '').replace(
+    /[&<>"']/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const sourceIcon =
+  '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13l-2 2 2 2m6-4 2 2-2 2"/></svg>';
 const copyTimers = new WeakMap();
 
 function markCopied(node, duration = 1200) {
   node.dataset.copied = 'true';
   clearTimeout(copyTimers.get(node));
-  copyTimers.set(node, setTimeout(() => { delete node.dataset.copied; }, duration));
+  copyTimers.set(
+    node,
+    setTimeout(() => {
+      delete node.dataset.copied;
+    }, duration),
+  );
 }
 
 export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFrame, onCopyError } = {}) {
@@ -45,10 +55,13 @@ export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFra
     if (tokenCode) {
       event.stopPropagation();
       const text = tokenCode.textContent.trim();
-      navigator.clipboard.writeText(text).then(() => {
-        markCopied(tokenCode);
-        onCopyError?.(null);
-      }, failure => onCopyError?.(failure));
+      navigator.clipboard.writeText(text).then(
+        () => {
+          markCopied(tokenCode);
+          onCopyError?.(null);
+        },
+        failure => onCopyError?.(failure),
+      );
     }
   });
   let tokenNode;
@@ -58,36 +71,41 @@ export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFra
   return {
     update(groups, items, data) {
       cancelAnimationFrame(measurement);
-      themeStyle.textContent = data.boardCss ?? "";
-      root.replaceChildren(...groups.map((group, index) => {
-        const node = document.createElement('article');
-        node.className = 'chapter-board';
-        node.style.cssText = `left:${group.x}px;top:${group.y}px;width:${group.width}px;height:${group.height}px`;
-        const sources = group.assets ?? [];
-        node.innerHTML = `<header><div><p class="board-eyebrow"><b>${String(group.chapter ?? index + 1).padStart(2,'0')}</b>${escape(data.label)} · ${escape(group.layer)}</p><h1>${escape(group.title)}</h1></div><p>${sources.length} sources · ${sources.reduce((n,a)=>n+a.parts.length,0)} frames</p></header>`;
-        for (const block of group.blocks ?? []) {
-          const asset = sources.find(a => a.path === block.asset);
-          if (!asset) continue;
-          const row = document.createElement('section');
-          row.className = 'board-source';
-          row.style.cssText = `left:80px;top:${block.y}px;width:${group.width-160}px`;
-          const title = asset.path.endsWith('/index.tsx') ? asset.path.split('/').at(-2) : block.title;
-          row.innerHTML = `<button type="button" data-source="${escape(asset.path)}" data-title="${escape(title)}">${escape(title)}<span class="board-copy-icon" data-icon="copy" data-size="14">${icon('copy', 14)}</span></button><p class="board-path">${sourceIcon}<span>${escape(asset.projectSource ?? asset.path)}</span></p><p class="board-modified">${escape(asset.modified?.text)}</p>`;
-          node.append(row);
-        }
-        for (const section of group.blocks ?? []) for (const specimen of section.frames) {
-          const caption = document.createElement('div');
-          caption.className = 'board-caption';
-          caption.dataset.frameName = specimen.name;
-          caption.dataset.frameSource = section.asset;
-          caption.style.cssText = `left:${section.x+specimen.caption.x}px;top:${section.y+specimen.caption.y}px;width:${specimen.caption.w}px`;
-          const kindTag = specimen.kind === 'specimen' ? 'Specimen' : specimen.kind === 'host' ? 'Host' : '';
-          const meta = [kindTag, specimen.note, specimen.proposal && `Proposed: ${specimen.proposal}`].filter(Boolean).join(' · ');
-          caption.innerHTML = `<span>${escape(specimen.name)}</span><small>${escape(meta)}</small>`;
-          node.append(caption);
-        }
-        return node;
-      }));
+      themeStyle.textContent = data.boardCss ?? '';
+      root.replaceChildren(
+        ...groups.map((group, index) => {
+          const node = document.createElement('article');
+          node.className = 'chapter-board';
+          node.style.cssText = `left:${group.x}px;top:${group.y}px;width:${group.width}px;height:${group.height}px`;
+          const sources = group.assets ?? [];
+          node.innerHTML = `<header><div><p class="board-eyebrow"><b>${String(group.chapter ?? index + 1).padStart(2, '0')}</b>${escape(data.label)} · ${escape(group.layer)}</p><h1>${escape(group.title)}</h1></div><p>${sources.length} sources · ${sources.reduce((n, a) => n + a.parts.length, 0)} frames</p></header>`;
+          for (const block of group.blocks ?? []) {
+            const asset = sources.find(a => a.path === block.asset);
+            if (!asset) continue;
+            const row = document.createElement('section');
+            row.className = 'board-source';
+            row.style.cssText = `left:80px;top:${block.y}px;width:${group.width - 160}px`;
+            const title = asset.path.endsWith('/index.tsx') ? asset.path.split('/').at(-2) : block.title;
+            row.innerHTML = `<button type="button" data-source="${escape(asset.path)}" data-title="${escape(title)}">${escape(title)}<span class="board-copy-icon" data-icon="copy" data-size="14">${icon('copy', 14)}</span></button><p class="board-path">${sourceIcon}<span>${escape(asset.projectSource ?? asset.path)}</span></p><p class="board-modified">${escape(asset.modified?.text)}</p>`;
+            node.append(row);
+          }
+          for (const section of group.blocks ?? [])
+            for (const specimen of section.frames) {
+              const caption = document.createElement('div');
+              caption.className = 'board-caption';
+              caption.dataset.frameName = specimen.name;
+              caption.dataset.frameSource = section.asset;
+              caption.style.cssText = `left:${section.x + specimen.caption.x}px;top:${section.y + specimen.caption.y}px;width:${specimen.caption.w}px`;
+              const kindTag = specimen.kind === 'specimen' ? 'Specimen' : specimen.kind === 'host' ? 'Host' : '';
+              const meta = [kindTag, specimen.note, specimen.proposal && `Proposed: ${specimen.proposal}`]
+                .filter(Boolean)
+                .join(' · ');
+              caption.innerHTML = `<span>${escape(specimen.name)}</span><small>${escape(meta)}</small>`;
+              node.append(caption);
+            }
+          return node;
+        }),
+      );
     },
     tokens(board, onMeasure) {
       cancelAnimationFrame(measurement);
@@ -110,7 +128,8 @@ export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFra
       if (!tokenNode?.isConnected) return null;
       const section = tokenNode.querySelector(`[data-adg-section$="#${CSS.escape(slug)}"]`);
       if (!section) return null;
-      const base = tokenNode.getBoundingClientRect(), box = section.getBoundingClientRect();
+      const base = tokenNode.getBoundingClientRect(),
+        box = section.getBoundingClientRect();
       const scale = Number(root.dataset.scale) || 1;
       return {
         x: 0,
@@ -121,10 +140,14 @@ export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFra
     },
     palette() {
       const css = getComputedStyle(root);
-      return Object.fromEntries(['surface','canvas','border','radius-card'].map(name => [name,css.getPropertyValue('--'+name).trim()]));
+      return Object.fromEntries(
+        ['surface', 'canvas', 'border', 'radius-card'].map(name => [name, css.getPropertyValue('--' + name).trim()]),
+      );
     },
-    camera(view, hidden) {root.hidden = hidden;
-      root.dataset.scale=view.scale;
-      root.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.scale})`;},
+    camera(view, hidden) {
+      root.hidden = hidden;
+      root.dataset.scale = view.scale;
+      root.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.scale})`;
+    },
   };
 }

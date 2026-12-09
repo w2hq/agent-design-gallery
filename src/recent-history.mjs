@@ -32,11 +32,11 @@ export async function emptyTree(root) {
 
 export async function dirtyGeneration(root, head, output, { includeChanges = false, repository } = {}) {
   repository ??= await realpath((await git(root, 'rev-parse', '--show-toplevel')).trim());
-  const changes = (await revisionChanges({ root: repository, sha: head ?? (await emptyTree(root)) })).filter((c) =>
-    [c.before, c.after].filter(Boolean).some((n) => {
+  const changes = (await revisionChanges({ root: repository, sha: head ?? (await emptyTree(root)) })).filter(c =>
+    [c.before, c.after].filter(Boolean).some(n => {
       const file = path.resolve(repository, n);
       return !(file === output || file.startsWith(output + path.sep) || n.split('/').includes('.adg'));
-    })
+    }),
   );
   const hash = createHash('sha256').update(JSON.stringify(changes));
   for (const { after } of changes) {
@@ -77,7 +77,7 @@ export async function historyPeriods(root, head, { day, week, since }) {
     '--format=%H%x00%P%x00%ct%x00%s',
     '-z',
     ...(since ? [since + '..' + head] : ['--since-as-filter=@' + Math.floor(week / 1000), head]),
-    '--'
+    '--',
   );
   const fields = raw.split('\0'),
     periods = [];

@@ -10,7 +10,11 @@ export function createContextMenu(menu, { viewport, onOverlayChange }) {
         if (other !== menu) other.hidePopover();
       }
     } else if (!suppressAutoRestore && restoreTarget?.isConnected) {
-      if (!document.activeElement || document.activeElement === document.body || menu.contains(document.activeElement)) {
+      if (
+        !document.activeElement ||
+        document.activeElement === document.body ||
+        menu.contains(document.activeElement)
+      ) {
         restoreTarget.focus({ preventScroll: true });
       }
       restoreTarget = null;
@@ -84,7 +88,8 @@ export function createContextMenu(menu, { viewport, onOverlayChange }) {
     menu.style.left = '0px';
     menu.style.top = '0px';
     if (!menu.matches(':popover-open')) menu.showPopover();
-    const mw = menu.offsetWidth || 220, mh = menu.offsetHeight || 160;
+    const mw = menu.offsetWidth || 220,
+      mh = menu.offsetHeight || 160;
     const left = Math.max(8, Math.min(window.innerWidth - mw - 8, Math.round(x)));
     const top = Math.max(8, Math.min(window.innerHeight - mh - 8, Math.round(y)));
     menu.style.left = `${left}px`;

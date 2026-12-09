@@ -2,29 +2,55 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { previewURL } from '../link.mjs';
 import { scenePath } from './scene-provider.mjs';
-import { controlStyles, escape, exportStatus, icons, pngButtons, reviewScript, themeButton, zoomDialog } from './review-controls.mjs';
+import {
+  controlStyles,
+  escape,
+  exportStatus,
+  icons,
+  pngButtons,
+  reviewScript,
+  themeButton,
+  zoomDialog,
+} from './review-controls.mjs';
 import { parseTokens } from './tokens.mjs';
 
-const labels = { added: 'Added', removed: 'Removed', changed: 'Changed', unchanged: 'Unchanged',
-  'viewport-changed': 'Viewport changed', 'not-comparable': 'Unavailable', failed: 'Failed', selected: 'Selected' };
+const labels = {
+  added: 'Added',
+  removed: 'Removed',
+  changed: 'Changed',
+  unchanged: 'Unchanged',
+  'viewport-changed': 'Viewport changed',
+  'not-comparable': 'Unavailable',
+  failed: 'Failed',
+  selected: 'Selected',
+};
 const sideNames = { before: 'Before', after: 'After', difference: 'Difference' };
-const viewport = value => value ? value.width + ' × ' + value.height : 'None';
-const captureSize = (row, side) => side === 'difference'
-  ? { width: Math.max(row.beforeSize.width, row.afterSize.width), height: Math.max(row.beforeSize.height, row.afterSize.height) }
-  : row[side + 'Size'];
-const revision = value => value ? escape(value.rev ?? value.kind) + (value.sha ? ' · ' + escape(value.sha.slice(0, 12)) : '') : 'Selection review';
+const viewport = value => (value ? value.width + ' × ' + value.height : 'None');
+const captureSize = (row, side) =>
+  side === 'difference'
+    ? {
+        width: Math.max(row.beforeSize.width, row.afterSize.width),
+        height: Math.max(row.beforeSize.height, row.afterSize.height),
+      }
+    : row[side + 'Size'];
+const revision = value =>
+  value
+    ? escape(value.rev ?? value.kind) + (value.sha ? ' · ' + escape(value.sha.slice(0, 12)) : '')
+    : 'Selection review';
 
 function rowHtml(row, images, visible) {
   const sides = Object.keys(sideNames).filter(side => row.images[side]);
-  const figures = sides.map(side => {
-    const { width, height } = captureSize(row, side);
-    return `<figure data-side="${side}"><figcaption>${sideNames[side]}</figcaption>
+  const figures = sides
+    .map(side => {
+      const { width, height } = captureSize(row, side);
+      return `<figure data-side="${side}"><figcaption>${sideNames[side]}</figcaption>
     <div class="stage">
       <img src="${escape(images.get(row.images[side]))}" alt="${sideNames[side]}" width="${width}" height="${height}" loading="lazy">
       <button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${sideNames[side]}">${icons.expand}</button>
       <div class="pane-actions">${pngButtons()}</div>
     </div></figure>`;
-  }).join('');
+    })
+    .join('');
   return `<div class="scene-capture" data-capture-theme="${row.theme}" ${visible ? '' : 'hidden'}>
     <p>${labels[row.status]} · Before ${viewport(row.beforeSize)} → After ${viewport(row.afterSize)}
       ${row.pixels ? ' · Pixels changed ' + row.pixels.differentPixels + ' / ' + row.pixels.areaPixels : ''}</p>
@@ -44,13 +70,22 @@ export async function sceneReport(data, images, viewer) {
     if (!captures.has(row.id)) captures.set(row.id, []);
     captures.get(row.id).push(row);
   }
-  const rows = data.scenes.map(({ id, title, classification, status }) => {
-    const views = captures.get(id);
-    if (!views?.length) return '';
-    const url = viewer && previewURL(viewer, { asset: scenePath(id), mode: 'query', base: status === 'removed' ? data.base?.sha : undefined });
-    const heading = url ? `<a href="${escape(url)}" target="_blank" rel="noopener" title="Open in ADG">${escape(title)}${icons.external}</a>` : escape(title);
-    const hasImage = views.some(row => Object.values(row.images).some(Boolean));
-    return `<article class="scene-card" data-scene="${escape(id)}">
+  const rows = data.scenes
+    .map(({ id, title, classification, status }) => {
+      const views = captures.get(id);
+      if (!views?.length) return '';
+      const url =
+        viewer &&
+        previewURL(viewer, {
+          asset: scenePath(id),
+          mode: 'query',
+          base: status === 'removed' ? data.base?.sha : undefined,
+        });
+      const heading = url
+        ? `<a href="${escape(url)}" target="_blank" rel="noopener" title="Open in ADG">${escape(title)}${icons.external}</a>`
+        : escape(title);
+      const hasImage = views.some(row => Object.values(row.images).some(Boolean));
+      return `<article class="scene-card" data-scene="${escape(id)}">
       <header class="card-head">
         <h2 data-scene-title>${heading} <small>${escape(id)}</small></h2>
         <div class="card-meta">
@@ -61,17 +96,29 @@ export async function sceneReport(data, images, viewer) {
       <p class="classification">Category: ${escape(classification?.before?.layer ?? 'None')} / ${escape(classification?.before?.board ?? '')} → ${escape(classification?.after?.layer ?? 'None')} / ${escape(classification?.after?.board ?? '')}</p>
       ${views.map(row => rowHtml(row, images, row.theme === initialTheme)).join('')}
     </article>`;
-  }).join('');
+    })
+    .join('');
   return `<!doctype html><html lang="en" data-theme="${initialTheme}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
     <title>Scene review · ${escape(data.projectName)}</title><style>${tokens}${wells}${controlStyles}${styles}</style></head>
     <body><main><header class="masthead"><div class="masthead-title"><h1>Scene review · ${escape(data.projectName)}</h1>
-    ${data.themes.length > 1 ? `<div class="theme-choices" role="group" aria-label="Review theme">${data.themes.map(theme =>
-      `<button type="button" class="review-choice" data-theme-choice="${theme}" aria-pressed="${theme === initialTheme}">${theme === 'light' ? 'Light' : 'Dark'}</button>`).join('')}</div>` : ''}
+    ${
+      data.themes.length > 1
+        ? `<div class="theme-choices" role="group" aria-label="Review theme">${data.themes
+            .map(
+              theme =>
+                `<button type="button" class="review-choice" data-theme-choice="${theme}" aria-pressed="${theme === initialTheme}">${theme === 'light' ? 'Light' : 'Dark'}</button>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
     </div><p>${data.complete ? 'Review complete' : 'Review incomplete'} · ${escape(data.generatedAt)}</p>
     <p>Base: ${revision(data.base)}<br>Current: ${revision(data.current)}</p>
-    <p>${Object.entries(data.counts).filter(([, count]) => count).map(([status, count]) => labels[status] + ' ' + count).join(' · ')}</p></header>
+    <p>${Object.entries(data.counts)
+      .filter(([, count]) => count)
+      .map(([status, count]) => labels[status] + ' ' + count)
+      .join(' · ')}</p></header>
     ${rows || '<p>No scenes to display.</p>'}
     ${data.failures.length ? `<section><h2>Errors</h2><pre>${escape(JSON.stringify(data.failures, null, 2))}</pre></section>` : ''}
     </main>${zoomDialog(initialTheme, data.themes.length > 1)}${exportStatus}<script>${script}</script></body></html>`;
@@ -99,26 +146,33 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
     applyTheme(card);
   }
 
-  for (const button of globalButtons) button.addEventListener('click', () => {
-    root.dataset.theme = button.dataset.themeChoice;
-    for (const choice of globalButtons) choice.setAttribute('aria-pressed', String(choice === button));
-    for (const card of cards) {
-      delete card.dataset.cardTheme;
-      applyTheme(card);
-    }
-  });
+  for (const button of globalButtons)
+    button.addEventListener('click', () => {
+      root.dataset.theme = button.dataset.themeChoice;
+      for (const choice of globalButtons) choice.setAttribute('aria-pressed', String(choice === button));
+      for (const card of cards) {
+        delete card.dataset.cardTheme;
+        applyTheme(card);
+      }
+    });
 
   function view(card) {
     const theme = effectiveTheme(card);
     const capture = card.querySelector(`[data-capture-theme="${theme}"]`);
-    const images = new Map([...capture.querySelectorAll('[data-side]')].map(pane => [pane.dataset.side, pane.querySelector('img')]));
+    const images = new Map(
+      [...capture.querySelectorAll('[data-side]')].map(pane => [pane.dataset.side, pane.querySelector('img')]),
+    );
     const sides = [...images.keys()];
     return {
-      title: card.querySelector('[data-scene-title]'), theme, sides,
+      title: card.querySelector('[data-scene-title]'),
+      theme,
+      sides,
       size: mode => {
         const frames = mode === 'compare' ? [...images.values()] : [images.get(mode)];
-        return { width: Math.max(...frames.map(image => Number(image.getAttribute('width')))),
-          height: Math.max(...frames.map(image => Number(image.getAttribute('height')))) };
+        return {
+          width: Math.max(...frames.map(image => Number(image.getAttribute('width')))),
+          height: Math.max(...frames.map(image => Number(image.getAttribute('height')))),
+        };
       },
       plane: side => {
         const plane = document.createElement('div');
@@ -132,10 +186,12 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
       },
       png: side => embeddedPng(images.get(side).src),
       filename: side => [card.dataset.scene, side === 'after' ? null : side, theme].filter(Boolean).join('-') + '.png',
-      toggle: card.querySelector(`[data-capture-theme="${opposite(theme)}"] img`) ? () => {
-        flipTheme(card);
-        replaceZoom(view(card));
-      } : null,
+      toggle: card.querySelector(`[data-capture-theme="${opposite(theme)}"] img`)
+        ? () => {
+            flipTheme(card);
+            replaceZoom(view(card));
+          }
+        : null,
       navigate: direction => {
         const position = cards.indexOf(card);
         for (let offset = 1; offset < cards.length; offset++) {
@@ -158,7 +214,8 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
       if (button.dataset.enlarge && current.sides.length) {
         openZoom(current, button);
       } else if (button.dataset.png && current.sides.length) {
-        const side = button.closest('[data-side]')?.dataset.side ?? (current.sides.includes('after') ? 'after' : current.sides[0]);
+        const side =
+          button.closest('[data-side]')?.dataset.side ?? (current.sides.includes('after') ? 'after' : current.sides[0]);
         exportPng(button, () => current.png(side), current.filename(side));
       }
     });

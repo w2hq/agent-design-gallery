@@ -14,7 +14,7 @@ function declarations(ast, emit, classes = []) {
         visit: 'ClassSelector',
         enter(node) {
           first ??= ident.decode(node.name);
-        }
+        },
       });
       if (first) classes = [...classes, first];
     }
@@ -54,32 +54,47 @@ function split(value, separator) {
     }
   }
   if (start < value.length) parts.push(value.slice(start));
-  return parts.map((p) => p.trim()).filter(Boolean);
+  return parts.map(p => p.trim()).filter(Boolean);
 }
 
 function motionDeclarations(built, frame, skipKit) {
   let frames = frameCache.get(built);
-  if (!frames) { frames = new WeakMap(); frameCache.set(built, frames); }
+  if (!frames) {
+    frames = new WeakMap();
+    frameCache.set(built, frames);
+  }
   let variants = frames.get(frame);
-  if (!variants) { variants = new Map(); frames.set(frame, variants); }
+  if (!variants) {
+    variants = new Map();
+    frames.set(frame, variants);
+  }
   if (variants.has(skipKit)) return variants.get(skipKit);
-  const rules = utilities(built), found = [];
+  const rules = utilities(built),
+    found = [];
   function visit(node) {
     if (frame.expressive && node.tagName === 'style') {
       const sheet = parse(node.childNodes.map(child => child.value ?? '').join(''));
-      walk(sheet, { visit: 'Atrule', enter(rule) {
-        if (/^(?:-webkit-)?keyframes$/i.test(rule.name)) found.push(['animation-name', generate(rule.prelude), '<style>', false]);
-      } });
+      walk(sheet, {
+        visit: 'Atrule',
+        enter(rule) {
+          if (/^(?:-webkit-)?keyframes$/i.test(rule.name))
+            found.push(['animation-name', generate(rule.prelude), '<style>', false]);
+        },
+      });
       declarations(sheet, (_, prop, value) => found.push([prop, value, '<style>', false]));
       return;
     }
     const isKitNode = skipKit && node.attrs?.some(attr => attr.name === 'data-adg-kit');
-    if (!isKitNode) for (const { name, value } of node.attrs ?? []) {
-      if (name === 'class')
-        for (const cls of value.split(/\s+/)) for (const [prop, v] of rules.get(cls) ?? []) found.push([prop, v, cls, true]);
-      if (name === 'style' && /(?:transition|animat|--tw-(?:duration|ease))/i.test(value))
-        declarations(parse(value, { context: 'declarationList' }), (_, prop, v) => found.push([prop, v, 'style', false]));
-    }
+    if (!isKitNode)
+      for (const { name, value } of node.attrs ?? []) {
+        if (name === 'class')
+          for (const cls of value.split(/\s+/))
+            for (const [prop, v] of rules.get(cls) ?? []) found.push([prop, v, cls, true]);
+        if (name === 'style' && /(?:transition|animat|--tw-(?:duration|ease))/i.test(value))
+          declarations(parse(value, { context: 'declarationList' }), (_, prop, v) =>
+            found.push([prop, v, 'style', false]),
+          );
+      }
     for (const child of node.childNodes ?? []) visit(child);
   }
   visit(parseFragment(frame.html));
@@ -91,7 +106,7 @@ export function sourceMotion(built, frame, tokens, theme, { skipKit = false } = 
   if (!/(?:animat|transition|duration|delay|ease|timing-function|keyframes)/i.test(frame.html)) return [];
   const messages = new Set();
   function check(prop, value, origin, utility = false) {
-    const finding = (reason) => messages.add(origin + ' (' + prop + ': ' + value + '): ' + reason);
+    const finding = reason => messages.add(origin + ' (' + prop + ': ' + value + '): ' + reason);
     const name = prop.replace(/^-webkit-/, '');
     const duration = name.endsWith('duration') || name.endsWith('delay'),
       easing = name.endsWith('timing-function') || name === '--tw-ease';
@@ -107,7 +122,7 @@ export function sourceMotion(built, frame, tokens, theme, { skipKit = false } = 
         let kind = duration ? 'duration' : easing ? 'easing' : null;
         const ref = /^var\(\s*(--[\w-]+)\s*\)$/.exec(word);
         if (ref && !kind) {
-          if (['duration', 'easing'].some((k) => resolveMotionToken(tokens, theme, ref[1], k).value !== null)) continue;
+          if (['duration', 'easing'].some(k => resolveMotionToken(tokens, theme, ref[1], k).value !== null)) continue;
           finding('Shorthand variable must resolve to a project timing token.');
           continue;
         }

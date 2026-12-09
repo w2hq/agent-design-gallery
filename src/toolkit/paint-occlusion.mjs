@@ -6,14 +6,22 @@ export function withPaintOcclusion(reader) {
 }
 
 function paintOcclusion(style, backgroundAlpha) {
-  const covers = [], effects = new Map();
+  const covers = [],
+    effects = new Map();
   let canvas;
   const opaqueEffects = el => {
     if (!el) return true;
     if (!effects.has(el)) {
       const s = style(el);
-      effects.set(el, Number(s.opacity) === 1 && s.filter === 'none' && s.clipPath === 'none' &&
-        s.maskImage === 'none' && s.mixBlendMode === 'normal' && opaqueEffects(el.parentElement));
+      effects.set(
+        el,
+        Number(s.opacity) === 1 &&
+          s.filter === 'none' &&
+          s.clipPath === 'none' &&
+          s.maskImage === 'none' &&
+          s.mixBlendMode === 'normal' &&
+          opaqueEffects(el.parentElement),
+      );
     }
     return effects.get(el);
   };
@@ -32,14 +40,21 @@ function paintOcclusion(style, backgroundAlpha) {
   };
   function addCover(el, rect) {
     const s = style(el);
-    if (el instanceof HTMLElement && s.backgroundClip === 'border-box' && opaqueColor(s.backgroundColor) && opaqueEffects(el))
+    if (
+      el instanceof HTMLElement &&
+      s.backgroundClip === 'border-box' &&
+      opaqueColor(s.backgroundColor) &&
+      opaqueEffects(el)
+    )
       covers.push({ el, rect });
   }
   function read(root, subjects, inspect) {
     if (!covers.length) return inspect(() => false);
     // Why: DOM elementsFromPoint skips inert and pointer-events:none nodes even though they paint, so temporarily lift both.
-    const restored = [], inert = [];
-    for (let el = root; el; el = el.parentElement) if (el.hasAttribute('inert')) inert.push([el, el.getAttribute('inert')]);
+    const restored = [],
+      inert = [];
+    for (let el = root; el; el = el.parentElement)
+      if (el.hasAttribute('inert')) inert.push([el, el.getAttribute('inert')]);
     for (const el of root.querySelectorAll('[inert]')) inert.push([el, el.getAttribute('inert')]);
     for (const [el] of inert) el.removeAttribute('inert');
     for (const el of new Set([...subjects, ...covers.map(cover => cover.el)])) {
@@ -55,23 +70,37 @@ function paintOcclusion(style, backgroundAlpha) {
       return hits.get(key);
     };
     const occluded = (el, rect) => {
-      const dx = Math.min(.01, (rect.right - rect.left) / 100), dy = Math.min(.01, (rect.bottom - rect.top) / 100);
-      const points = [[rect.left + dx, rect.top + dy], [rect.right - dx, rect.top + dy],
-        [rect.left + dx, rect.bottom - dy], [rect.right - dx, rect.bottom - dy],
-        [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2]];
+      const dx = Math.min(0.01, (rect.right - rect.left) / 100),
+        dy = Math.min(0.01, (rect.bottom - rect.top) / 100);
+      const points = [
+        [rect.left + dx, rect.top + dy],
+        [rect.right - dx, rect.top + dy],
+        [rect.left + dx, rect.bottom - dy],
+        [rect.right - dx, rect.bottom - dy],
+        [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2],
+      ];
       return covers.some(cover => {
-        if (cover.el.contains(el) || cover.rect.left > rect.left || cover.rect.right < rect.right ||
-            cover.rect.top > rect.top || cover.rect.bottom < rect.bottom) return false;
+        if (
+          cover.el.contains(el) ||
+          cover.rect.left > rect.left ||
+          cover.rect.right < rect.right ||
+          cover.rect.top > rect.top ||
+          cover.rect.bottom < rect.bottom
+        )
+          return false;
         const samples = points.map(([x, y]) => {
           const stack = paintStack(x, y);
           return [stack.indexOf(el), stack.indexOf(cover.el)];
         });
-        return samples.every(([subject, foreground]) => foreground >= 0 && (subject < 0 || foreground < subject)) &&
-          samples.some(([subject, foreground]) => subject >= 0 && foreground < subject);
+        return (
+          samples.every(([subject, foreground]) => foreground >= 0 && (subject < 0 || foreground < subject)) &&
+          samples.some(([subject, foreground]) => subject >= 0 && foreground < subject)
+        );
       });
     };
-    try { return inspect(occluded); }
-    finally {
+    try {
+      return inspect(occluded);
+    } finally {
       for (const [el, authored] of restored) {
         // Why: Read the style attribute before removing it to flush Chromium's lazily materialized CSSOM attribute.
         el.getAttribute('style');

@@ -28,7 +28,7 @@ export function declarations(text) {
     visit(node);
   }
   return {
-    site: (origin) => sites.get(origin.line + ':' + origin.column),
-    part: (name) => bindings.get(exports.get(name) ?? name)
+    site: origin => sites.get(origin.line + ':' + origin.column),
+    part: name => bindings.get(exports.get(name) ?? name),
   };
 }

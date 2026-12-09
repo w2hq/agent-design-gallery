@@ -26,7 +26,7 @@ export function preparePaint(stage, from, to, edge, pin) {
   let start = delay,
     total = 0;
   function add(left, right, mode, props, time, fromOpacity, transform) {
-    let track = mode === 'match' && tracks.find((t) => t.mode === 'match' && t.left === left && t.right === right);
+    let track = mode === 'match' && tracks.find(t => t.mode === 'match' && t.left === left && t.right === right);
     if (!track) {
       track = { left, right, mode, props: {}, fromOpacity, transform };
       tracks.push(track);
@@ -38,15 +38,16 @@ export function preparePaint(stage, from, to, edge, pin) {
   const covered = (rows, claimed) =>
     new Set(
       rows
-        .filter((row) => {
+        .filter(row => {
           for (let r = row; r; r = rows[r.parent]) if (claimed.has(r.i)) return true;
           return false;
         })
-        .map((r) => r.i)
+        .map(r => r.i),
     );
   const subtrees = { from: new Set(), to: new Set() };
   for (const target of edge.instant ?? []) {
-    const left = unique(from, target), right = unique(to, target);
+    const left = unique(from, target),
+      right = unique(to, target);
     add(left, right, 'cut', [], defaultTime);
     subtrees.from.add(left.i);
     subtrees.to.add(right.i);
@@ -58,7 +59,7 @@ export function preparePaint(stage, from, to, edge, pin) {
         time = {
           start,
           duration: edge.timings[path + '/duration'] ?? defaultTime.duration,
-          easing: edge.timings[path + '/easing'] ?? defaultTime.easing
+          easing: edge.timings[path + '/easing'] ?? defaultTime.easing,
         };
       length = Math.max(length, time.duration);
       for (const target of t.targets) {
@@ -90,25 +91,31 @@ export function preparePaint(stage, from, to, edge, pin) {
       total = Math.max(total, delay + defaultTime.duration);
   }
   if (pin) {
-    const left = candidates(from, pin), right = candidates(to, pin);
-    if (left.length === 1 && right.length === 1 &&
-        !oldClaim.has(left[0].i) && !newClaim.has(right[0].i) &&
-        !excluded.from.has(left[0].i) && !excluded.to.has(right[0].i))
+    const left = candidates(from, pin),
+      right = candidates(to, pin);
+    if (
+      left.length === 1 &&
+      right.length === 1 &&
+      !oldClaim.has(left[0].i) &&
+      !newClaim.has(right[0].i) &&
+      !excluded.from.has(left[0].i) &&
+      !excluded.to.has(right[0].i)
+    )
       implicit(left[0], right[0], 'match');
   }
   for (const pair of pairs)
     if (!oldClaim.has(pair.from) && !newClaim.has(pair.to)) implicit(from[pair.from], to[pair.to], 'match');
   for (const [rows, claimed, skip, side] of [
     [from, oldClaim, excluded.from, 'from'],
-    [to, newClaim, excluded.to, 'to']
+    [to, newClaim, excluded.to, 'to'],
   ]) {
     for (const r of rows)
       if (r.parts.length && !claimed.has(r.i) && !skip.has(r.i))
         implicit(side === 'from' ? r : null, side === 'to' ? r : null, side === 'from' ? 'exit' : 'enter');
   }
   if (!newClaim.has(0)) add(oldClaim.has(0) ? null : from[0], to[0], 'match', [], defaultTime);
-  const oldRoots = new Set(tracks.flatMap((t) => (t.left ? [t.left.i] : []))),
-    newRoots = new Set(tracks.flatMap((t) => (t.right ? [t.right.i] : [])));
+  const oldRoots = new Set(tracks.flatMap(t => (t.left ? [t.left.i] : []))),
+    newRoots = new Set(tracks.flatMap(t => (t.right ? [t.right.i] : [])));
   function picture(rows, row, roots) {
     const host = doc.createElement('div'),
       shadow = host.attachShadow({ mode: 'open' }),
@@ -121,9 +128,9 @@ export function preparePaint(stage, from, to, edge, pin) {
       width: row.box[2] + 'px',
       height: row.box[3] + 'px',
       transformOrigin: '0 0',
-      pointerEvents: 'none'
+      pointerEvents: 'none',
     });
-    if (row.clip.some((x) => x > 0)) host.style.clipPath = 'inset(' + row.clip.map((x) => x + 'px').join(' ') + ')';
+    if (row.clip.some(x => x > 0)) host.style.clipPath = 'inset(' + row.clip.map(x => x + 'px').join(' ') + ')';
     function copy(r, path) {
       const node = r.paint.cloneNode(false);
       if (r.pseudos.length) {
@@ -136,7 +143,7 @@ export function preparePaint(stage, from, to, edge, pin) {
         if (typeof child === 'string') {
           const text = doc.createTextNode(child);
           node.append(text);
-          const run = r.runs.find((v) => v.index === index);
+          const run = r.runs.find(v => v.index === index);
           if (run) runs.set(key, { ...run, textNode: text, style: r.paint.style });
         } else if (!roots.has(child)) node.append(copy(rows[child], key));
         else {
@@ -155,7 +162,7 @@ export function preparePaint(stage, from, to, edge, pin) {
       left: '0',
       top: '0',
       opacity: '1',
-      transformOrigin: '0 0'
+      transformOrigin: '0 0',
     });
     const m = DOMMatrix.fromMatrix(row.matrix),
       [w, h] = row.localSize;
@@ -163,10 +170,10 @@ export function preparePaint(stage, from, to, edge, pin) {
       [0, 0],
       [w, 0],
       [0, h],
-      [w, h]
+      [w, h],
     ].map(([x, y]) => m.transformPoint({ x, y }));
-    m.e -= Math.min(...corners.map((p) => p.x));
-    m.f -= Math.min(...corners.map((p) => p.y));
+    m.e -= Math.min(...corners.map(p => p.x));
+    m.f -= Math.min(...corners.map(p => p.y));
     content.style.transform = m.toString();
     shadow.append(content);
     if (styles.length) {
@@ -193,7 +200,7 @@ export function preparePaint(stage, from, to, edge, pin) {
       margin: '0',
       pointerEvents: 'none',
       width: run.box[2] + 0.5 + 'px',
-      lineHeight: run.style.lineHeight
+      lineHeight: run.style.lineHeight,
     });
     node.textContent = run.text;
     sheet.append(node);
@@ -247,7 +254,7 @@ export function preparePaint(stage, from, to, edge, pin) {
     if (!anim) {
       anim = new doc.defaultView.Animation(
         new doc.defaultView.KeyframeEffect(null, [], { duration: 1, easing: time.easing, fill: 'both' }),
-        doc.timeline
+        doc.timeline,
       );
       clocks.set(time.easing, anim);
     }
@@ -268,9 +275,13 @@ export function preparePaint(stage, from, to, edge, pin) {
     let translation = 0;
     if (distance) {
       const number = Number.parseFloat(distance);
-      const pixels = distance.endsWith('%') ? number * row.localSize[axis] / 100
-        : distance.endsWith('rem') ? number * Number.parseFloat(doc.defaultView.getComputedStyle(doc.documentElement).fontSize)
-        : distance.endsWith('em') ? number * Number.parseFloat(row.paint.style.fontSize) : number;
+      const pixels = distance.endsWith('%')
+        ? (number * row.localSize[axis]) / 100
+        : distance.endsWith('rem')
+          ? number * Number.parseFloat(doc.defaultView.getComputedStyle(doc.documentElement).fontSize)
+          : distance.endsWith('em')
+            ? number * Number.parseFloat(row.paint.style.fontSize)
+            : number;
       translation = (axis === 0 ? 1 : -1) * pixels;
     }
     return { axis, translation, scale: edge.transforms[path + '/transform/scale'] ?? 1 };
@@ -287,10 +298,13 @@ export function preparePaint(stage, from, to, edge, pin) {
   return {
     duration: total,
     boundaries,
-    fallback: [
-      ...(tracks.some(t => t.mode === 'match' && t.flat) ? ['Opacity fallback for clipped or degenerate geometry'] : []),
-      ...(ambiguous.length ? [ambiguous.length + ' ambiguous match groups fade independently'] : [])
-    ].join(' · ') || null,
+    fallback:
+      [
+        ...(tracks.some(t => t.mode === 'match' && t.flat)
+          ? ['Opacity fallback for clipped or degenerate geometry']
+          : []),
+        ...(ambiguous.length ? [ambiguous.length + ' ambiguous match groups fade independently'] : []),
+      ].join(' · ') || null,
     seek(fraction) {
       const ms = fraction * total;
       stage.style.opacity = fraction === 1 ? original : '0';
@@ -322,19 +336,19 @@ export function preparePaint(stage, from, to, edge, pin) {
             }
           }
           const box = right.box.map((v, i) =>
-            blend(left.box[i], v, t.props[properties[i]] ? progress(t.props[properties[i]], ms) : Number(started))
+            blend(left.box[i], v, t.props[properties[i]] ? progress(t.props[properties[i]], ms) : Number(started)),
           );
           const opacity = blend(t.oldAlpha, t.newAlpha, t.props.opacity ? p : Number(started));
           draw(t.next, right.box, box, opacity);
           for (const run of t.text) {
-            const pos = [0, 1].map((i) => {
+            const pos = [0, 1].map(i => {
               const first = run.a ? run.a.box[i] - left.box[i] : run.b.box[i] - right.box[i];
               const last = run.b ? run.b.box[i] - right.box[i] : first;
               return box[i] + blend(first, last, p);
             });
             for (const [node, amount] of [
               [run.old, 1 - p],
-              [run.next, run.unchanged ? 1 : p]
+              [run.next, run.unchanged ? 1 : p],
             ])
               if (node) {
                 node.style.transform = 'translate(' + pos[0] + 'px,' + pos[1] + 'px)';
@@ -353,7 +367,11 @@ export function preparePaint(stage, from, to, edge, pin) {
               t.next,
               right.box,
               mode === 'enter' ? offsetBox(right, t.transform, 1 - p) : right.box,
-              (mode === 'match' && !delay) || (started && !t.props.opacity) ? t.newAlpha : started ? blend(first, t.newAlpha, p) : 0
+              (mode === 'match' && !delay) || (started && !t.props.opacity)
+                ? t.newAlpha
+                : started
+                  ? blend(first, t.newAlpha, p)
+                  : 0,
             );
           }
         }
@@ -363,7 +381,7 @@ export function preparePaint(stage, from, to, edge, pin) {
       stage.style.opacity = original;
       layer.remove();
       for (const a of clocks.values()) a.cancel();
-    }
+    },
   };
 }
 
@@ -371,7 +389,7 @@ export function playTimeline(duration, initial, speed, draw, finish) {
   const origin = performance.now();
   let raf;
   function tick(now) {
-    const p = Math.min(1, initial + Math.max(0, now - origin) * speed / duration);
+    const p = Math.min(1, initial + (Math.max(0, now - origin) * speed) / duration);
     draw(p);
     if (p === 1) finish();
     else raf = requestAnimationFrame(tick);

@@ -10,20 +10,24 @@ const $ = selector => document.querySelector(selector);
 export function assetTitle(path = '') {
   const parts = path.split('/');
   const filename = parts.at(-1) ?? '';
-  return filename === 'index.tsx' && parts.length > 1
-    ? parts.at(-2)
-    : filename.replace(/\.(tsx|svg|mmd|scene)$/i, '');
+  return filename === 'index.tsx' && parts.length > 1 ? parts.at(-2) : filename.replace(/\.(tsx|svg|mmd|scene)$/i, '');
 }
 export function displayName(a) {
   if (a?.format === 'scene') return a.name;
-  return a?.path ? assetTitle(a.path) : a?.name ?? '';
+  return a?.path ? assetTitle(a.path) : (a?.name ?? '');
 }
 function searchResults(entries, query) {
   const files = entries.filter(a => displayName(a).toLowerCase().includes(query)).map(a => ({ a }));
-  const forms = entries.flatMap(a => displayName(a).toLowerCase().includes(query) ? [] : (a.parts ?? []).filter(p => p.name.toLowerCase().includes(query)).map(p => ({ a, p })));
+  const forms = entries.flatMap(a =>
+    displayName(a).toLowerCase().includes(query)
+      ? []
+      : (a.parts ?? []).filter(p => p.name.toLowerCase().includes(query)).map(p => ({ a, p })),
+  );
   return [...files, ...forms];
 }
-export function scopedUI(data) { return !!data.layers && (!data.fixture || !!data.fixture.scope); }
+export function scopedUI(data) {
+  return !!data.layers && (!data.fixture || !!data.fixture.scope);
+}
 export function scopeLabel(scope) {
   const target = scopeTarget(scope);
   if (scope === 'all') return 'All designs';
@@ -34,34 +38,47 @@ export function scopeLabel(scope) {
 }
 function renderScopeTabs(data, changeScope) {
   const tabs = $('#scope-tabs');
-  const choices = [...(data.tokenSource ? ['tokens'] : []), ...(data.layers ?? []).map(layer => 'layer:' + layer), 'all'];
+  const choices = [
+    ...(data.tokenSource ? ['tokens'] : []),
+    ...(data.layers ?? []).map(layer => 'layer:' + layer),
+    'all',
+  ];
   const signature = JSON.stringify([data.scope, choices]);
   $('#sidebar').classList.toggle('scoped', scopedUI(data));
   if (tabs.dataset.signature === signature) return;
   tabs.dataset.signature = signature;
   const focused = tabs.contains(document.activeElement) ? document.activeElement.dataset.scope : null;
   const selected = choices.includes(data.scope) ? data.scope : null;
-  tabs.replaceChildren(...choices.map((choice, index) => {
-    const tab = document.createElement('button');
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-selected', String(choice === selected));
-    tab.tabIndex = (selected ? choice === selected : index === 0) ? 0 : -1;
-    tab.dataset.scope = choice;
-    tab.textContent = scopeLabel(choice);
-    tab.onclick = () => changeScope(choice);
-    return tab;
-  }));
+  tabs.replaceChildren(
+    ...choices.map((choice, index) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(choice === selected));
+      tab.tabIndex = (selected ? choice === selected : index === 0) ? 0 : -1;
+      tab.dataset.scope = choice;
+      tab.textContent = scopeLabel(choice);
+      tab.onclick = () => changeScope(choice);
+      return tab;
+    }),
+  );
   if (focused) [...tabs.children].find(tab => tab.dataset.scope === focused)?.focus({ preventScroll: true });
   const active = tabs.querySelector('[aria-selected="true"]');
   active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 $('#scope-tabs').addEventListener('keydown', event => {
-  const tabs = [...event.currentTarget.children], index = tabs.indexOf(event.target);
+  const tabs = [...event.currentTarget.children],
+    index = tabs.indexOf(event.target);
   if (index < 0) return;
   const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-  const target = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1)
-    : step ? tabs[(index + step + tabs.length) % tabs.length] : null;
+  const target =
+    event.key === 'Home'
+      ? tabs[0]
+      : event.key === 'End'
+        ? tabs.at(-1)
+        : step
+          ? tabs[(index + step + tabs.length) % tabs.length]
+          : null;
   if (!target) return;
   event.preventDefault();
   event.stopPropagation();
@@ -70,25 +87,33 @@ $('#scope-tabs').addEventListener('keydown', event => {
 });
 function scopeAction(kind, key, label, changeScope, bindTooltip) {
   const action = document.createElement('button');
-  action.type = 'button';action.className='icon-button scope-only';action.innerHTML=icon('square-dashed');
-  action.dataset.navkey=`only:${kind}:${key}`;
+  action.type = 'button';
+  action.className = 'icon-button scope-only';
+  action.innerHTML = icon('square-dashed');
+  action.dataset.navkey = `only:${kind}:${key}`;
   const text = `Render only this ${kind}`;
-  action.setAttribute('aria-label',`${text}: ${label}`);
+  action.setAttribute('aria-label', `${text}: ${label}`);
   action.dataset.tooltip = text;
-  bindTooltip(action,true);
+  bindTooltip(action, true);
   action.onclick = () => changeScope(`${kind}:${key}`);
   return action;
 }
-function navFile(a, { selected, changeScope, bindTooltip, focusFile, indent=false, isolate=false }) {
+function navFile(a, { selected, changeScope, bindTooltip, focusFile, indent = false, isolate = false }) {
   const label = displayName(a);
-  const item=makeRow((a.component ?? a.path.startsWith('components/'))?'component':'app-window',label,undefined,'tree-row file');
-  item.dataset.navkey=`file:${a.path}`;
-  item.setAttribute('aria-current',String(selected===a.path));
-  item.onclick=()=>focusFile(a.path);
+  const item = makeRow(
+    (a.component ?? a.path.startsWith('components/')) ? 'component' : 'app-window',
+    label,
+    undefined,
+    'tree-row file',
+  );
+  item.dataset.navkey = `file:${a.path}`;
+  item.setAttribute('aria-current', String(selected === a.path));
+  item.onclick = () => focusFile(a.path);
   if (!isolate) return item;
-  const row=document.createElement('div');row.className='scope-row';
+  const row = document.createElement('div');
+  row.className = 'scope-row';
   if (indent) row.classList.add('scope-row-indent');
-  row.append(item,scopeAction('asset',a.path,label,changeScope,bindTooltip));
+  row.append(item, scopeAction('asset', a.path, label, changeScope, bindTooltip));
   return row;
 }
 export function renderNavigation(
@@ -98,15 +123,18 @@ export function renderNavigation(
   const data = tokenManifest ?? catalog ?? manifest;
   if (!data) return;
   renderScopeTabs(data, changeScope);
-  const scoped = scopedUI(data), kind = scoped ? scopeKind(data.scope) : null;
+  const scoped = scopedUI(data),
+    kind = scoped ? scopeKind(data.scope) : null;
   const focusKey = document.activeElement?.dataset.navkey;
-  const query = $("#search").value.trim().toLowerCase(), nodes = [];
+  const query = $('#search').value.trim().toLowerCase(),
+    nodes = [];
   const searchLabel = tokenManifest ? 'Find tokens' : 'Find assets';
   $('#search').placeholder = `${searchLabel}…`;
   $('#search').setAttribute('aria-label', searchLabel);
   $('#modules').setAttribute('aria-label', tokenManifest ? 'Token categories' : 'Design modules');
-  $(".gallery").classList.toggle('searching', !tokenManifest && !!query);
-  $("#search-clear").hidden = !query; $("#search-key").hidden = !!query;
+  $('.gallery').classList.toggle('searching', !tokenManifest && !!query);
+  $('#search-clear').hidden = !query;
+  $('#search-key').hidden = !!query;
   if (tokenManifest) {
     const addCategory = (label, glyph, count, category) => {
       const button = makeRow(glyph, label, count, `tree-row ${category ? 'token-category' : 'token-all'}`);
@@ -115,18 +143,27 @@ export function renderNavigation(
       button.onclick = () => chooseCategory(category);
       nodes.push(button);
     };
-    addCategory('All tokens', 'layout-grid', data.tokenGroups.reduce((total, group) => total + group.rows.length, 0), null);
-    const rule = document.createElement('div'); rule.className = 'rule'; nodes.push(rule);
-    for (const {label, glyph, rows} of data.tokenGroups) addCategory(label, glyph, rows.length, label);
+    addCategory(
+      'All tokens',
+      'layout-grid',
+      data.tokenGroups.reduce((total, group) => total + group.rows.length, 0),
+      null,
+    );
+    const rule = document.createElement('div');
+    rule.className = 'rule';
+    nodes.push(rule);
+    for (const { label, glyph, rows } of data.tokenGroups) addCategory(label, glyph, rows.length, label);
     if (!tokenList && data.motionPatternCount && !data.tokenGroups.some(group => group.label === 'Motion'))
       addCategory('Motion', 'timer', data.motionPatternCount, 'Motion');
     renderTokenTable($('#token-catalog'), data, tokenCategory, query, copyError);
   } else if (query) {
-    const results = searchResults(data.assets, query), heading = document.createElement('h3');
+    const results = searchResults(data.assets, query),
+      heading = document.createElement('h3');
     heading.className = 'search-count';
-    heading.textContent = results.length === 0 && data.scope && data.scope !== 'all'
-      ? `0 results in ${scopeLabel(data.scope)}`
-      : `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
+    heading.textContent =
+      results.length === 0 && data.scope && data.scope !== 'all'
+        ? `0 results in ${scopeLabel(data.scope)}`
+        : `${results.length} ${results.length === 1 ? 'result' : 'results'}`;
     nodes.push(heading);
     if (results.length === 0 && data.scope && data.scope !== 'all') {
       const expand = makeRow('layout-grid', 'Search All designs', undefined, 'tree-row search-result');
@@ -137,81 +174,135 @@ export function renderNavigation(
     for (const { a, p } of results) {
       const name = displayName(a);
       const component = a.component ?? a.path.startsWith('components/');
-      const button=makeRow(component?'component':'app-window',p ? `${name} · ${p.name}` : name,p ? 'form' : a.parts ? `${a.parts.length} ${component?'forms':'frames'}` : undefined,'tree-row search-result');
-      button.dataset.navkey=`search:${a.path}:${p?.id ?? ''}`;
-      button.setAttribute('aria-current',String(selected===a.path && (!p || selectedForm===p.id)));
-      button.onclick=()=>p ? focusForm(a,p) : focusFile(a.path);
-      if (scoped && kind!=='asset' && !p) {
-        const row=document.createElement('div');row.className='scope-row';
-        row.append(button,scopeAction('asset',a.path,name,changeScope,bindTooltip));nodes.push(row);
+      const button = makeRow(
+        component ? 'component' : 'app-window',
+        p ? `${name} · ${p.name}` : name,
+        p ? 'form' : a.parts ? `${a.parts.length} ${component ? 'forms' : 'frames'}` : undefined,
+        'tree-row search-result',
+      );
+      button.dataset.navkey = `search:${a.path}:${p?.id ?? ''}`;
+      button.setAttribute('aria-current', String(selected === a.path && (!p || selectedForm === p.id)));
+      button.onclick = () => (p ? focusForm(a, p) : focusFile(a.path));
+      if (scoped && kind !== 'asset' && !p) {
+        const row = document.createElement('div');
+        row.className = 'scope-row';
+        row.append(button, scopeAction('asset', a.path, name, changeScope, bindTooltip));
+        nodes.push(row);
       } else nodes.push(button);
     }
   } else if (kind === 'asset') {
-    const a=manifest?.scope===data.scope ? manifest.assets[0] : null;
+    const a = manifest?.scope === data.scope ? manifest.assets[0] : null;
     for (const p of a?.parts ?? []) {
-      const button=makeRow('app-window',p.name);
-      button.dataset.navkey=`form:${p.name}`;
-      button.setAttribute('aria-current',String(selectedForm===p.id));
-      button.onclick=()=>focusForm(a,p);
+      const button = makeRow('app-window', p.name);
+      button.dataset.navkey = `form:${p.name}`;
+      button.setAttribute('aria-current', String(selectedForm === p.id));
+      button.onclick = () => focusForm(a, p);
       nodes.push(button);
     }
   } else if (kind === 'group') {
-    for (const a of data.assets) nodes.push(navFile(a,{selected,changeScope,bindTooltip,focusFile,isolate:true}));
+    for (const a of data.assets)
+      nodes.push(navFile(a, { selected, changeScope, bindTooltip, focusFile, isolate: true }));
   } else {
     if (!scoped) {
-      const all=makeRow('layout-grid','All designs',data.assets.length); all.id='all'; all.onclick=focusAll; nodes.push(all);
-      const rule=document.createElement('div');rule.className='rule';nodes.push(rule);
+      const all = makeRow('layout-grid', 'All designs', data.assets.length);
+      all.id = 'all';
+      all.onclick = focusAll;
+      nodes.push(all);
+      const rule = document.createElement('div');
+      rule.className = 'rule';
+      nodes.push(rule);
     }
-    (catalog ? groupAssets(catalog) : groups).forEach((g,i)=>{
-      const section=document.createElement('section'), row=document.createElement('div'), toggle=document.createElement('button'), button=document.createElement('button');
-      row.className=scoped?'group-row scope-row':'group-row'; toggle.innerHTML=icon(expanded.has(i)?'chevron-down':'chevron-right',12);
-      toggle.setAttribute('aria-label',`Toggle ${g.title}`);toggle.setAttribute('aria-expanded',String(expanded.has(i)));toggle.dataset.navkey=`toggle:${g.title}`;
+    (catalog ? groupAssets(catalog) : groups).forEach((g, i) => {
+      const section = document.createElement('section'),
+        row = document.createElement('div'),
+        toggle = document.createElement('button'),
+        button = document.createElement('button');
+      row.className = scoped ? 'group-row scope-row' : 'group-row';
+      toggle.innerHTML = icon(expanded.has(i) ? 'chevron-down' : 'chevron-right', 12);
+      toggle.setAttribute('aria-label', `Toggle ${g.title}`);
+      toggle.setAttribute('aria-expanded', String(expanded.has(i)));
+      toggle.dataset.navkey = `toggle:${g.title}`;
       toggle.onclick = () => {
         if (expanded.has(i)) expanded.delete(i);
         else expanded.add(i);
         renderNav();
       };
-      button.className='group-name';button.dataset.navkey=`group:${g.title}`;
-      const title=document.createElement('span'), count=document.createElement('span'); title.textContent=g.title;count.textContent=g.assets.length;count.className='count';button.append(title,count);
-      button.onclick=()=>focusGroup(i);
-      row.append(toggle,button);section.append(row);
-      if (scoped) row.append(scopeAction('group',g.title,g.title,changeScope,bindTooltip));
-      if(expanded.has(i)) { const files=document.createElement('div');files.className='group-files';
-        for(const a of g.assets) files.append(navFile(a,{selected,changeScope,bindTooltip,focusFile,indent:true,isolate:scoped}));
+      button.className = 'group-name';
+      button.dataset.navkey = `group:${g.title}`;
+      const title = document.createElement('span'),
+        count = document.createElement('span');
+      title.textContent = g.title;
+      count.textContent = g.assets.length;
+      count.className = 'count';
+      button.append(title, count);
+      button.onclick = () => focusGroup(i);
+      row.append(toggle, button);
+      section.append(row);
+      if (scoped) row.append(scopeAction('group', g.title, g.title, changeScope, bindTooltip));
+      if (expanded.has(i)) {
+        const files = document.createElement('div');
+        files.className = 'group-files';
+        for (const a of g.assets)
+          files.append(navFile(a, { selected, changeScope, bindTooltip, focusFile, indent: true, isolate: scoped }));
         section.append(files);
       }
       nodes.push(section);
     });
   }
-  $("#modules").replaceChildren(...nodes);
-  if(focusKey) $("#modules").querySelector(`[data-navkey="${CSS.escape(focusKey)}"]`)?.focus({preventScroll:true});
+  $('#modules').replaceChildren(...nodes);
+  if (focusKey)
+    $('#modules')
+      .querySelector(`[data-navkey="${CSS.escape(focusKey)}"]`)
+      ?.focus({ preventScroll: true });
   return true;
 }
 export function renderRelationships(relationships, source, focusRelated) {
   const basename = path => assetTitle(path);
-  for (const [id,direction] of [['uses','uses'],['used-by','usedBy']]) {
-    const entries=relatedSources(relationships,source,direction), directories=new Map();
+  for (const [id, direction] of [
+    ['uses', 'uses'],
+    ['used-by', 'usedBy'],
+  ]) {
+    const entries = relatedSources(relationships, source, direction),
+      directories = new Map();
     for (const entry of entries) {
-      const directory=entry.path.split('/')[0];
-      if (!directories.has(directory)) directories.set(directory,[]);
+      const directory = entry.path.split('/')[0];
+      if (!directories.has(directory)) directories.set(directory, []);
       directories.get(directory).push(entry);
     }
-    const nodes=[];
+    const nodes = [];
     for (const directory of [...directories.keys()].sort().reverse()) {
-      const group=document.createElement('section'),heading=document.createElement('h5');
-      heading.className='relationship-directory';heading.textContent=directory;group.append(heading);
+      const group = document.createElement('section'),
+        heading = document.createElement('h5');
+      heading.className = 'relationship-directory';
+      heading.textContent = directory;
+      group.append(heading);
       for (const entry of directories.get(directory)) {
-        const via=entry.via.map(path=>basename(path)===basename(entry.path)?path.replace(/(\/index)?\.(tsx|mmd|svg)$/i,''):basename(path)).join(' → ');
-        const button=makeRow(directory==='surfaces'?'app-window':'component',basename(entry.path)+(via?` · via ${via}`:''),undefined,'tree-row relationship-row'+(entry.direct?'':' indirect'));
-        button.dataset.relatedPath=entry.path;button.dataset.direct=String(entry.direct);
-        button.title=entry.path+(entry.via.length?` via ${entry.via.join(' → ')}`:'');
-        button.setAttribute('aria-label',`Open ${entry.path}`+(via?` via ${via}`:''));
-        button.onclick=()=>focusRelated(entry.path);
+        const via = entry.via
+          .map(path =>
+            basename(path) === basename(entry.path) ? path.replace(/(\/index)?\.(tsx|mmd|svg)$/i, '') : basename(path),
+          )
+          .join(' → ');
+        const button = makeRow(
+          directory === 'surfaces' ? 'app-window' : 'component',
+          basename(entry.path) + (via ? ` · via ${via}` : ''),
+          undefined,
+          'tree-row relationship-row' + (entry.direct ? '' : ' indirect'),
+        );
+        button.dataset.relatedPath = entry.path;
+        button.dataset.direct = String(entry.direct);
+        button.title = entry.path + (entry.via.length ? ` via ${entry.via.join(' → ')}` : '');
+        button.setAttribute('aria-label', `Open ${entry.path}` + (via ? ` via ${via}` : ''));
+        button.onclick = () => focusRelated(entry.path);
         group.append(button);
       }
       nodes.push(group);
     }
-    if (!nodes.length) {const empty=document.createElement('p');empty.className='relationship-empty';empty.textContent='None';nodes.push(empty)}
-    $('#'+id).replaceChildren(...nodes);
+    if (!nodes.length) {
+      const empty = document.createElement('p');
+      empty.className = 'relationship-empty';
+      empty.textContent = 'None';
+      nodes.push(empty);
+    }
+    $('#' + id).replaceChildren(...nodes);
   }
 }

@@ -1,21 +1,33 @@
 import { createHash } from 'node:crypto';
 import { restoreSpecimenAttributes } from './review-specimens.mjs';
 import { renderCaptureExemptions } from './capture-exemptions.mjs';
-import { controlStyles, escape, exportStatus, icons, pngButtons, reviewScript, themeButton, zoomDialog } from './review-controls.mjs';
+import {
+  controlStyles,
+  escape,
+  exportStatus,
+  icons,
+  pngButtons,
+  reviewScript,
+  themeButton,
+  zoomDialog,
+} from './review-controls.mjs';
 
 const label = ({ source, frame }) => `${source.replace(/^design\//, '').replace(/\.tsx$/, '')}#${frame}`;
 const key = ({ source, frame }) => JSON.stringify([source, frame]);
 const short = revision => revision?.slice(0, 10) ?? '—';
 const countLabel = count => `${count} ${count === 1 ? 'frame' : 'frames'}`;
-const formatCommitDate = value => value ? value.slice(0, 16).replace('T', ' ') : '';
-const commitSummary = (counts, failures = 0) => [
-  counts.added && `${counts.added} added`,
-  counts.direct && `${counts.direct} direct`,
-  counts.inherited && `${counts.inherited} inherited`,
-  counts.removed && `${counts.removed} removed`,
-  counts.moved && `${counts.moved} moved`,
-  failures && `${failures} ${failures === 1 ? 'failure' : 'failures'}`,
-].filter(Boolean).join(' · ') || 'No design changes';
+const formatCommitDate = value => (value ? value.slice(0, 16).replace('T', ' ') : '');
+const commitSummary = (counts, failures = 0) =>
+  [
+    counts.added && `${counts.added} added`,
+    counts.direct && `${counts.direct} direct`,
+    counts.inherited && `${counts.inherited} inherited`,
+    counts.removed && `${counts.removed} removed`,
+    counts.moved && `${counts.moved} moved`,
+    failures && `${failures} ${failures === 1 ? 'failure' : 'failures'}`,
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'No design changes';
 const themeMeta = {
   system: { icon: icons.monitor, label: 'System' },
   light: { icon: icons.sun, label: 'Light' },
@@ -24,36 +36,92 @@ const themeMeta = {
 
 function originHtml(origin) {
   const parts = [origin.layer, origin.chapter, origin.title].filter(Boolean);
-  const breadcrumbs = parts.map(part => `<span>${escape(part)}</span>`).join('<span class="crumb-separator" aria-hidden="true">/</span>');
+  const breadcrumbs = parts
+    .map(part => `<span>${escape(part)}</span>`)
+    .join('<span class="crumb-separator" aria-hidden="true">/</span>');
   const content = `<strong>${escape(origin.frame)}${origin.href ? icons.external : ''}</strong><span class="breadcrumbs">${breadcrumbs}</span>`;
   const title = escape([origin.frame, ...parts].join(' · '));
-  return origin.href ? `<a class="origin" href="${escape(origin.href)}" target="_blank" rel="noopener" title="${title} · Open in ADG">${content}</a>` : `<span class="origin" title="${title}">${content}</span>`;
+  return origin.href
+    ? `<a class="origin" href="${escape(origin.href)}" target="_blank" rel="noopener" title="${title} · Open in ADG">${content}</a>`
+    : `<span class="origin" title="${title}">${content}</span>`;
 }
 
-function changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed = [], theme, prefix = '', groupOffset = 0, headingLevel = 2 }) {
+function changeSectionsHtml({
+  counts,
+  cards,
+  groups,
+  removed,
+  moved,
+  unpreviewed = [],
+  theme,
+  prefix = '',
+  groupOffset = 0,
+  headingLevel = 2,
+}) {
   const byKey = new Map(cards.map(card => [key(card), card]));
   const added = cards.filter(card => card.status === 'added');
   const direct = cards.filter(card => card.status === 'changed' && card.change?.kind !== 'inherited');
   const sectionHeading = `h${headingLevel}`;
   const itemHeading = `h${headingLevel + 1}`;
-  const sectionId = id => prefix ? `${prefix}-${id}` : id;
-  const headingId = id => prefix ? `${prefix}-heading-${id}` : `heading-${id}`;
+  const sectionId = id => (prefix ? `${prefix}-${id}` : id);
+  const headingId = id => (prefix ? `${prefix}-heading-${id}` : `heading-${id}`);
   const unpreviewedNames = kind => {
     const names = unpreviewed.filter(kind).map(frame => originHtml(frame.origin));
     return names.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(names)}` : '';
   };
   const sections = [
-    { id: 'added', title: 'Added', count: counts.added, html: () => variantSetsHtml(added, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'added') },
-    { id: 'direct', title: 'Direct changes', count: counts.direct, html: () => variantSetsHtml(direct, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'changed' && frame.change?.kind !== 'inherited') },
-    { id: 'inherited', title: 'Inherited changes', count: counts.inherited, html: () => groups.map((group, index) => inheritedHtml(group, groupOffset + index, byKey, theme, itemHeading)).join('') },
-    { id: 'removed', title: 'Removed', count: counts.removed, html: () => namesHtml(removed.map(frame => originHtml(frame.origin))) },
-    { id: 'moved', title: 'Moved', count: counts.moved, html: () => namesHtml(moved.map(({ before, after }) =>
-      `${originHtml(before)}<span aria-hidden="true">→</span>${originHtml(after)}`)) },
+    {
+      id: 'added',
+      title: 'Added',
+      count: counts.added,
+      html: () => variantSetsHtml(added, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'added'),
+    },
+    {
+      id: 'direct',
+      title: 'Direct changes',
+      count: counts.direct,
+      html: () =>
+        variantSetsHtml(direct, theme, itemHeading) +
+        unpreviewedNames(frame => frame.status === 'changed' && frame.change?.kind !== 'inherited'),
+    },
+    {
+      id: 'inherited',
+      title: 'Inherited changes',
+      count: counts.inherited,
+      html: () =>
+        groups.map((group, index) => inheritedHtml(group, groupOffset + index, byKey, theme, itemHeading)).join(''),
+    },
+    {
+      id: 'removed',
+      title: 'Removed',
+      count: counts.removed,
+      html: () => namesHtml(removed.map(frame => originHtml(frame.origin))),
+    },
+    {
+      id: 'moved',
+      title: 'Moved',
+      count: counts.moved,
+      html: () =>
+        namesHtml(
+          moved.map(
+            ({ before, after }) => `${originHtml(before)}<span aria-hidden="true">→</span>${originHtml(after)}`,
+          ),
+        ),
+    },
   ].filter(section => section.count > 0);
-  return sections.map(({ id, title, count, html }) => `<section id="${escape(sectionId(id))}" data-section="${id}" aria-labelledby="${escape(headingId(id))}">
+  return sections
+    .map(
+      ({
+        id,
+        title,
+        count,
+        html,
+      }) => `<section id="${escape(sectionId(id))}" data-section="${id}" aria-labelledby="${escape(headingId(id))}">
         <header class="section-head"><${sectionHeading} id="${escape(headingId(id))}">${title}</${sectionHeading}><span>${countLabel(count)}</span></header>
         <div class="section-body">${html()}</div>
-      </section>`).join('');
+      </section>`,
+    )
+    .join('');
 }
 
 function commitGroupHtml(item, theme) {
@@ -61,7 +129,18 @@ function commitGroupHtml(item, theme) {
   const shortSha = short(commit.sha);
   const anchor = `commit-${shortSha}`;
   const dateText = formatCommitDate(commit.date);
-  const body = changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed, theme, prefix: anchor, groupOffset, headingLevel: 3 });
+  const body = changeSectionsHtml({
+    counts,
+    cards,
+    groups,
+    removed,
+    moved,
+    unpreviewed,
+    theme,
+    prefix: anchor,
+    groupOffset,
+    headingLevel: 3,
+  });
   return `<section class="commit-group" id="${escape(anchor)}" data-commit="${escape(commit.sha)}" aria-labelledby="${escape(anchor)}-heading">
       <header class="commit-head">
         <div class="commit-title-row">
@@ -75,8 +154,16 @@ function commitGroupHtml(item, theme) {
           <span class="commit-range"><code title="Parent ${escape(commit.parent)}">${escape(short(commit.parent))}</code><span aria-hidden="true">→</span><code title="Commit ${escape(commit.sha)}">${escape(shortSha)}</code></span>
         </div>
       </header>
-      ${failures.length ? `<section class="failures" role="alert"><h3>Some sources could not be built</h3><ul>${failures.map(failure =>
-        `<li><code>${escape(failure.source)}</code> (${escape(failure.side)}) · ${escape(failure.message)}</li>`).join('')}</ul></section>` : ''}
+      ${
+        failures.length
+          ? `<section class="failures" role="alert"><h3>Some sources could not be built</h3><ul>${failures
+              .map(
+                failure =>
+                  `<li><code>${escape(failure.source)}</code> (${escape(failure.side)}) · ${escape(failure.message)}</li>`,
+              )
+              .join('')}</ul></section>`
+          : ''
+      }
       ${body ? `<div class="commit-sections">${body}</div>` : ''}
     </section>`;
 }
@@ -92,9 +179,10 @@ function mastheadRevisions(report, activeCommits) {
       return `<code title="Parent ${escape(parent)}">${short(parent)}</code><span class="revision-arrow" aria-hidden="true">→</span>
         <code title="Commit ${escape(sha)}">${short(sha)}</code>`;
     }
-    const labelText = activeCommits.length === commits.length
-      ? `${commits.length} commits`
-      : `${activeCommits.length} of ${commits.length} commits changed`;
+    const labelText =
+      activeCommits.length === commits.length
+        ? `${commits.length} commits`
+        : `${activeCommits.length} of ${commits.length} commits changed`;
     const tooltip = commits.map(({ commit }) => `${short(commit.sha)} ${commit.subject}`).join('\n');
     return `<span class="commit-count" title="${escape(tooltip)}">${escape(labelText)}</span>`;
   }
@@ -104,44 +192,73 @@ function mastheadRevisions(report, activeCommits) {
 }
 
 export function reviewDocument(report, { properties, styleChunks, styles, templates, attributes = [] }) {
-  const { title, theme, cards, counts, groups, removed, moved, failures, unpreviewed = [], commits, selection } = report;
+  const {
+    title,
+    theme,
+    cards,
+    counts,
+    groups,
+    removed,
+    moved,
+    failures,
+    unpreviewed = [],
+    commits,
+    selection,
+  } = report;
   const cssText = value => value.replace(/<\/style/gi, '<\\/style');
   const safeJson = value => JSON.stringify(value).replaceAll('<', '\\u003c');
   const stylesPayload = `{\n"chunks":[\n${styleChunks.map(chunk => safeJson(chunk)).join(',\n')}\n],\n"specs":${safeJson(styles)}\n}`;
   const activeCommits = commits ? commits.filter(item => item.changed || item.failures.length) : [];
   const unchangedCommits = commits ? commits.filter(item => !item.changed && !item.failures.length) : [];
   const selectionMarkup = selection
-    ? (counts.selected
+    ? counts.selected
       ? `<section id="selected" data-section="selected" aria-labelledby="heading-selected">
         <header class="section-head"><h2 id="heading-selected">${escape(selection.label)}</h2><span>${countLabel(counts.selected)}</span></header>
         <div class="section-body">${variantSetsHtml(cards, theme, 'h3')}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
       </section>`
-      : '<p>No matching frames.</p>')
+      : '<p>No matching frames.</p>'
     : '';
-  const sectionsMarkup = commits || selection ? '' : changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed, theme });
+  const sectionsMarkup =
+    commits || selection ? '' : changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed, theme });
   const previewedKeys = new Set(cards.map(key));
   const bottomExemptions = selection
     ? (report.captureExemptions ?? []).filter(entry => !previewedKeys.has(key(entry)))
     : report.captureExemptions;
-  const commitIndexMarkup = activeCommits.length > 1
-    ? `<nav class="commit-index" aria-label="Reviewed commits"><ul>${activeCommits.map(item => {
-      const shortSha = short(item.commit.sha);
-      return `<li><a href="#commit-${escape(shortSha)}"><code>${escape(shortSha)}</code><span class="commit-index-subject">${escape(item.commit.subject || shortSha)}</span><span class="commit-index-meta">${escape([item.commit.author, commitSummary(item.counts, item.failures.length)].filter(Boolean).join(' · '))}</span></a></li>`;
-    }).join('')}</ul></nav>` : '';
+  const commitIndexMarkup =
+    activeCommits.length > 1
+      ? `<nav class="commit-index" aria-label="Reviewed commits"><ul>${activeCommits
+          .map(item => {
+            const shortSha = short(item.commit.sha);
+            return `<li><a href="#commit-${escape(shortSha)}"><code>${escape(shortSha)}</code><span class="commit-index-subject">${escape(item.commit.subject || shortSha)}</span><span class="commit-index-meta">${escape([item.commit.author, commitSummary(item.counts, item.failures.length)].filter(Boolean).join(' · '))}</span></a></li>`;
+          })
+          .join('')}</ul></nav>`
+      : '';
   const commitsMarkup = commits
-    ? `${commitIndexMarkup}${activeCommits.map(item => commitGroupHtml(item, theme)).join('')}${activeCommits.length ? '' : `<p>No changed frames across ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'}.</p>`}${unchangedCommits.length ? `<section class="unchanged-commits" id="unchanged-commits" aria-labelledby="heading-unchanged-commits">
+    ? `${commitIndexMarkup}${activeCommits.map(item => commitGroupHtml(item, theme)).join('')}${activeCommits.length ? '' : `<p>No changed frames across ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'}.</p>`}${
+        unchangedCommits.length
+          ? `<section class="unchanged-commits" id="unchanged-commits" aria-labelledby="heading-unchanged-commits">
         <header class="section-head"><h2 id="heading-unchanged-commits">Unchanged commits</h2><span>${unchangedCommits.length} ${unchangedCommits.length === 1 ? 'commit' : 'commits'}</span></header>
-        <ul class="names">${unchangedCommits.map(({ commit }) => {
-          const dateText = formatCommitDate(commit.date);
-          return `<li><code>${escape(short(commit.sha))}</code><strong>${escape(commit.subject || short(commit.sha))}</strong><span class="commit-author">${escape([commit.author, dateText].filter(Boolean).join(' · '))}</span></li>`;
-        }).join('')}</ul>
-      </section>` : ''}` : '';
+        <ul class="names">${unchangedCommits
+          .map(({ commit }) => {
+            const dateText = formatCommitDate(commit.date);
+            return `<li><code>${escape(short(commit.sha))}</code><strong>${escape(commit.subject || short(commit.sha))}</strong><span class="commit-author">${escape([commit.author, dateText].filter(Boolean).join(' · '))}</span></li>`;
+          })
+          .join('')}</ul>
+      </section>`
+          : ''
+      }`
+    : '';
   const script = reviewScript(mountPreviews, restoreSpecimenAttributes);
   const hash = createHash('sha256').update(script).digest('base64');
   const framed = cards.some(card => card.before?.framed || card.after?.framed);
   const framesPolicy = framed ? 'frame-src about:; ' : '';
-  const metadata = safeJson({ cards: cards.map(({ before, after, difference }) => ({ before, after, difference: Boolean(difference) })), attributes });
-  const initialPreference = ['system', 'light', 'dark'].includes(report.themePreference) ? report.themePreference : theme;
+  const metadata = safeJson({
+    cards: cards.map(({ before, after, difference }) => ({ before, after, difference: Boolean(difference) })),
+    attributes,
+  });
+  const initialPreference = ['system', 'light', 'dark'].includes(report.themePreference)
+    ? report.themePreference
+    : theme;
   const initialMeta = themeMeta[initialPreference];
   return `<!doctype html>
 <html lang="en" data-theme="${theme}" data-theme-preference="${initialPreference}" data-initial-theme="${theme}">
@@ -178,8 +295,16 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
   </header>
   <div class="shell layout">
     <main>
-      ${!commits && failures.length ? `<section class="failures" role="alert"><h2>Some sources could not be built</h2><ul>${failures.map(failure =>
-        `<li><code>${escape(failure.source)}</code> (${escape(failure.side)}) · ${escape(failure.message)}</li>`).join('')}</ul></section>` : ''}
+      ${
+        !commits && failures.length
+          ? `<section class="failures" role="alert"><h2>Some sources could not be built</h2><ul>${failures
+              .map(
+                failure =>
+                  `<li><code>${escape(failure.source)}</code> (${escape(failure.side)}) · ${escape(failure.message)}</li>`,
+              )
+              .join('')}</ul></section>`
+          : ''
+      }
       ${unpreviewed.length ? `<p class="preview-limit" role="status">Showing ${cards.length} of ${cards.length + unpreviewed.length} frame previews. The rest are listed by name; rerun with <code>--max-frames=0</code> to preview every frame.</p>` : ''}
       ${selection ? `${selectionMarkup}${renderCaptureExemptions(bottomExemptions)}` : commits ? `${commitsMarkup}${renderCaptureExemptions(report.captureExemptions)}` : `${sectionsMarkup}${sectionsMarkup ? '' : '<p>No changed frames.</p>'}${renderCaptureExemptions(report.captureExemptions)}`}
     </main>
@@ -189,7 +314,13 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
   <script id="review-data" type="application/json">${metadata}</script>
   <script id="review-styles" type="application/json">${stylesPayload}</script>
   ${templates.join('\n')}
-  ${cards.filter(card => card.difference).map(card => `<template id="difference-${card.index}"><img src="${escape(card.difference)}" alt="Changed pixels in ${escape(label(card))}"></template>`).join('\n')}
+  ${cards
+    .filter(card => card.difference)
+    .map(
+      card =>
+        `<template id="difference-${card.index}"><img src="${escape(card.difference)}" alt="Changed pixels in ${escape(label(card))}"></template>`,
+    )
+    .join('\n')}
   <script>${script}</script>
 </body>
 </html>`;
@@ -203,10 +334,13 @@ function variantLabels(cards) {
   const full = cards.map(card => card.variant ?? (card.origin.frame.trim() || card.frame));
   const names = cards.map(card => (card.origin.frame.trim() || card.frame).split(/\s+/));
   let prefix = 0;
-  while (names.every(parts => prefix < parts.length - 1 && parts[prefix].toLowerCase() === names[0][prefix].toLowerCase())) prefix++;
+  while (
+    names.every(parts => prefix < parts.length - 1 && parts[prefix].toLowerCase() === names[0][prefix].toLowerCase())
+  )
+    prefix++;
   const trimmed = names.map((parts, index) => {
     const name = parts.slice(prefix).join(' ');
-    return cards[index].variant ?? (name.charAt(0).toUpperCase() + name.slice(1));
+    return cards[index].variant ?? name.charAt(0).toUpperCase() + name.slice(1);
   });
   return new Set(trimmed.map(name => name.toLowerCase())).size === cards.length ? trimmed : full;
 }
@@ -218,17 +352,24 @@ function variantSetsHtml(cards, theme, headingTag) {
     if (!sets.has(id)) sets.set(id, []);
     sets.get(id).push(card);
   }
-  return [...sets.values()].map(members => {
-    if (members.length === 1) return cardHtml(members[0], null, theme, headingTag);
-    const first = members[0], title = first.group ?? first.origin.title;
-    const labels = variantLabels(members);
-    const pills = members.map((card, index) => {
-      const status = card.proposed ? 'Proposed' : card.expressive ? 'Signature moment'
-        : { added: 'Added', changed: 'Changed', selected: 'Selected' }[card.status];
-      return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
+  return [...sets.values()]
+    .map(members => {
+      if (members.length === 1) return cardHtml(members[0], null, theme, headingTag);
+      const first = members[0],
+        title = first.group ?? first.origin.title;
+      const labels = variantLabels(members);
+      const pills = members
+        .map((card, index) => {
+          const status = card.proposed
+            ? 'Proposed'
+            : card.expressive
+              ? 'Signature moment'
+              : { added: 'Added', changed: 'Changed', selected: 'Selected' }[card.status];
+          return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
         <span class="variant-status" data-variant-status="${status.toLowerCase()}" aria-label="${status}"></span>${escape(labels[index])}</button>`;
-    }).join('');
-    return `<div class="variant-set" data-variant-set data-active="${first.index}" data-expanded="false">
+        })
+        .join('');
+      return `<div class="variant-set" data-variant-set data-active="${first.index}" data-expanded="false">
       <div class="variant-bar">
         <div class="variant-head">
           <div class="variant-heading"><strong>${escape(title)}</strong><span>${members.length} variants</span></div>
@@ -238,7 +379,8 @@ function variantSetsHtml(cards, theme, headingTag) {
       </div>
       <div class="variant-grid" id="variants-${first.index}">${members.map((card, index) => cardHtml(card, null, theme, headingTag, index !== 0)).join('')}</div>
     </div>`;
-  }).join('');
+    })
+    .join('');
 }
 
 function cardHtml(card, role, theme, headingTag = 'h3', hidden = false) {
@@ -264,11 +406,20 @@ function cardHtml(card, role, theme, headingTag = 'h3', hidden = false) {
       </div>
     </header>
     <div class="panes" style="--panes:${panes.length}">
-      ${panes.map(side => `<figure data-side="${side}">${single ? '' : `<figcaption>
+      ${panes
+        .map(
+          side =>
+            `<figure data-side="${side}">${
+              single
+                ? ''
+                : `<figcaption>
         <span>${side[0].toUpperCase() + side.slice(1)}</span>
         ${side === 'before' && card.previousOrigin ? `<small>${escape(card.previousOrigin.title)} · ${escape(card.previousOrigin.frame)}</small>` : ''}
         ${side === 'difference' ? `<span class="diff-meta">${card.differentPixels ? `<small>${card.differentPixels.toLocaleString('en-US')} px changed</small>` : ''}<small class="diff-theme-note" data-diff-theme-note hidden>${theme === 'dark' ? 'Dark' : 'Light'} diff</small></span>` : ''}
-      </figcaption>`}<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${icons.expand}</button><div class="pane-actions">${pngButtons()}</div>` : '<span class="absent">Absent at base</span>'}</div></figure>`).join('')}
+      </figcaption>`
+            }<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${icons.expand}</button><div class="pane-actions">${pngButtons()}</div>` : '<span class="absent">Absent at base</span>'}</div></figure>`,
+        )
+        .join('')}
     </div>
     ${noteParts.length ? `<div class="card-note">${noteParts.join('')}</div>` : ''}
   </article>`;
@@ -304,8 +455,9 @@ function mountPreviews(controls, restore) {
   const initialTheme = document.documentElement.dataset.initialTheme || document.documentElement.dataset.theme;
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   let themePreference = ['system', 'light', 'dark'].includes(document.documentElement.dataset.themePreference)
-    ? document.documentElement.dataset.themePreference : 'system';
-  const resolveTheme = preference => preference === 'system' ? (media.matches ? 'dark' : 'light') : preference;
+    ? document.documentElement.dataset.themePreference
+    : 'system';
+  const resolveTheme = preference => (preference === 'system' ? (media.matches ? 'dark' : 'light') : preference);
   let activeTheme = resolveTheme(themePreference);
   document.documentElement.dataset.theme = activeTheme;
   document.documentElement.style.colorScheme = activeTheme;
@@ -330,7 +482,9 @@ function mountPreviews(controls, restore) {
     const cacheKey = base ? 'b:' + index : 'e:' + index;
     if (!sheetCache.has(cacheKey)) {
       const sheet = new CSSStyleSheet();
-      sheet.replaceSync((base ? 'review-document,review-body{display:block}review-document{min-height:100%}' : '') + styleText(index));
+      sheet.replaceSync(
+        (base ? 'review-document,review-body{display:block}review-document{min-height:100%}' : '') + styleText(index),
+      );
       sheetCache.set(cacheKey, sheet);
     }
     return sheetCache.get(cacheKey);
@@ -348,23 +502,28 @@ function mountPreviews(controls, restore) {
     host.setAttribute('sandbox', 'allow-same-origin');
     host.style.border = '0';
     host.style.pointerEvents = 'none';
-    frameReady.set(host, new Promise(resolve => host.addEventListener('load', resolve, { once: true })).then(async () => {
-      const doc = host.contentDocument;
-      if (doc) {
-        doc.documentElement.dataset.theme = host.dataset.specimenTheme;
-        const images = [...doc.images];
-        for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
-        await Promise.allSettled([doc.fonts.ready, ...images.map(image => image.decode())]);
-      }
-    }));
-    const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";
+    frameReady.set(
+      host,
+      new Promise(resolve => host.addEventListener('load', resolve, { once: true })).then(async () => {
+        const doc = host.contentDocument;
+        if (doc) {
+          doc.documentElement.dataset.theme = host.dataset.specimenTheme;
+          const images = [...doc.images];
+          for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+          await Promise.allSettled([doc.fonts.ready, ...images.map(image => image.decode())]);
+        }
+      }),
+    );
+    const policy =
+      "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";
     host.srcdoc = `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${escapeStyle(styleText(preview.style))}</style></head><body>${body.innerHTML}</body></html>`;
   }
   function specimen(preview, theme) {
     const host = document.createElement(preview.framed ? 'iframe' : 'div');
     host.className = 'specimen';
     host.dataset.specimenTheme = theme;
-    const width = Math.ceil(preview.width), height = Math.ceil(preview.height);
+    const width = Math.ceil(preview.width),
+      height = Math.ceil(preview.height);
     host.style.width = width + 'px';
     host.style.height = height + 'px';
     const body = document.getElementById('frame-' + preview.template);
@@ -374,7 +533,12 @@ function mountPreviews(controls, restore) {
       framedSpecimen(host, preview, clone, theme);
       return host;
     }
-    for (const [unit, value] of Object.entries({ vw: width, vh: height, vmin: Math.min(width, height), vmax: Math.max(width, height) })) {
+    for (const [unit, value] of Object.entries({
+      vw: width,
+      vh: height,
+      vmin: Math.min(width, height),
+      vmax: Math.max(width, height),
+    })) {
       host.style.setProperty('--review-' + unit, value / 100 + 'px');
     }
     const root = host.attachShadow({ mode: 'open' });
@@ -397,7 +561,10 @@ function mountPreviews(controls, restore) {
   function sizesFor(preview, side) {
     const pair = side === 'difference' || side === 'compare';
     const frames = pair ? [preview.before, preview.after].filter(Boolean) : [preview[side]];
-    return { width: Math.ceil(Math.max(...frames.map(frame => frame.width))), height: Math.ceil(Math.max(...frames.map(frame => frame.height))) };
+    return {
+      width: Math.ceil(Math.max(...frames.map(frame => frame.width))),
+      height: Math.ceil(Math.max(...frames.map(frame => frame.height))),
+    };
   }
 
   function fit(card) {
@@ -416,7 +583,8 @@ function mountPreviews(controls, restore) {
   function mount(card) {
     if (card.dataset.mounted) return;
     card.dataset.mounted = 'true';
-    const index = Number(card.dataset.card), preview = data[index];
+    const index = Number(card.dataset.card),
+      preview = data[index];
     const decodes = [];
     for (const pane of card.querySelectorAll('[data-side]')) {
       const side = pane.dataset.side;
@@ -429,30 +597,43 @@ function mountPreviews(controls, restore) {
     }
     fit(card);
     Promise.allSettled([document.fonts.ready, ...decodes]).then(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => { card.dataset.ready = 'true'; }));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          card.dataset.ready = 'true';
+        }),
+      );
     });
   }
 
   let queued = false;
-  const near = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) pending.add(entry.target);
-      else pending.delete(entry.target);
-    }
-    if (!queued && pending.size) {
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        for (const card of pending) {
-          mount(card);
-          if (card.dataset.mounted) near.unobserve(card);
-        }
-        pending.clear();
-      });
-    }
-  }, { rootMargin: '280px 0px' });
-  const sizes = new ResizeObserver(entries => { for (const entry of entries) fit(entry.target); });
-  for (const card of cards) { fit(card); sizes.observe(card); near.observe(card); }
+  const near = new IntersectionObserver(
+    entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) pending.add(entry.target);
+        else pending.delete(entry.target);
+      }
+      if (!queued && pending.size) {
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          for (const card of pending) {
+            mount(card);
+            if (card.dataset.mounted) near.unobserve(card);
+          }
+          pending.clear();
+        });
+      }
+    },
+    { rootMargin: '280px 0px' },
+  );
+  const sizes = new ResizeObserver(entries => {
+    for (const entry of entries) fit(entry.target);
+  });
+  for (const card of cards) {
+    fit(card);
+    sizes.observe(card);
+    near.observe(card);
+  }
 
   const groupHeads = [...document.querySelectorAll('.group-head')];
   function fitCauses(head) {
@@ -482,7 +663,8 @@ function mountPreviews(controls, restore) {
     more.textContent = '+' + (items.length - 1);
     const headingGap = parseFloat(getComputedStyle(heading).columnGap) || 8;
     const limit = heading.clientWidth - more.offsetWidth - headingGap;
-    let used = 0, shown = 0;
+    let used = 0,
+      shown = 0;
     for (let i = 0; i < items.length; i++) {
       const next = used + (shown ? gap : 0) + widths[i];
       if (shown === 0 || next <= limit) {
@@ -497,11 +679,16 @@ function mountPreviews(controls, restore) {
       more.hidden = true;
     } else {
       more.textContent = '+' + hidden;
-      more.title = items.slice(shown).map(item => item.textContent).join('\n');
+      more.title = items
+        .slice(shown)
+        .map(item => item.textContent)
+        .join('\n');
       more.setAttribute('aria-label', `${hidden} more changed ${hidden === 1 ? 'input' : 'inputs'}`);
     }
   }
-  const groupSizes = new ResizeObserver(entries => { for (const entry of entries) fitCauses(entry.target); });
+  const groupSizes = new ResizeObserver(entries => {
+    for (const entry of entries) fitCauses(entry.target);
+  });
   for (const head of groupHeads) {
     fitCauses(head);
     groupSizes.observe(head);
@@ -533,12 +720,17 @@ function mountPreviews(controls, restore) {
     if (side === 'difference') return embeddedPng(pane.querySelector('img').src);
     const host = pane.querySelector('.specimen');
     const preview = data[card.dataset.card][side];
-    const width = Math.ceil(preview.width), height = Math.ceil(preview.height);
+    const width = Math.ceil(preview.width),
+      height = Math.ceil(preview.height);
     await frameReady.get(host);
     const live = host.shadowRoot?.querySelector('review-document') ?? host.contentDocument.documentElement;
     const images = [...live.querySelectorAll('img')];
     for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
-    await Promise.allSettled([document.fonts.ready, live.ownerDocument.fonts.ready, ...images.map(image => image.decode())]);
+    await Promise.allSettled([
+      document.fonts.ready,
+      live.ownerDocument.fonts.ready,
+      ...images.map(image => image.decode()),
+    ]);
     const root = live.cloneNode(true);
     root.dataset.theme = theme;
     root.style.colorScheme = theme;
@@ -549,11 +741,14 @@ function mountPreviews(controls, restore) {
     for (const [unit, value] of Object.entries(units)) root.style.setProperty('--review-' + unit, value / 100 + 'px');
     if (preview.framed) {
       // Why: SVG owns :root in foreignObject, so framed styles must target the embedded html.
-      for (const embedded of root.querySelectorAll('style')) embedded.textContent = embedded.textContent.replace(/:root\b/g, 'html');
+      for (const embedded of root.querySelectorAll('style'))
+        embedded.textContent = embedded.textContent.replace(/:root\b/g, 'html');
       style.textContent = properties;
       root.querySelector('head').prepend(style);
     } else {
-      style.textContent = properties + 'review-document,review-body{display:block}review-document{min-height:100%}' +
+      style.textContent =
+        properties +
+        'review-document,review-body{display:block}review-document{min-height:100%}' +
         [preview.style, ...(preview.extraStyles ?? [])].map(styleText).join('');
       root.prepend(style);
     }
@@ -567,19 +762,35 @@ function mountPreviews(controls, restore) {
     canvas.width = width * 2;
     canvas.height = height * 2;
     canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode PNG')), 'image/png'));
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(blob => (blob ? resolve(blob) : reject(Error('Could not encode PNG'))), 'image/png'),
+    );
   }
 
-  const slug = text => text.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+  const slug = text =>
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}_-]+/gu, '-')
+      .replace(/^-+|-+$/g, '');
   function filename(card, side, theme) {
     const source = card.dataset.source.replace(/^design\//, '').replace(/\.tsx$/, '');
-    return [slug(source) || 'source', slug(card.dataset.frame) || 'frame', side === 'after' ? null : side, side === 'difference' ? initialTheme : theme].filter(Boolean).join('-') + '.png';
+    return (
+      [
+        slug(source) || 'source',
+        slug(card.dataset.frame) || 'frame',
+        side === 'after' ? null : side,
+        side === 'difference' ? initialTheme : theme,
+      ]
+        .filter(Boolean)
+        .join('-') + '.png'
+    );
   }
 
   let allFrames = false;
   function showSet(set) {
     const expanded = allFrames || set.dataset.expanded === 'true';
-    for (const card of set.querySelectorAll('[data-card]')) card.hidden = !expanded && card.dataset.card !== set.dataset.active;
+    for (const card of set.querySelectorAll('[data-card]'))
+      card.hidden = !expanded && card.dataset.card !== set.dataset.active;
     const toolbar = set.querySelector('.variant-pills');
     toolbar.hidden = expanded;
     for (const pill of toolbar.children) {
@@ -605,7 +816,8 @@ function mountPreviews(controls, restore) {
     });
     toolbar.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      const pills = [...toolbar.children], position = pills.indexOf(event.target);
+      const pills = [...toolbar.children],
+        position = pills.indexOf(event.target);
       if (position < 0) return;
       event.preventDefault();
       const next = pills[(position + (event.key === 'ArrowRight' ? 1 : -1) + pills.length) % pills.length];
@@ -626,12 +838,13 @@ function mountPreviews(controls, restore) {
 
   const viewButtons = [...document.querySelectorAll('[data-frame-view]')];
   document.querySelector('[data-frame-views]').hidden = !sets.length;
-  for (const button of viewButtons) button.addEventListener('click', () => {
-    allFrames = button.dataset.frameView === 'all';
-    document.documentElement.dataset.frameView = button.dataset.frameView;
-    for (const choice of viewButtons) choice.setAttribute('aria-pressed', String(choice === button));
-    for (const set of sets) showSet(set);
-  });
+  for (const button of viewButtons)
+    button.addEventListener('click', () => {
+      allFrames = button.dataset.frameView === 'all';
+      document.documentElement.dataset.frameView = button.dataset.frameView;
+      for (const choice of viewButtons) choice.setAttribute('aria-pressed', String(choice === button));
+      for (const set of sets) showSet(set);
+    });
 
   function revealHash() {
     const match = location.hash.match(/^#review-(\d+)$/);
@@ -645,24 +858,35 @@ function mountPreviews(controls, restore) {
   revealHash();
 
   function zoomView(card) {
-    const index = card.dataset.card, theme = effectiveTheme(card);
+    const index = card.dataset.card,
+      theme = effectiveTheme(card);
     const sides = ['before', 'after', 'difference'].filter(side => data[index][side]);
     const set = card.closest('[data-variant-set]');
-    const variants = set ? [...set.querySelector('.variant-pills').children].map(pill => {
-      const copy = pill.cloneNode(true), active = copy.dataset.variantTarget === index;
-      copy.setAttribute('aria-controls', 'zoom-panes');
-      copy.setAttribute('aria-pressed', String(active));
-      copy.tabIndex = active ? 0 : -1;
-      return copy;
-    }) : [];
+    const variants = set
+      ? [...set.querySelector('.variant-pills').children].map(pill => {
+          const copy = pill.cloneNode(true),
+            active = copy.dataset.variantTarget === index;
+          copy.setAttribute('aria-controls', 'zoom-panes');
+          copy.setAttribute('aria-pressed', String(active));
+          copy.tabIndex = active ? 0 : -1;
+          return copy;
+        })
+      : [];
     return {
-      title: card.querySelector('.origin'), trigger: card.querySelector('.card-meta [data-enlarge]'), theme, sides, variants,
+      title: card.querySelector('.origin'),
+      trigger: card.querySelector('.card-meta [data-enlarge]'),
+      theme,
+      sides,
+      variants,
       size: side => sizesFor(data[index], side),
       plane: side => makePlane(index, side, theme),
       png: (side, pane) => rasterize(card, side, pane, theme),
       filename: side => filename(card, side, theme),
-      note: side => side === 'difference' ? card.querySelector('[data-diff-theme-note]').cloneNode(true) : null,
-      toggle: () => { toggleCardTheme(card); replaceZoom(zoomView(card)); },
+      note: side => (side === 'difference' ? card.querySelector('[data-diff-theme-note]').cloneNode(true) : null),
+      toggle: () => {
+        toggleCardTheme(card);
+        replaceZoom(zoomView(card));
+      },
       navigate: direction => {
         const position = cards.indexOf(card);
         changeZoomFrame(cards[(position + direction + cards.length) % cards.length]);
@@ -682,21 +906,22 @@ function mountPreviews(controls, restore) {
     changeZoomFrame(byIndex.get(target));
     zoomVariants.querySelector(`[data-variant-target="${target}"]`).focus();
   });
-  for (const card of cards) card.addEventListener('click', event => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    if (button.hasAttribute('data-card-theme-toggle')) return toggleCardTheme(card);
-    if (button.dataset.enlarge) {
-      zoomCard = card;
-      return openZoom(zoomView(card), button);
-    }
-    if (!button.dataset.png) return;
-    mount(card);
-    const side = button.closest('[data-side]')?.dataset.side ?? 'after';
-    const theme = effectiveTheme(card);
-    const pane = card.querySelector(`[data-side="${side}"]`);
-    exportPng(button, () => rasterize(card, side, pane, theme), filename(card, side, theme));
-  });
+  for (const card of cards)
+    card.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.hasAttribute('data-card-theme-toggle')) return toggleCardTheme(card);
+      if (button.dataset.enlarge) {
+        zoomCard = card;
+        return openZoom(zoomView(card), button);
+      }
+      if (!button.dataset.png) return;
+      mount(card);
+      const side = button.closest('[data-side]')?.dataset.side ?? 'after';
+      const theme = effectiveTheme(card);
+      const pane = card.querySelector(`[data-side="${side}"]`);
+      exportPng(button, () => rasterize(card, side, pane, theme), filename(card, side, theme));
+    });
   const themeTrigger = document.querySelector('[data-theme-trigger]');
   const themeMenu = document.querySelector('[data-theme-menu]');
   const themeLabels = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -727,7 +952,9 @@ function mountPreviews(controls, restore) {
     if (zoom.open) replaceZoom(zoomView(zoomCard));
   }
   applyTheme(themePreference);
-  media.addEventListener('change', () => { if (themePreference === 'system') applyTheme('system'); });
+  media.addEventListener('change', () => {
+    if (themePreference === 'system') applyTheme('system');
+  });
   if (themeMenu && themeTrigger) {
     const choices = [...themeMenu.querySelectorAll('[data-theme-choice]')];
     const placeMenu = () => {
@@ -739,7 +966,9 @@ function mountPreviews(controls, restore) {
       themeTrigger.setAttribute('aria-expanded', String(event.newState === 'open'));
       if (event.newState === 'open') placeMenu();
     });
-    window.addEventListener('resize', () => { if (themeMenu.matches(':popover-open')) placeMenu(); });
+    window.addEventListener('resize', () => {
+      if (themeMenu.matches(':popover-open')) placeMenu();
+    });
     themeMenu.addEventListener('click', event => {
       const button = event.target.closest('[data-theme-choice]');
       if (!button) return;
@@ -749,19 +978,29 @@ function mountPreviews(controls, restore) {
     });
     themeMenu.addEventListener('keydown', event => {
       const index = choices.indexOf(document.activeElement);
-      const next = event.key === 'ArrowDown' ? choices[index < 0 ? 0 : (index + 1) % choices.length]
-        : event.key === 'ArrowUp' ? choices[index <= 0 ? choices.length - 1 : index - 1]
-        : event.key === 'Home' ? choices[0]
-        : event.key === 'End' ? choices.at(-1)
-        : null;
+      const next =
+        event.key === 'ArrowDown'
+          ? choices[index < 0 ? 0 : (index + 1) % choices.length]
+          : event.key === 'ArrowUp'
+            ? choices[index <= 0 ? choices.length - 1 : index - 1]
+            : event.key === 'Home'
+              ? choices[0]
+              : event.key === 'End'
+                ? choices.at(-1)
+                : null;
       if (!next) return;
       event.preventDefault();
       next.focus();
     });
     themeTrigger.addEventListener('keydown', event => {
       if (!themeMenu.matches(':popover-open')) return;
-      if (event.key === 'ArrowDown' || event.key === 'Home') { event.preventDefault(); choices[0]?.focus(); }
-      else if (event.key === 'ArrowUp' || event.key === 'End') { event.preventDefault(); choices.at(-1)?.focus(); }
+      if (event.key === 'ArrowDown' || event.key === 'Home') {
+        event.preventDefault();
+        choices[0]?.focus();
+      } else if (event.key === 'ArrowUp' || event.key === 'End') {
+        event.preventDefault();
+        choices.at(-1)?.focus();
+      }
     });
   }
 }

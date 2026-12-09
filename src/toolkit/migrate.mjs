@@ -14,13 +14,18 @@ function files(directory) {
 }
 
 function rewriteImports(source) {
-  const tokens = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|[\w$]+|[^\s]/g;
-  let previous = [], result = '', end = 0;
+  const tokens =
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|[\w$]+|[^\s]/g;
+  let previous = [],
+    result = '',
+    end = 0;
   for (const match of source.matchAll(tokens)) {
     const value = match[0];
     if (value.startsWith('//') || value.startsWith('/*')) continue;
-    if (/^["']/.test(value) && (['from', 'import'].includes(previous.at(-1)) ||
-      (previous.at(-1) === '(' && previous.at(-2) === 'import'))) {
+    if (
+      /^["']/.test(value) &&
+      (['from', 'import'].includes(previous.at(-1)) || (previous.at(-1) === '(' && previous.at(-2) === 'import'))
+    ) {
       const replacement = value.replace(/^(["'])sdg(?=["'/:])/, '$1adg');
       if (replacement !== value) {
         result += source.slice(end, match.index) + replacement;
@@ -37,7 +42,12 @@ export async function migrate(project = process.cwd(), log = console.log) {
   const root = path.resolve(project);
   const oldConfigs = LEGACY_CONFIG_NAMES.filter(name => existsSync(path.join(root, name)));
   const newConfigs = CONFIG_NAMES.filter(name => existsSync(path.join(root, name)));
-  if (oldConfigs.length && newConfigs.length) throw new CliError('MIGRATION_CONFLICT', `Both old and new config names exist in ${root}; keep one configuration before running adg migrate.`, { context: { project: root } });
+  if (oldConfigs.length && newConfigs.length)
+    throw new CliError(
+      'MIGRATION_CONFLICT',
+      `Both old and new config names exist in ${root}; keep one configuration before running adg migrate.`,
+      { context: { project: root } },
+    );
   const data = { project: root, complete: false, changes: [] };
   try {
     for (const name of oldConfigs) {
@@ -47,7 +57,11 @@ export async function migrate(project = process.cwd(), log = console.log) {
       log(`Renamed ${name} -> ${next}`);
     }
     const config = await loadConfig(root, { checkVersion: false });
-    if (config.root !== root) throw new CliError('PROJECT_NOT_FOUND', `No project configuration in ${root}; run adg migrate from the project root.`);
+    if (config.root !== root)
+      throw new CliError(
+        'PROJECT_NOT_FOUND',
+        `No project configuration in ${root}; run adg migrate from the project root.`,
+      );
     const update = (file, next) => {
       const original = readFileSync(file, 'utf8');
       if (next === original) return;
@@ -58,12 +72,21 @@ export async function migrate(project = process.cwd(), log = console.log) {
     for (const file of files(config.design)) {
       if (/\.[cm]?[jt]sx?$/.test(file)) update(file, rewriteImports(readFileSync(file, 'utf8')));
       if (/^tsconfig(?:\.[^.]+)*\.json$/.test(path.basename(file))) {
-        update(file, readFileSync(file, 'utf8')
-          .replace(/(["'])sdg(?=["'/:])/g, '$1adg').replace(/\.sdg(?=[/\\])/g, '.adg'));
+        update(
+          file,
+          readFileSync(file, 'utf8')
+            .replace(/(["'])sdg(?=["'/:])/g, '$1adg')
+            .replace(/\.sdg(?=[/\\])/g, '.adg'),
+        );
       }
     }
     for (const file of files(root).filter(file => path.basename(file) === '.gitignore')) {
-      update(file, readFileSync(file, 'utf8').replace(/^(?!\s*#)(.*)$/gm, line => line.replace(/(^|\/)\.sdg(?=\/|\r?$)/g, '$1.adg')));
+      update(
+        file,
+        readFileSync(file, 'utf8').replace(/^(?!\s*#)(.*)$/gm, line =>
+          line.replace(/(^|\/)\.sdg(?=\/|\r?$)/g, '$1.adg'),
+        ),
+      );
     }
     const oldGenerated = path.join(config.design, '.sdg');
     if (existsSync(oldGenerated)) {
@@ -77,7 +100,10 @@ export async function migrate(project = process.cwd(), log = console.log) {
     return data;
   } catch (error) {
     if (!data.changes.length) throw error;
-    if (error instanceof CliError) { error.data = data; throw error; }
+    if (error instanceof CliError) {
+      error.data = data;
+      throw error;
+    }
     throw new CliError(classifyError(error).error.code, error.message, { cause: error, data });
   }
 }

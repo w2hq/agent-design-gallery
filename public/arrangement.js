@@ -3,7 +3,8 @@ import { arrangementInput } from './assets.js';
 const aborted = () => new DOMException('Arrangement superseded', 'AbortError');
 
 export function createArranger() {
-  let worker, nextId = 0;
+  let worker,
+    nextId = 0;
   const pending = new Map();
   function close(failure = aborted()) {
     worker?.terminate();
@@ -24,24 +25,35 @@ export function createArranger() {
   }
   return {
     close,
-    get pending() { return pending.size; },
+    get pending() {
+      return pending.size;
+    },
     async arrange(data, { signal, onPending, previousGroups = [] } = {}) {
       signal?.throwIfAborted();
       const input = arrangementInput(data);
-      const previous = previousGroups.map(({ key, layer, column, columnCount, columnWidth, w }) =>
-        ({ key, layer, column, columnCount, columnWidth, w }));
+      const previous = previousGroups.map(({ key, layer, column, columnCount, columnWidth, w }) => ({
+        key,
+        layer,
+        column,
+        columnCount,
+        columnWidth,
+        w,
+      }));
       onPending?.();
       start();
-      const id = ++nextId, end = globalThis.__adgTiming?.span('arrangement-wait');
+      const id = ++nextId,
+        end = globalThis.__adgTiming?.span('arrangement-wait');
       return new Promise((resolve, reject) => {
         const abort = () => close();
-        pending.set(id, { finish(failure, result) {
-          pending.delete(id);
-          signal?.removeEventListener('abort', abort);
-          end?.({ workerMs: result?.durationMs });
-          if (failure) reject(failure);
-          else resolve(result.placed);
-        } });
+        pending.set(id, {
+          finish(failure, result) {
+            pending.delete(id);
+            signal?.removeEventListener('abort', abort);
+            end?.({ workerMs: result?.durationMs });
+            if (failure) reject(failure);
+            else resolve(result.placed);
+          },
+        });
         signal?.addEventListener('abort', abort, { once: true });
         try {
           worker.postMessage({ id, input, previousGroups: previous });

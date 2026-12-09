@@ -1,5 +1,19 @@
 import { viewerBase } from './view-route.js';
-import { authorName, button, clamp, closeButton, editor, element, gutter, label, makeStateBadge, messageMeta, position, secondaryTarget, setStatus } from './comment-elements.js';
+import {
+  authorName,
+  button,
+  clamp,
+  closeButton,
+  editor,
+  element,
+  gutter,
+  label,
+  makeStateBadge,
+  messageMeta,
+  position,
+  secondaryTarget,
+  setStatus,
+} from './comment-elements.js';
 
 function makeConfirmBar(promptText, onConfirm, onCancel) {
   const bar = element('div', 'adg-comment-confirm');
@@ -24,7 +38,16 @@ function makeConfirmBar(promptText, onConfirm, onCancel) {
 }
 
 export function createCommentThread({
-  id, from, layer, readThread, mutate, render, close, draftText, saveDraft, submitReply,
+  id,
+  from,
+  layer,
+  readThread,
+  mutate,
+  render,
+  close,
+  draftText,
+  saveDraft,
+  submitReply,
 }) {
   let menu = null;
 
@@ -42,18 +65,27 @@ export function createCommentThread({
     if (!menu) return;
     const anchor = menu.button.getBoundingClientRect();
     const bounds = menu.button.closest('.adg-comment-messages')?.getBoundingClientRect();
-    if (bounds && (anchor.bottom <= bounds.top || anchor.top >= bounds.bottom)) { closeMenu(); return; }
+    if (bounds && (anchor.bottom <= bounds.top || anchor.top >= bounds.bottom)) {
+      closeMenu();
+      return;
+    }
     const { offsetWidth, offsetHeight } = menu.list;
     const y = anchor.bottom + offsetHeight + gutter <= window.innerHeight ? anchor.bottom : anchor.top - offsetHeight;
-    position(menu.list, clamp(anchor.right - offsetWidth, gutter, window.innerWidth - offsetWidth - gutter),
-      clamp(y, gutter, window.innerHeight - offsetHeight - gutter));
+    position(
+      menu.list,
+      clamp(anchor.right - offsetWidth, gutter, window.innerWidth - offsetWidth - gutter),
+      clamp(y, gutter, window.innerHeight - offsetHeight - gutter),
+    );
   }
 
   function makeMenu(name, actions) {
     const wrapper = element('div', 'adg-comment-menu-wrapper');
     const items = element('div', 'adg-comment-menu');
     const trigger = button('⋯', 'adg-comment-close', () => {
-      if (menu?.button === trigger) { closeMenu(); return; }
+      if (menu?.button === trigger) {
+        closeMenu();
+        return;
+      }
       closeMenu();
       menu = { wrapper, list: items, button: trigger };
       trigger.setAttribute('aria-expanded', 'true');
@@ -64,7 +96,12 @@ export function createCommentThread({
     trigger.setAttribute('aria-label', name);
     trigger.setAttribute('aria-expanded', 'false');
     for (const [title, action, destructive] of actions) {
-      items.append(button(title, destructive ? 'adg-comment-danger' : null, () => { closeMenu(true); action(trigger); }));
+      items.append(
+        button(title, destructive ? 'adg-comment-danger' : null, () => {
+          closeMenu(true);
+          action(trigger);
+        }),
+      );
     }
     wrapper.append(trigger);
     return wrapper;
@@ -104,7 +141,10 @@ export function createCommentThread({
     const { bar, confirm } = makeConfirmBar(
       'Delete thread?',
       () => view.safely(() => mutate('delete-thread', { id: view.id })),
-      () => { cancelConfirm(view, true); render(); },
+      () => {
+        cancelConfirm(view, true);
+        render();
+      },
     );
     view.confirm = { kind: 'thread', bar, trigger };
     view.messages.before(bar);
@@ -121,7 +161,10 @@ export function createCommentThread({
         await view.safely(() => mutate('delete', { id: thread.id, messageId: message.id }));
         if (view.confirm?.messageId === message.id) cancelConfirm(view, false);
       },
-      () => { cancelConfirm(view, true); render(); },
+      () => {
+        cancelConfirm(view, true);
+        render();
+      },
     );
     view.confirm = { kind: 'message', messageId: message.id, row, bar, trigger };
     row.append(bar);
@@ -150,16 +193,23 @@ export function createCommentThread({
     const safely = async action => {
       setStatus(status);
       status.classList.remove('adg-comment-copied');
-      try { await action(); }
-      catch (error) { setStatus(status, error.message || 'Could not update the thread.'); }
+      try {
+        await action();
+      } catch (error) {
+        setStatus(status, error.message || 'Could not update the thread.');
+      }
       if (node.isConnected) render();
     };
     const actions = makeMenu('Thread actions', [
-      ['Copy link', () => void safely(async () => {
-        await navigator.clipboard.writeText(commentURL(readThread()));
-        status.classList.add('adg-comment-copied');
-        setStatus(status, 'Link copied.');
-      })],
+      [
+        'Copy link',
+        () =>
+          void safely(async () => {
+            await navigator.clipboard.writeText(commentURL(readThread()));
+            status.classList.add('adg-comment-copied');
+            setStatus(status, 'Link copied.');
+          }),
+      ],
       ['Delete thread', trigger => confirmDeleteThread(view, trigger), true],
     ]);
     const dismiss = closeButton('Close thread', close);
@@ -179,7 +229,22 @@ export function createCommentThread({
     });
     reply.actions.prepend(resolve);
     node.append(heading, targetLabel, messages, resolution, status, reply.form);
-    return { id, from, node, title, targetLabel, stale, messages, resolution, reply, resolve, safely, threadMessages: null, edit: null, confirm: null };
+    return {
+      id,
+      from,
+      node,
+      title,
+      targetLabel,
+      stale,
+      messages,
+      resolution,
+      reply,
+      resolve,
+      safely,
+      threadMessages: null,
+      edit: null,
+      confirm: null,
+    };
   }
 
   function updateCard(view, thread, state) {
@@ -217,13 +282,17 @@ export function createCommentThread({
       if (!locked && row.dataset.content !== content) {
         row.dataset.content = content;
         const meta = messageMeta(message);
-        if (message.author?.kind === 'user') meta.append(makeMenu('Message actions', [
-          ['Edit', () => editMessage(view, message, row)],
-          ['Delete', trigger => confirmDeleteMessage(view, thread, message, row, trigger), true],
-        ]));
+        if (message.author?.kind === 'user')
+          meta.append(
+            makeMenu('Message actions', [
+              ['Edit', () => editMessage(view, message, row)],
+              ['Delete', trigger => confirmDeleteMessage(view, thread, message, row, trigger), true],
+            ]),
+          );
         row.replaceChildren(meta, element('p', 'adg-comment-message-text', message.text));
       }
-      if (row !== (previous ? previous.nextElementSibling : view.messages.firstElementChild)) view.messages.insertBefore(row, previous ? previous.nextElementSibling : view.messages.firstElementChild);
+      if (row !== (previous ? previous.nextElementSibling : view.messages.firstElementChild))
+        view.messages.insertBefore(row, previous ? previous.nextElementSibling : view.messages.firstElementChild);
       previous = row;
     }
     for (const [id, row] of rows) {
@@ -260,7 +329,12 @@ export function createCommentThread({
   }
 
   return {
-    id, from, node: view.node, reply: view.reply, closeMenu, renderMenu,
+    id,
+    from,
+    node: view.node,
+    reply: view.reply,
+    closeMenu,
+    renderMenu,
     update: (thread, state) => updateCard(view, thread, state),
     cancelConfirm: restore => cancelConfirm(view, restore),
     stopEditing: () => stopEditing(view),

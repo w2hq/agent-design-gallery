@@ -76,10 +76,14 @@ const json = value => escape(JSON.stringify(value));
 const pair = (name, value) => '<dt>' + escape(name) + '</dt><dd>' + value + '</dd>';
 
 export function motionCards(catalog, inventory, source, prefix) {
-  const asset = name => prefix && name.startsWith(prefix + '/') ? name.slice(prefix.length + 1) : name;
+  const asset = name => (prefix && name.startsWith(prefix + '/') ? name.slice(prefix.length + 1) : name);
   const frameLink = ref => '?' + new URLSearchParams({ asset: asset(ref.source), frame: ref.frame });
   const codeLink = (file, line, label) =>
-    '<a data-motion-code href="' + escape('api/motion-code?' + new URLSearchParams({ source: file, line })) + '">' + escape(label) + '</a>';
+    '<a data-motion-code href="' +
+    escape('api/motion-code?' + new URLSearchParams({ source: file, line })) +
+    '">' +
+    escape(label) +
+    '</a>';
   const listConsumer = ref => {
     if (ref.type === 'code') return codeLink(ref.source, ref.line, ref.source + ':' + ref.line);
     const frame = '<a href="' + escape(frameLink(ref)) + '">' + escape(ref.frame + ' · ' + ref.source) + '</a>';
@@ -87,110 +91,215 @@ export function motionCards(catalog, inventory, source, prefix) {
   };
   const countLabel = count => 'Used in ' + count + (count === 1 ? ' place' : ' places');
   const uses = id => inventory.consumers.get(id) ?? [];
-  const usage = (id, refs, prefix = '') => refs.length
-    ? '<button type="button" data-motion-consumers="' + escape(title(id)) + '" aria-label="' +
-      escape(title(id) + ' · ' + countLabel(refs.length)) + '">' + prefix + countLabel(refs.length) +
-      '</button><template><ul>' + refs.map(ref => '<li>' + listConsumer(ref) + '</li>').join('') + '</ul></template>'
-    : '<p>' + countLabel(0) + '</p>';
-  const isDefault = value => catalog.defaultTokens.has(value) ||
-    (Object.hasOwn(catalog.springs.light, value) && ['-duration','-bounce'].some(suffix => catalog.defaultTokens.has(value + suffix)));
+  const usage = (id, refs, prefix = '') =>
+    refs.length
+      ? '<button type="button" data-motion-consumers="' +
+        escape(title(id)) +
+        '" aria-label="' +
+        escape(title(id) + ' · ' + countLabel(refs.length)) +
+        '">' +
+        prefix +
+        countLabel(refs.length) +
+        '</button><template><ul>' +
+        refs.map(ref => '<li>' + listConsumer(ref) + '</li>').join('') +
+        '</ul></template>'
+      : '<p>' + countLabel(0) + '</p>';
+  const isDefault = value =>
+    catalog.defaultTokens.has(value) ||
+    (Object.hasOwn(catalog.springs.light, value) &&
+      ['-duration', '-bounce'].some(suffix => catalog.defaultTokens.has(value + suffix)));
   const defaultLabel = ' <span data-motion-default>ADG default</span>';
-  const describe = params => Object.entries(params).map(([key,value]) => {
-    const spring = catalog.springs.light[value];
-    const light = tokenValue(catalog.tokens, 'light', value);
-    const dark = tokenValue(catalog.tokens, 'dark', value);
-    const label = spring ? spring.duration + ' ms / bounce ' + spring.bounce : light;
-    const darkSpring = catalog.springs.dark[value];
-    const themeLabel = darkSpring ? darkSpring.duration + ' ms / bounce ' + darkSpring.bounce : dark;
-    const labelKey = { minDuration: 'Minimum duration', maxDuration: 'Maximum duration' }[key] ?? key;
-    return escape(labelKey) + ' <code>' + escape(value) + '</code>' +
-      (label === undefined ? '' : ' · ' + escape(label)) + (label === themeLabel ? '' : ' / dark ' + escape(themeLabel)) +
-      (isDefault(value) ? defaultLabel : '');
-  }).join('<br>');
-  const equal = (left, right) => Object.keys(left).length === Object.keys(right).length &&
+  const describe = params =>
+    Object.entries(params)
+      .map(([key, value]) => {
+        const spring = catalog.springs.light[value];
+        const light = tokenValue(catalog.tokens, 'light', value);
+        const dark = tokenValue(catalog.tokens, 'dark', value);
+        const label = spring ? spring.duration + ' ms / bounce ' + spring.bounce : light;
+        const darkSpring = catalog.springs.dark[value];
+        const themeLabel = darkSpring ? darkSpring.duration + ' ms / bounce ' + darkSpring.bounce : dark;
+        const labelKey = { minDuration: 'Minimum duration', maxDuration: 'Maximum duration' }[key] ?? key;
+        return (
+          escape(labelKey) +
+          ' <code>' +
+          escape(value) +
+          '</code>' +
+          (label === undefined ? '' : ' · ' + escape(label)) +
+          (label === themeLabel ? '' : ' / dark ' + escape(themeLabel)) +
+          (isDefault(value) ? defaultLabel : '')
+        );
+      })
+      .join('<br>');
+  const equal = (left, right) =>
+    Object.keys(left).length === Object.keys(right).length &&
     Object.entries(left).every(([key, value]) => right[key] === value);
   const deltas = (base, variant, phase) => {
     const inherited = patternParameters(base, phase);
-    return Object.fromEntries(Object.entries(patternParameters(variant, phase)).filter(([key, value]) => inherited[key] !== value));
+    return Object.fromEntries(
+      Object.entries(patternParameters(variant, phase)).filter(([key, value]) => inherited[key] !== value),
+    );
   };
   const variantRow = (base, id) => {
     const variant = catalog.patterns.get(id);
-    const enter = deltas(base, variant, 'enter'), exit = deltas(base, variant, 'exit');
+    const enter = deltas(base, variant, 'enter'),
+      exit = deltas(base, variant, 'exit');
     const overrides = equal(enter, exit)
-      ? (Object.keys(enter).length ? pair('Overrides', describe(enter)) : '')
+      ? Object.keys(enter).length
+        ? pair('Overrides', describe(enter))
+        : ''
       : (Object.keys(enter).length ? pair('Enter', describe(enter)) : '') +
         (Object.keys(exit).length ? pair('Exit', describe(exit)) : '');
-    return '<div data-motion-variant="' + escape(id) + '"><h4>' + title(id) + '</h4>' +
+    return (
+      '<div data-motion-variant="' +
+      escape(id) +
+      '"><h4>' +
+      title(id) +
+      '</h4>' +
       (overrides ? '<dl>' + overrides + '</dl>' : '<p>Inherits base parameters</p>') +
-      '<div>' + usage(id, uses(id)) + '</div></div>';
+      '<div>' +
+      usage(id, uses(id)) +
+      '</div></div>'
+    );
   };
   const render = (id, pattern) => {
-    const directions = ['enter','exit'];
+    const directions = ['enter', 'exit'];
     const themeValues = (theme, direction) => {
       const params = patternParameters(pattern, direction);
       const value = key => tokenValue(catalog.tokens, theme, params[key]);
       const spring = catalog.springs[theme][params.spring];
       return {
-        duration: spring?.duration ?? milliseconds(value('duration')), easing: spring?.easing ?? value('easing'),
+        duration: spring?.duration ?? milliseconds(value('duration')),
+        easing: spring?.easing ?? value('easing'),
         delay: milliseconds(value('delay')) || 0,
-        distance: value('distance'), scale: Number(value('scale') ?? .85), stagger: milliseconds(value('stagger')) || 0,
+        distance: value('distance'),
+        scale: Number(value('scale') ?? 0.85),
+        stagger: milliseconds(value('stagger')) || 0,
         opacity: params.fromOpacity ?? 0,
       };
     };
-    const preview = Object.fromEntries(['light','dark'].map(theme =>
-      [theme, Object.fromEntries(directions.map(direction => [direction, themeValues(theme, direction)]))]));
+    const preview = Object.fromEntries(
+      ['light', 'dark'].map(theme => [
+        theme,
+        Object.fromEntries(directions.map(direction => [direction, themeValues(theme, direction)])),
+      ]),
+    );
     const primary = pattern.action === 'exit' ? 'exit' : 'enter';
     const alternate = primary === 'enter' ? 'exit' : 'enter';
-    const main = patternParameters(pattern, primary), other = patternParameters(pattern, alternate);
+    const main = patternParameters(pattern, primary),
+      other = patternParameters(pattern, alternate);
     const asymmetric = !equal(main, other);
     const variants = catalog.variants.get(id) ?? [];
     const direct = uses(id);
-    const total = new Set([id, ...variants].flatMap(uses).map(ref =>
-      JSON.stringify([ref.type, ref.source, ref.frame, ref.id, ref.line, ref.match]))).size;
+    const total = new Set(
+      [id, ...variants]
+        .flatMap(uses)
+        .map(ref => JSON.stringify([ref.type, ref.source, ref.frame, ref.id, ref.line, ref.match])),
+    ).size;
     const adoption = variants.length
-      ? '<p data-motion-family-count>' + countLabel(total) + '</p>' +
+      ? '<p data-motion-family-count>' +
+        countLabel(total) +
+        '</p>' +
         (direct.length ? '<div>' + usage(id, direct, 'Base · ') + '</div>' : '') +
-        '<div data-motion-variants>' + variants.map(child => variantRow(pattern, child)).join('') + '</div>'
+        '<div data-motion-variants>' +
+        variants.map(child => variantRow(pattern, child)).join('') +
+        '</div>'
       : usage(id, direct);
     const name = title(id);
     const reducedLabel = escape('Reduced motion · ' + pattern.reduced);
     const kind = escape(pattern.kind + ' · ' + pattern.action);
-    const stage = compact => '<div data-motion-stage data-effect="' + escape(pattern.effect) + '" data-action="' +
-      escape(pattern.action) + '" data-preview="' + json(preview) + '"' +
-      (pattern.effect === 'follow' ? ' role="group" tabindex="0" aria-label="Follow specimen. Move the pointer or use the arrow keys."' : '') +
-      '>' + (stageShapes[pattern.effect] ?? shape).replaceAll('<span ', '<span aria-hidden="true" ') +
-      (compact ? '<span data-motion-reduced>' + reducedLabel + '</span>' : '') + '</div>';
+    const stage = compact =>
+      '<div data-motion-stage data-effect="' +
+      escape(pattern.effect) +
+      '" data-action="' +
+      escape(pattern.action) +
+      '" data-preview="' +
+      json(preview) +
+      '"' +
+      (pattern.effect === 'follow'
+        ? ' role="group" tabindex="0" aria-label="Follow specimen. Move the pointer or use the arrow keys."'
+        : '') +
+      '>' +
+      (stageShapes[pattern.effect] ?? shape).replaceAll('<span ', '<span aria-hidden="true" ') +
+      (compact ? '<span data-motion-reduced>' + reducedLabel + '</span>' : '') +
+      '</div>';
     const timing = theme => {
       const spring = catalog.springs[theme][main.spring];
-      const summary = preview[theme][primary].duration + ' ms · ' +
-        (spring ? 'bounce ' + spring.bounce : main.easing.slice(2));
+      const summary =
+        preview[theme][primary].duration + ' ms · ' + (spring ? 'bounce ' + spring.bounce : main.easing.slice(2));
       return escape(summary) + ([main.spring, main.duration, main.easing].some(isDefault) ? ' ·' + defaultLabel : '');
     };
-    const link = '?' + new URLSearchParams({scope: 'tokens', section: 'motion', pattern: id});
+    const link = '?' + new URLSearchParams({ scope: 'tokens', section: 'motion', pattern: id });
     const detailId = 'motion-detail-' + id;
-    const detail = '<section data-motion-detail id="' + detailId + '" aria-labelledby="' + detailId + '-heading">' +
-      '<header data-motion-detail-header><div><h3 id="' + detailId + '-heading">' + name + '</h3><p>' + kind + '</p></div>' +
-      '<div data-motion-detail-actions><a data-motion-page-link href="' + escape(link) + '">Open detail view</a>' +
-      '<button type="button" data-motion-close aria-label="Close ' + name + ' details">Close</button></div></header>' +
-      '<div data-motion-detail-main><div data-motion-detail-specimen>' + stage(false) +
+    const detail =
+      '<section data-motion-detail id="' +
+      detailId +
+      '" aria-labelledby="' +
+      detailId +
+      '-heading">' +
+      '<header data-motion-detail-header><div><h3 id="' +
+      detailId +
+      '-heading">' +
+      name +
+      '</h3><p>' +
+      kind +
+      '</p></div>' +
+      '<div data-motion-detail-actions><a data-motion-page-link href="' +
+      escape(link) +
+      '">Open detail view</a>' +
+      '<button type="button" data-motion-close aria-label="Close ' +
+      name +
+      ' details">Close</button></div></header>' +
+      '<div data-motion-detail-main><div data-motion-detail-specimen>' +
+      stage(false) +
       '<div data-motion-detail-actions><button type="button" data-motion-replay>Replay</button>' +
-      (pattern.effect === 'avoid' ? '<button type="button" data-motion-avoid aria-pressed="false">Insert sibling</button>' : '') +
-      '</div><p data-motion-reduced>' + reducedLabel + '</p></div><dl>' +
+      (pattern.effect === 'avoid'
+        ? '<button type="button" data-motion-avoid aria-pressed="false">Insert sibling</button>'
+        : '') +
+      '</div><p data-motion-reduced>' +
+      reducedLabel +
+      '</p></div><dl>' +
       pair('Properties', escape(pattern.properties.join(', '))) +
       pair(asymmetric ? title(primary) : 'Parameters', describe(main)) +
       (asymmetric ? pair(title(alternate), describe(other)) : '') +
-      pair('Interrupt', escape(pattern.interrupt)) + pair('Reduced motion', escape(pattern.reduced)) +
-      '</dl></div>' + adoption + '</section>';
-    return '<article data-motion-pattern="' + escape(id) + '" data-specimen="' + escape(source + '#' + id) + '">' +
-      '<header><h3><button type="button" data-motion-toggle aria-expanded="false">' + name + '</button></h3><p>' + kind + '</p></header>' +
-      stage(true) + '<div data-motion-summary><span data-motion-timing="light">' + timing('light') +
-      '</span><span data-motion-timing="dark">' + timing('dark') + '</span></div>' +
-      '<div data-motion-card-foot><span>' + countLabel(total) + '</span>' +
-      (variants.length ? '<span data-motion-variant-count>' + variants.length + (variants.length === 1 ? ' variant' : ' variants') + '</span>' : '') +
-      '</div><template data-motion-template>' + detail + '</template></article>';
+      pair('Interrupt', escape(pattern.interrupt)) +
+      pair('Reduced motion', escape(pattern.reduced)) +
+      '</dl></div>' +
+      adoption +
+      '</section>';
+    return (
+      '<article data-motion-pattern="' +
+      escape(id) +
+      '" data-specimen="' +
+      escape(source + '#' + id) +
+      '">' +
+      '<header><h3><button type="button" data-motion-toggle aria-expanded="false">' +
+      name +
+      '</button></h3><p>' +
+      kind +
+      '</p></header>' +
+      stage(true) +
+      '<div data-motion-summary><span data-motion-timing="light">' +
+      timing('light') +
+      '</span><span data-motion-timing="dark">' +
+      timing('dark') +
+      '</span></div>' +
+      '<div data-motion-card-foot><span>' +
+      countLabel(total) +
+      '</span>' +
+      (variants.length
+        ? '<span data-motion-variant-count>' +
+          variants.length +
+          (variants.length === 1 ? ' variant' : ' variants') +
+          '</span>'
+        : '') +
+      '</div><template data-motion-template>' +
+      detail +
+      '</template></article>'
+    );
   };
   const grid = cards => '<div data-motion-patterns>' + cards.join('') + '</div>';
-  const adopted = [], notAdopted = [];
+  const adopted = [],
+    notAdopted = [];
   for (const [id, pattern] of catalog.patterns) {
     if (pattern.extends) continue;
     const unused = catalog.variants.has(id) && ![id, ...catalog.variants.get(id)].some(key => uses(key).length);
@@ -198,7 +307,12 @@ export function motionCards(catalog, inventory, source, prefix) {
   }
   return {
     adopted: adopted.length ? grid(adopted) : '',
-    notAdopted: notAdopted.length ? '<details data-motion-unadopted><summary>Not adopted <span>' +
-      notAdopted.length + '</span></summary>' + grid(notAdopted) + '</details>' : '',
+    notAdopted: notAdopted.length
+      ? '<details data-motion-unadopted><summary>Not adopted <span>' +
+        notAdopted.length +
+        '</span></summary>' +
+        grid(notAdopted) +
+        '</details>'
+      : '',
   };
 }

@@ -6,5 +6,7 @@ export function embeddedArtStylesheet(href) {
     return data[1]
       ? new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(text), char => char.charCodeAt(0)))
       : text;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

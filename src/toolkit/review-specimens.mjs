@@ -6,15 +6,23 @@ const staticMotionLayer = 'adg-review-static';
 const staticMotionRule = `@layer ${staticMotionLayer}{*,*::before,*::after{animation:none!important}}`;
 
 function embeddedStylesheet(node) {
-  if (node.tagName !== 'link' || node.attrs.some(attr => attr.name === 'disabled') ||
-      node.attrs.find(attr => attr.name === 'rel')?.value.toLowerCase() !== 'stylesheet') return null;
+  if (
+    node.tagName !== 'link' ||
+    node.attrs.some(attr => attr.name === 'disabled') ||
+    node.attrs.find(attr => attr.name === 'rel')?.value.toLowerCase() !== 'stylesheet'
+  )
+    return null;
   const href = node.attrs.find(attr => attr.name === 'href');
   const text = embeddedArtStylesheet(href?.value);
   return text === null ? null : { href, text };
 }
 
 function normalizeFamily(value) {
-  return value.trim().replace(/^['"]|['"]$/g, '').replace(/\s+/g, ' ').toLowerCase();
+  return value
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 }
 
 function parseArtStylesheet(text) {
@@ -26,9 +34,12 @@ function parseArtStylesheet(text) {
     ast.children.forEach(node => {
       if (node.type === 'Atrule' && node.name.toLowerCase() === 'font-face' && node.block) {
         let family = '';
-        css.walk(node.block, { visit: 'Declaration', enter(decl) {
-          if (decl.property.toLowerCase() === 'font-family') family = normalizeFamily(css.generate(decl.value));
-        } });
+        css.walk(node.block, {
+          visit: 'Declaration',
+          enter(decl) {
+            if (decl.property.toLowerCase() === 'font-family') family = normalizeFamily(css.generate(decl.value));
+          },
+        });
         const list = fontFaces.get(family) ?? [];
         list.push(css.generate(node));
         fontFaces.set(family, list);
@@ -77,9 +88,15 @@ function internAttributes(fragments) {
     for (const attr of node.attrs ?? []) {
       used.add(attr.name);
       const bucket = buckets.find(({ name }) => name === attr.name);
-      if (!bucket || attr.namespace || (attr.name === 'src' && (node.tagName !== 'img' || !attr.value.startsWith('data:image/')))) continue;
+      if (
+        !bucket ||
+        attr.namespace ||
+        (attr.name === 'src' && (node.tagName !== 'img' || !attr.value.startsWith('data:image/')))
+      )
+        continue;
       const hits = bucket.entries.get(attr.value) ?? [];
-      hits.push(attr); bucket.entries.set(attr.value, hits);
+      hits.push(attr);
+      bucket.entries.set(attr.value, hits);
     }
     for (const child of node.childNodes ?? []) visit(child);
     if (node.content) visit(node.content);
@@ -98,26 +115,38 @@ function internAttributes(fragments) {
       const reference = values.length.toString(36);
       const encoded = JSON.stringify(value).replaceAll('<', '\u003c');
       const serialized = value.replace(/[&" ]/g, c => ({ '&': '&amp;', '"': '&quot;', ' ': '&nbsp;' })[c]);
-      const gain = hits.length * Buffer.byteLength(name + serialized) -
-        hits.length * (marker.length + reference.length) - Buffer.byteLength(encoded) - 1;
+      const gain =
+        hits.length * Buffer.byteLength(name + serialized) -
+        hits.length * (marker.length + reference.length) -
+        Buffer.byteLength(encoded) -
+        1;
       if (gain <= 0) continue;
-      saved += gain; values.push(value); references.push({ hits, reference });
+      saved += gain;
+      values.push(value);
+      references.push({ hits, reference });
     }
     if (saved <= Buffer.byteLength(JSON.stringify({ name, marker, values: [] }))) continue;
     tables.push({ name, marker, values });
-    for (const { hits, reference } of references) for (const attr of hits) {
-      attr.name = marker; attr.value = reference;
-    }
+    for (const { hits, reference } of references)
+      for (const attr of hits) {
+        attr.name = marker;
+        attr.value = reference;
+      }
   }
   return tables;
 }
 
 export function compileSpecimens({ built, theme, inlineArt = false }) {
   const properties = new Set();
-  const styleChunks = [], chunkMap = new Map();
-  const styles = [], scopedStyles = new Map(), rawStyles = new Map();
-  const templates = [], pending = [];
-  let finalized = false, attributes = [];
+  const styleChunks = [],
+    chunkMap = new Map();
+  const styles = [],
+    scopedStyles = new Map(),
+    rawStyles = new Map();
+  const templates = [],
+    pending = [];
+  let finalized = false,
+    attributes = [];
 
   function walk(node, visit, parent = null) {
     visit(node, parent);
@@ -125,12 +154,15 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
   }
 
   function scopedUnits(ast) {
-    css.walk(ast, { visit: 'Dimension', enter(node, item) {
-      if (/^[sld]?v(w|h|min|max)$/i.test(node.unit)) {
-        const unit = node.unit.toLowerCase().replace(/^[sld]/, '');
-        item.data = css.parse(`calc(${node.value} * var(--review-${unit}))`, { context: 'value' }).children.first;
-      }
-    } });
+    css.walk(ast, {
+      visit: 'Dimension',
+      enter(node, item) {
+        if (/^[sld]?v(w|h|min|max)$/i.test(node.unit)) {
+          const unit = node.unit.toLowerCase().replace(/^[sld]/, '');
+          item.data = css.parse(`calc(${node.value} * var(--review-${unit}))`, { context: 'value' }).children.first;
+        }
+      },
+    });
     return ast;
   }
 
@@ -231,7 +263,10 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
       for (const [family, rules] of perFrame) {
         const signature = [...new Set(rules)].sort().join('\n');
         let seen = familySignatures.get(family);
-        if (!seen) { seen = new Set(); familySignatures.set(family, seen); }
+        if (!seen) {
+          seen = new Set();
+          familySignatures.set(family, seen);
+        }
         seen.add(signature);
       }
     }
@@ -241,10 +276,12 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
 
     for (const record of pending) {
       const { descriptor, fragment, source, artLinks, authoredStyle } = record;
-      const hasConflict = artLinks.some(link =>
-        link.parsed.unparseable ||
-        (link.media && link.parsed.fontFaces.size > 0) ||
-        [...link.parsed.fontFaces.keys()].some(family => !family || conflictingFamilies.has(family)));
+      const hasConflict = artLinks.some(
+        link =>
+          link.parsed.unparseable ||
+          (link.media && link.parsed.fontFaces.size > 0) ||
+          [...link.parsed.fontFaces.keys()].some(family => !family || conflictingFamilies.has(family)),
+      );
       const framed = inlineArt && (hasConflict || authoredStyle);
 
       if (framed) {
@@ -274,9 +311,10 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
       }
 
       const defaults = source.cssAfterTokens;
-      const stylesheet = defaults && source.css.endsWith(defaults)
-        ? source.css.slice(0, -defaults.length) + defaults.replaceAll(';background:var(--canvas)', '')
-        : source.css;
+      const stylesheet =
+        defaults && source.css.endsWith(defaults)
+          ? source.css.slice(0, -defaults.length) + defaults.replaceAll(';background:var(--canvas)', '')
+          : source.css;
       // Why: In CSS Cascade Layers, !important declarations in earlier layers override later layers and unlayered specimen rules.
       descriptor.style = storeStyle(`@layer ${staticMotionLayer};${stylesheet}\n${staticMotionRule}`, framed);
     }
@@ -286,9 +324,10 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
       const heightStyle = frame.height ? `height:${frame.height}px;` : '';
       const name = frame.name.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
       const body = `<div data-adg-frame="${name}" style="${widthStyle}${heightStyle}">${serialize(fragment)}</div>`;
-      const content = descriptor.framed ? body : `<review-document class="review-root" data-theme="${theme}"><review-body>${body}</review-body></review-document>`;
+      const content = descriptor.framed
+        ? body
+        : `<review-document class="review-root" data-theme="${theme}"><review-body>${body}</review-body></review-document>`;
       templates.push(`<template id="frame-${index}">${content}</template>`);
-
     }
   }
 
