@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sanitize } from '../cli-output.mjs';
+import { stableNodePath } from '../service.mjs';
 
 function diagnostic(value) {
   let text = sanitize(String(value));
@@ -198,7 +199,7 @@ function revisionWorker(root, timeout, signal) {
   const env = { ...process.env };
   delete env.NODE_PATH;
   delete env.NODE_OPTIONS;
-  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--scene-revision-worker'], {
+  const child = spawn(stableNodePath(), [fileURLToPath(import.meta.url), '--scene-revision-worker'], {
     cwd: root,
     env,
     detached: process.platform !== 'win32',

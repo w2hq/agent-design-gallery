@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
 import { readFile, writeFile, mkdir, rm, realpath, rename, readdir, lstat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
@@ -12,6 +13,21 @@ import { commandFailure } from './toolkit/results.mjs';
 
 const SERVICE_LABEL = 'org.agent-design-gallery.hub';
 const execute = promisify(execFile);
+
+// Why: Homebrew prunes old Cellar versions on upgrade; prefer its stable opt symlink.
+export function stableNodePath(nodePath = process.execPath) {
+  let resolved = nodePath;
+  try {
+    resolved = realpathSync(nodePath);
+  } catch {}
+  const match = /^(.+?)\/Cellar\/([^/]+)\/[^/]+(\/bin\/[^/]+)$/.exec(resolved);
+  if (match) {
+    for (const candidate of [`${match[1]}/opt/${match[2]}${match[3]}`, `${match[1]}${match[3]}`]) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return existsSync(resolved) ? resolved : existsSync(nodePath) ? nodePath : 'node';
+}
 const xml = value =>
   String(value).replace(
     /[&<>"']/g,
@@ -153,7 +169,7 @@ async function migrateService(values, { home, run, nodePath, cliPath, uid, outpu
       throw cause;
     }
     if (!oldInfo.isDirectory()) throw new CliError('DIRECTORY_NOT_FOUND', `Hub state is not a directory: ${oldState}`);
-    const executable = await realpath(nodePath),
+    const executable = stableNodePath(await realpath(nodePath)),
       entry = await realpath(cliPath);
     const port = Number(argument('--port') ?? 4310);
     if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -284,7 +300,7 @@ export async function service(
     values['public-origin'] ?? launchPublicOrigin(installedPlist),
     '--public-origin',
   );
-  const executable = await realpath(nodePath),
+  const executable = stableNodePath(await realpath(nodePath)),
     entry = await realpath(cliPath);
   const plist = renderLaunchAgent({ nodePath: executable, cliPath: entry, stateDirectory, port, publicOrigin });
   const previous = installedPlist === null ? null : await loadedJob(run, target);
