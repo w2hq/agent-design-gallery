@@ -35,14 +35,14 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
     el.remove();
   for (const el of fragment.querySelectorAll('*')) {
     el.removeAttribute('data-player-text-entry');
-    for (const attr of [...el.attributes]) {
+    for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase();
       if (name === 'contenteditable' && attr.value.toLowerCase() === 'false') continue;
       if (name === 'contenteditable' && ['', 'true', 'plaintext-only'].includes(attr.value.toLowerCase()))
         el.dataset.playerTextEntry = 'editable';
       if (name === 'href' && el.localName === 'a' && !el.hasAttribute('tabindex')) el.tabIndex = 0;
       if (
-        /^on/.test(name) ||
+        name.startsWith('on') ||
         [
           'action',
           'formaction',

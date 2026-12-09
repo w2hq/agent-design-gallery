@@ -47,7 +47,7 @@ export async function createIndexStore({ directory, persist = true, memoryLimit 
   async function atomic(file, bytes) {
     const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
     try { await writeFile(temporary, bytes); await rename(temporary, file); }
-    finally { try { await unlink(temporary); } catch (error) { if (!absent(error)) throw error; } }
+    finally { await unlink(temporary).catch(error => { if (!absent(error)) throw error; }); }
   }
   if (persist) { await inventory(); await trim(); }
   return {

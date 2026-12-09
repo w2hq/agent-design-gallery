@@ -310,8 +310,11 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
     primary = commandFailure(cause, data, warnings);
     throw primary;
   } finally {
-    try { if (browser) await cleanup(() => browser.close(), primary); }
-    catch (cause) { primary = commandFailure(cause, data, warnings); throw primary; }
-    finally { if (typeof stop === 'function') await cleanup(stop, primary); }
+    try {
+      if (browser) await cleanup(() => browser.close(), primary).catch(cause => {
+        primary = commandFailure(cause, data, warnings);
+        throw primary;
+      });
+    } finally { if (typeof stop === 'function') await cleanup(stop, primary); }
   }
 }

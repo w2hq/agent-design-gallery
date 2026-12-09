@@ -79,7 +79,7 @@ function flowchart(model,base,result) {
   }
   for(const g of groups.values())g.nodes=[];
   for(const [child,id] of parent)if(groups.has(id))groups.get(id).nodes.push(child);
-  model.subgraphs=[...groups.values()];model.subgraphLookup=groups;model.members=new Set([...parent.keys()]);
+  model.subgraphs=[...groups.values()];model.subgraphLookup=groups;model.members=new Set(parent.keys());
   for(const [id,name] of result.nodes)addClass(groups.get(id)??model.nodes.get(id),'classes',name);
   const toEdge=e=>({...e,text:e.text??''});
   model.edges=compareEdges(model.edges.map(toEdge),(base?.edges??[]).map(toEdge),'edge',result);

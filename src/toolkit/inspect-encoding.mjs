@@ -313,7 +313,10 @@ function indexTables(data,encode){
     for(const field of ['elements','context','runs'])if(d[field]){const diff=d[field];
       if(diff.removed)diff.removed=diff.removed.map(address);if(diff.order)diff.order=diff.order.map(address);
       for(const row of diff.styles??[]){row[0]=address(row[0]);for(let i=2;i<row.length;i+=2)row[i]=ref('styles',row[i]);}
-      for(const r of diff.added??[])field==='runs'?run(r):node(r);
+      for (const r of diff.added ?? []) {
+        if (field === 'runs') run(r);
+        else node(r);
+      }
       for(const r of diff.changed??[]){r.id=address(r.id);if(field==='runs'){if(r.style)r.style=r.style.map(k=>ref('styles',k));if(r.element!==undefined)r.element=address(r.element);}
         else{if(r[2])r[2]=r[2].map(address);if(r[3])r[3]=r[3].map(k=>ref('styles',k));if(r[5]){const fake=[null,null,[],null,null,r[5]];node(fake);}}}
     }
@@ -429,7 +432,7 @@ export function expandInspection(input) {
   for(const scene of [data.baseline,...Object.values(data.additionalThemes)]){
     sceneDefaults(scene,false,data.selection.fields);
     for(const e of [...scene.context,...scene.elements]){
-      const [,guard,s,rawExtra={}]=identities[e.id],extra=Array.isArray(rawExtra)?{duplicate:rawExtra}:rawExtra,{duplicate,...rest}=extra;
+      const [,,,rawExtra={}]=identities[e.id],extra=Array.isArray(rawExtra)?{duplicate:rawExtra}:rawExtra,{duplicate,...rest}=extra;
       if(!e.identity)e.identity=identities[e.id].length===2?resourceSlotIdentity(ids.get(identities[e.id][0]),identities[e.id][1],e.tag,e.namespace==='svg'?'http://www.w3.org/2000/svg':e.namespace==='html'?'http://www.w3.org/1999/xhtml':e.namespace).identity:{...metadata.get(e.id),...rest};
       if(duplicate){const [group,count]=data.tables.duplicates[duplicate[0]];e.identity.duplicate={group:fullDigest(group),ordinal:duplicate[1],count};}
     }

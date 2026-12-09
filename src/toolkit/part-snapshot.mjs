@@ -48,7 +48,7 @@ export async function collectPartSnapshot({ selector, tokens, scale, ref, theme 
     for (const property of [...style].sort()) {
       let value = internalIds(style.getPropertyValue(property));
       if (/url\(/.test(value)) {
-        for (const match of [...value.matchAll(/url\(["']?([^)'"\s]+)["']?\)/g)]) {
+        for (const match of value.matchAll(/url\(["']?([^)'"\s]+)["']?\)/g)) {
           if (match[1].startsWith('#')) continue;
           const entry = await resource(match[1]);
           value = value.replace(match[0], `url(${entry.id})`);

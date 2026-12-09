@@ -1,0 +1,5 @@
+/src/**/*.mjs text eol=lf
+/src/**/*.ts text eol=lf
+/public/**/*.js text eol=lf
+/tooling/**/*.mjs text eol=lf
+/vite.config.ts text eol=lf

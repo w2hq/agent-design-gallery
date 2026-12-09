@@ -15,7 +15,7 @@ const posixPath = file => file.split(path.sep).join('/');
 const relativeFile = file => posixPath(path.relative(root, file));
 const modulePathname = specifier => specifier.split(/[?#]/, 1)[0];
 const directories = ['src', 'public', 'tooling', 'design', 'fixtures'];
-const files = ['adg.config.mjs', 'package.json', 'package-lock.json'];
+const files = ['adg.config.mjs', 'package.json', 'package-lock.json', 'vite.config.ts'];
 for (const directory of directories) {
   for (const entry of readdirSync(path.join(root, directory), { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
@@ -159,4 +159,8 @@ if (statSync(path.join(root, mark)).size > 4096) {
 const docsCheck = spawnSync(process.execPath, ['tooling/check-docs.mjs'], { cwd: root, stdio: 'inherit' });
 if (docsCheck.error) throw docsCheck.error;
 if (docsCheck.status !== 0) process.exitCode = 1;
+const vp = fileURLToPath(import.meta.resolve('vite-plus/bin'));
+const vpCheck = spawnSync(process.execPath, [vp, 'check'], { cwd: root, stdio: 'inherit' });
+if (vpCheck.error) throw vpCheck.error;
+if (vpCheck.status !== 0) process.exitCode = 1;
 if (!process.exitCode) console.log(`Checked ${files.length} JavaScript, TypeScript and JSON files, module links, unused imports, diagnostic suppressions, browser shell routes, diagnostic exits, the Inspect defaults and the favicon budget.`);

@@ -190,6 +190,6 @@ export async function structuralChanges(config, options) {
 }
 function localFrame(frame) {
   if (!frame) return '';
-  const { declaration, document, ...props } = frame;
+  const { declaration: _declaration, document: _document, ...props } = frame;
   return JSON.stringify(props);
 }

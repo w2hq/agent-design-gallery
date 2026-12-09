@@ -42,7 +42,8 @@ export class BuildPool {
     if (job.done) return;
     job.done = true; job.signal.removeEventListener('abort', job.abort);
     job.perfEnd?.({ error: error?.message, frames: result?.frames?.length });
-    error ? job.reject(error) : job.resolve(result);
+    if (error) job.reject(error);
+    else job.resolve(result);
   }
   retire(slot) {
     if (slot.retired) return;
@@ -226,7 +227,7 @@ export async function createBuildStore({ config, cacheDirectory, stateDirectory 
       await writeFile(temporary, JSON.stringify(payload)); await rename(temporary, file);
       await trimDisk();
       const indexTemporary = `${indexPath}.${process.pid}.${randomUUID()}.tmp`;
-      const saved = { namespace, entries: [...entries.values()].map(({ stale, ...entry }) => entry) };
+      const saved = { namespace, entries: [...entries.values()].map(({ stale: _stale, ...entry }) => entry) };
       await writeFile(indexTemporary, JSON.stringify(saved)); await rename(indexTemporary, indexPath);
     });
     return writes;
@@ -308,7 +309,7 @@ export async function createBuildStore({ config, cacheDirectory, stateDirectory 
             cssBeforeTokens: built.cssBeforeTokens, cssAfterTokens: built.cssAfterTokens } : {}) };
         const hash = digest(JSON.stringify({ path: name, component: !name.startsWith('surfaces/'), ...payload, ...(config.overlay?{base:config.overlay.sha,baseBlob:built.baseBlob}:{}), imports: built.imports }));
         const entry = { path: name, hash, inputHash: inputHash(built.dependencyHashes,built.baseBlob), ...(config.overlay?{baseBlob:built.baseBlob}:{}), imports: built.imports, dependencies: built.dependencies, dependencyHashes: built.dependencyHashes,
-          parts: built.parts, frames: built.frames.map(({ html, ...frame }) => frame) };
+          parts: built.parts, frames: built.frames.map(({ html: _html, ...frame }) => frame) };
         if (old) unlinkEntry(old); entries.set(name, entry); link(entry); remember(hash, payload);
         touch(hash);
         await persist(hash, payload);

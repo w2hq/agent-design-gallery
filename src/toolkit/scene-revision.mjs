@@ -166,7 +166,8 @@ function revisionWorker(root, timeout, signal) {
         pending.set(id, { resolve, reject });
         child.send({ id, operation, ...fields }, error => { if (error) { pending.delete(id); reject(error); } });
       }), operation === 'close' ? Math.min(timeout, 5_000) : timeout, 'Scene worker: ' + operation, operation === 'close' ? undefined : signal);
-    } catch (error) {
+    } catch (cause) {
+      let error = cause;
       if (pending.has(id)) {
         if (operation !== 'close') {
           try { await request('close'); }

@@ -6,7 +6,7 @@ const alpha = raw => raw === undefined ? 255 : byte(Number(raw.replace('%', ''))
 
 function fastColor(input) {
   const value = input.trim().toLowerCase(); let rgba;
-  if (/^#[\da-f]{3,4}$/.test(value)) rgba = [...value.slice(1)].map(char => parseInt(char + char, 16));
+  if (/^#[\da-f]{3,4}$/.test(value)) rgba = Array.from(value.slice(1), char => parseInt(char + char, 16));
   else if (/^#(?:[\da-f]{6}|[\da-f]{8})$/.test(value)) rgba = value.slice(1).match(/../g).map(char => parseInt(char, 16));
   else if (value === 'transparent') rgba = [0, 0, 0, 0];
   else {

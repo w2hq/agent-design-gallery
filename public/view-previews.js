@@ -35,7 +35,7 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
   }
   async function flushCache() {
     while(cacheWrites||loading||queued.length) {
-      await Promise.all([...uploadPromises]);
+      await Promise.all(uploadPromises);
       await new Promise(resolve=>setTimeout(resolve,20));
     }
   }

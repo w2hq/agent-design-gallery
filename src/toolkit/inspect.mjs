@@ -128,7 +128,10 @@ export async function inspect(config, args=[], values={}, {log=console.log, open
     await index.close();
     if(JSON.stringify(sidecars)!==JSON.stringify(motionFiles(config)))throw new CliError('INSPECT_INPUT_CHANGED','Transition sidecar inventory changed during inspection.');
     await verifyInputGeneration({tracked,views:[{index,config,resolved:resolvedConfig,configInputs}],verifyConfig:true,code:'INSPECT_INPUT_CHANGED'});
-  } catch(cause){if(cause.code==='OWNER_INDEX_CHANGED')cause=new CliError('INSPECT_INPUT_CHANGED',cause.message,{cause});primary=commandFailure(cause,data,warnings);}
+  } catch (cause) {
+    const error = cause.code === 'OWNER_INDEX_CHANGED' ? new CliError('INSPECT_INPUT_CHANGED', cause.message, { cause }) : cause;
+    primary = commandFailure(error, data, warnings);
+  }
   for(const close of [()=>page?.close(),()=>browser?.close(),()=>index?.close()])try{await cleanup(close,primary);}catch(cause){primary=commandFailure(cause,data,warnings);}
   data.timings.totalMs=performance.now()-start;
   motionSummary(data,[...motionIds]);

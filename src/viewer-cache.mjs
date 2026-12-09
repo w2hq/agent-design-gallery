@@ -72,7 +72,7 @@ export async function createViewerCache(directory, {memoryBytes=32*1024*1024,dis
       await mkdir(location,{recursive:true});
       const temporary=path.join(location,'metadata.'+randomUUID()+'.tmp');
       await writeFile(temporary,text);
-      const outline=JSON.stringify({...metadata,parts:metadata.parts.map(({elements,...part})=>part)});
+      const outline=JSON.stringify({...metadata,parts:metadata.parts.map(({elements: _elements,...part})=>part)});
       const old=entries.get(key),bytes=Buffer.byteLength(text);
       const layoutBytes=outline===text ? 0 : Buffer.byteLength(outline);
       const layoutFile=path.join(location,'layout.json');

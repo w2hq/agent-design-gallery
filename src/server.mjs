@@ -84,7 +84,7 @@ export async function startServer({
   const overlayStores = new Map(), overlayHashes = new Set();
   let resettingOverlays = false;
   const knownBuilds = new Map(), legacyDependencies = new Map(), failedSources=new Set(), dirtyBuilds=new Set();
-  const describe=built=>({...built,css:undefined,frames:built.frames.map(({html,...frame})=>frame)});
+  const describe=built=>({...built,css:undefined,frames:built.frames.map(({html: _html,...frame})=>frame)});
   const clients = new Set(),
     svgCache = new Map(),
     frameCounts = new Map(),

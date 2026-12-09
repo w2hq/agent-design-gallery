@@ -1,7 +1,7 @@
 export function installInspectFacets() {
   if (globalThis.__adgInspectFacets) return;
   globalThis.__adgInspectFacets = {
-    create({ elements, paths, style, rect, origin, declarationsFor, tokens, theme, properties }) {
+    create({ paths, style, rect, origin, declarationsFor, tokens, theme, properties }) {
       const p = globalThis.__adgFramePrimitives, facts = [], runs = [], limitations = [], orderKeys=new Map();
       const customCache = new Map(), variableDeclarations = new Map(),referenceCache=new Map(),customKeys=new Map();
       const valueFacts=[],valueKeys=new Map();
@@ -97,7 +97,7 @@ export function installInspectFacets() {
       }
       function attributes(node) {
         const attrs={};
-        for(const a of node.attributes) if (/^(?:id|data-part|data-adg-id|role|aria-.+|title|lang|dir|alt|for|type|placeholder|disabled|readonly|checked|selected|required|multiple|tabindex|href|target|rel)$/.test(a.name) && !/^data:/.test(a.value))attrs[a.name]=a.value;
+        for(const a of node.attributes) if (/^(?:id|data-part|data-adg-id|role|aria-.+|title|lang|dir|alt|for|type|placeholder|disabled|readonly|checked|selected|required|multiple|tabindex|href|target|rel)$/.test(a.name) && !a.value.startsWith('data:'))attrs[a.name]=a.value;
         if(node.matches('input,textarea,select')){
           if(node.type==='password')attrs.valueRedacted=true;
           else {attrs.value=node.value; if('checked'in node)attrs.checked=node.checked;}

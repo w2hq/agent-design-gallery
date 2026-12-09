@@ -6,7 +6,7 @@ const svg = 'http://www.w3.org/2000/svg';
 const scriptTags = new Set(['script', 'iframe', 'object', 'embed']);
 const urlAttributes = new Set(['href', 'src', 'action', 'formaction', 'data', 'poster', 'background', 'codebase', 'cite', 'longdesc', 'profile', 'usemap', 'manifest']);
 const svgPaintAttributes = new Set(['fill', 'stroke', 'filter', 'clip-path', 'mask', 'marker', 'marker-start', 'marker-mid', 'marker-end', 'cursor', 'color-profile']);
-const javascript = value => /^javascript:/i.test(value.replace(/[\u0000-\u0020]/g, ''));
+const javascript = value => /^javascript:/i.test(value.replace(/[ [[\p{ASCII}&&\p{Cc}]--\x7f]]/gv, ''));
 
 // Why: WHATWG srcset parsing consumes all non-whitespace URL bytes (including commas inside data: URLs) before descriptors.
 function srcsetUrls(value) {

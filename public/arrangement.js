@@ -39,7 +39,8 @@ export function createArranger() {
           pending.delete(id);
           signal?.removeEventListener('abort', abort);
           end?.({ workerMs: result?.durationMs });
-          failure ? reject(failure) : resolve(result.placed);
+          if (failure) reject(failure);
+          else resolve(result.placed);
         } });
         signal?.addEventListener('abort', abort, { once: true });
         try {

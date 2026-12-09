@@ -55,12 +55,12 @@ export function regionAt(regions, line) {
 }
 
 export function portablePath(value, { directory = false, glob = false } = {}) {
-  if (typeof value !== 'string' || !value.trim() || /[\\:#\x00-\x1f\x7f]/.test(value) || path.posix.isAbsolute(value)) return false;
+  if (typeof value !== 'string' || !value.trim() || /[\\:#[\p{ASCII}&&\p{Cc}]]/v.test(value) || path.posix.isAbsolute(value)) return false;
   const candidate = directory && value.endsWith('/') ? value.slice(0, -1) : value;
   if (directory && !value.endsWith('/')) return false;
   if (candidate.split('/').some(segment => !segment || segment === '.' || segment === '..')) return false;
   if (!glob) return !/[?*]/.test(candidate);
-  if (/[\[\]{}()!]/.test(candidate)) return false;
+  if (/[[\]{}()!]/.test(candidate)) return false;
   return candidate.split('/').every(segment => !segment.includes('**') || segment === '**');
 }
 

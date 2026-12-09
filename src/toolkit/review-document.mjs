@@ -309,7 +309,6 @@ function mountPreviews(controls, restore) {
   let activeTheme = resolveTheme(themePreference);
   document.documentElement.dataset.theme = activeTheme;
   document.documentElement.style.colorScheme = activeTheme;
-  let activeZoom;
   const expandStyle = list => {
     let out = '';
     for (const item of list) {

@@ -157,7 +157,7 @@ export async function openProjectIndex(config, { stateDirectory = defaultStateDi
     async source(source, { tokens = false, fresh = false } = {}) {
       const built = fresh ? await materialize(source) : await getBuild(source);
       if (fresh && built.facts) return tokens ? { ...built.facts, tokenDependencies: built.proofInputs } : built.facts;
-      const inputs = fresh ? null : { source, build: built.inputHash ?? indexDigest(JSON.stringify({ ...built, frames: built.frames.map(({ document, ...frame }) => frame) })) };
+      const inputs = fresh ? null : { source, build: built.inputHash ?? indexDigest(JSON.stringify({ ...built, frames: built.frames.map(({ document: _document, ...frame }) => frame) })) };
       const facts = fresh ? sourceFacts(config, source, built) : await cached('source', inputs, () => sourceFacts(config, source, built));
       if (!tokens) return facts;
       const collect = () => {

@@ -1836,7 +1836,7 @@ async function applyManifest(data, force = false) {
   const entry = (!changedRoot || leavingOverlayView) && scopeRequest===data.scope ? scopeEntry : null;
   const groupTitle = groups[active]?.title;
 
-  const previous=manifest, results=new Array(data.assets.length), signal=refreshController?.signal;
+  const previous=manifest, results=[], signal=refreshController?.signal;
   let next=0,publishFrame=0,streamView=null,streamMoved=false,publishedCount=0,nextPublish=1;
   const streaming=first && !leavingOverlayView;
   let cachedPlacement;

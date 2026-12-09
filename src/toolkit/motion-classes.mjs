@@ -5,7 +5,7 @@ const timing = /^(?:duration|ease|delay)-.+$/;
 const disabled = /^(?:animate|transition)-none$/;
 const bare = new Set('block inline inline-block flex inline-flex grid inline-grid contents hidden table container relative absolute fixed sticky static visible invisible isolate truncate underline italic antialiased sr-only grow shrink transform rounded border shadow ring group peer'.split(' '));
 const classLike = base => bare.has(base) || effect.test(base) || timing.test(base) ||
-  /^-?[\w]+[-/][\w./-]+$/.test(base) || /^(?:[-\w]+-)?[\[(].+[\])]$/.test(base);
+  /^-?[\w]+[-/][\w./-]+$/.test(base) || /^(?:[-\w]+-)?[[(].+[\])]$/.test(base);
 
 function* candidates(text) {
   let start = 0, depth = 0;

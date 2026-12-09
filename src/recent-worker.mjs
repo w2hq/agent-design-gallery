@@ -116,7 +116,7 @@ async function recentHistory({
           result = { rows: [], complete: false, failures: [{ message: error.message }] };
         }
       }
-      const { dependencies, ...projection } = result;
+      const { dependencies: _dependencies, ...projection } = result;
       Object.assign(period, projection, { cached });
     }
     const latest = await visitRevision(root);

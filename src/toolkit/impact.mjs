@@ -425,10 +425,11 @@ export async function impact(config, values, { log = console.log, openIndex = op
       await consume({ views, rows, assessments, inputs, data, motionIds:new Set(motion.map(r=>r.id)) });
     }
   } catch (cause) {
-    if (inputs && (verifyAfterConsume || !consumed)) { try { await timed('generationMs', verifyGeneration); } catch (changed) { cause = changed; } }
-    if (cause.code === 'OWNER_INDEX_CHANGED') cause = new CliError('IMPACT_INPUT_CHANGED', cause.message, { cause });
-    if (inputs) { cause.message = inputs.translate(cause.message); if (cause.context) cause.context = inputs.translate(cause.context); }
-    primary = data ? commandFailure(cause, data, warnings) : cause;
+    let error = cause;
+    if (inputs && (verifyAfterConsume || !consumed)) { try { await timed('generationMs', verifyGeneration); } catch (changed) { error = changed; } }
+    if (error.code === 'OWNER_INDEX_CHANGED') error = new CliError('IMPACT_INPUT_CHANGED', error.message, { cause: error });
+    if (inputs) { error.message = inputs.translate(error.message); if (error.context) error.context = inputs.translate(error.context); }
+    primary = data ? commandFailure(error, data, warnings) : error;
   } finally {
     for (const view of [...views].reverse()) {
       try { await cleanup(() => view.index.close(), primary); } catch (cause) { primary = data ? commandFailure(cause, data, warnings) : cause; }
@@ -439,9 +440,9 @@ export async function impact(config, values, { log = console.log, openIndex = op
         data.coverage.proofComplete = !!inputs && !data.failures.length;
       }
       catch (cause) {
-        if (cause.code === 'OWNER_INDEX_CHANGED') cause = new CliError('IMPACT_INPUT_CHANGED', cause.message, { cause });
-        if (inputs) cause.message = inputs.translate(cause.message);
-        primary = data ? commandFailure(cause, data, warnings) : cause;
+        const error = cause.code === 'OWNER_INDEX_CHANGED' ? new CliError('IMPACT_INPUT_CHANGED', cause.message, { cause }) : cause;
+        if (inputs) error.message = inputs.translate(error.message);
+        primary = data ? commandFailure(error, data, warnings) : error;
       }
     }
     try { await cleanup(() => inputs?.close(), primary); } catch (cause) { primary = data ? commandFailure(cause, data, warnings) : cause; }

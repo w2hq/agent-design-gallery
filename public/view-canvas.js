@@ -121,7 +121,8 @@ export function createCanvasPainter(canvas, background) {
   return {
     draw, drawBackground,
     clear() {
-      canvas.width = canvas.width;
+      const { width } = canvas;
+      canvas.width = width;
       drawingDirty = true;
     },
     invalidate() { drawingDirty = true; },

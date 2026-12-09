@@ -4,7 +4,7 @@ export { installFramePrimitives };
 export function collectOwnerObservation({ tokens, theme, rich = false, properties = [], serialized = false }) {
   const frame = document.querySelector('[data-adg-frame]'), root = frame?.firstElementChild;
   if (!root || frame.children.length !== 1) throw Error('Ownership observation requires exactly one frame root.');
-  const { inventory, relativeBox, variables, selectors, reads, identityNode, styleRules, textRects } = globalThis.__adgFramePrimitives;
+  const { inventory, relativeBox, variables, reads, identityNode, styleRules, textRects } = globalThis.__adgFramePrimitives;
   const origin = frame.getBoundingClientRect(), {elements,paths,neutralCandidates}=inventory(root), identities=[];
   const tokenNames = new Set(tokens.map(token => token.name));
   const definitions = new Map(tokens.map(token => [token.name, token.values.find(value => value.theme === theme).declaration]));
@@ -47,7 +47,7 @@ export function collectOwnerObservation({ tokens, theme, rich = false, propertie
     if (!pseudo) for (const property of node.style) result.push({ property, declaration: node.style.getPropertyValue(property) });
     declarations.set(key, result); return result;
   }
-  const details = rich ? globalThis.__adgInspectFacets.create({elements,paths,style,rect,origin,declarationsFor,tokens,theme,properties}) : null;
+  const details = rich ? globalThis.__adgInspectFacets.create({paths,style,rect,origin,declarationsFor,tokens,theme,properties}) : null;
   const inherited = /^(?:color|font(?:-.+)?|line-height|letter-spacing|word-spacing|text-align|text-indent|text-transform|visibility|cursor|fill|stroke(?:-.+)?)$/;
   const nodes = [], references = [], paints = [], texts = [], groups = [];
   const normalize = value => value.normalize('NFC').replace(/\p{White_Space}+/gu, ' ').trim();

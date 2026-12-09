@@ -97,10 +97,10 @@ async function readLoading() {
     const absolute=data.timeOrigin+entry.startMs;
     const matches=requestRecords.filter(request=>request.url()===entry.url&&request.timing().startTime>0);
     matches.sort((a,b)=>Math.abs(a.timing().startTime-absolute)-Math.abs(b.timing().startTime-absolute));
-    const {url,...resource}=entry;
+    const {url: _url,...resource}=entry;
     return {...resource,method:matches[0]?.method()??'GET'};
   });
-  const {resources:unused,timeOrigin,...loading}=data;
+  const {resources: _resources,timeOrigin: _timeOrigin,...loading}=data;
   return {...loading,
     requests:resources.filter(e=>e.method==='GET'&&/\/(?:asset|preview)\//.test(e.path)).map(e=>({...e,kind:e.path.includes('/asset/')?'source':'preview'})),
     dataRequests:resources.filter(e=>e.method==='GET'&&/\/(?:asset|preview|metadata)\/|\/(?:manifest|relationships)$/.test(e.path)),

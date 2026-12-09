@@ -18,7 +18,7 @@ export async function captureScenes(config, ids, options = {}) {
   const themes = resolveThemes(options.theme ?? 'both');
   const output = path.resolve(config.root, options['out-dir'] ?? path.join(config.output, 'scenes'));
   const jobs = scenes.flatMap(scene => themes.map(theme => ({ scene, theme })));
-  const results = new Array(jobs.length), cleanupErrors = [], failures = [];
+  const results = [], cleanupErrors = [], failures = [];
   const controller = new AbortController();
   let next = 0, capture, closing, cancelledBy;
   const timeout = 30_000;

@@ -52,7 +52,7 @@ const parameterKeys = new Set(['duration', 'delay', 'minDuration', 'maxDuration'
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const idPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const tokenPattern = /^--[\w-]+$/;
-const portable = value => typeof value === 'string' && value.split('/').every(part => part && part !== '.' && part !== '..' && !/[\\:\x00-\x1f]/.test(part));
+const portable = value => typeof value === 'string' && value.split('/').every(part => part && part !== '.' && part !== '..' && !/[\\:[[\p{ASCII}&&\p{Cc}]--\x7f]]/v.test(part));
 const locator = ref => object(ref) && portable(ref.file) &&
   typeof ref.match === 'string' && /^(?:css|keyframes|motion|style|attribute|web|call|vue|tailwind):.+$/.test(ref.match) &&
   (ref.within === undefined || (typeof ref.within === 'string' && ref.within.trim()));

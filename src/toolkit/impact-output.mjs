@@ -10,7 +10,7 @@ function record(row, explain) {
 function identity(row) {
   const { proof, reasons, ...rest } = row;
   return { ...rest, ...(proof ? { proof: Object.fromEntries(Object.entries(proof).filter(([key]) => key !== 'projection')) } : {}),
-    ...(reasons ? { reasons: reasons.map(({ witness, ...reason }) => reason) } : {}) };
+    ...(reasons ? { reasons: reasons.map(({ witness: _witness, ...reason }) => reason) } : {}) };
 }
 
 function addCounts(target, next) {

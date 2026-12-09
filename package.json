@@ -29,6 +29,9 @@
     "start": "node src/cli.mjs",
     "benchmark": "node tooling/benchmark.mjs",
     "compare": "node tooling/compare.mjs",
+    "fmt": "vp fmt",
+    "lint": "vp lint",
+    "check:vp": "vp check",
     "check": "node tooling/check.mjs",
     "build": "node tooling/package.mjs",
     "prepack": "npm run build"
@@ -53,5 +56,8 @@
   },
   "optionalDependencies": {
     "@astrojs/compiler-rs": "0.5.2"
+  },
+  "devDependencies": {
+    "vite-plus": "1.10.0"
   }
 }

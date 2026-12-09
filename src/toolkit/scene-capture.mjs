@@ -152,7 +152,9 @@ async function run(batch, provider, scene, theme) {
     const detail = signal.aborted || error.name === 'TimeoutError' ? 'Timed out.' : String(error.message ?? error).split('\n')[0];
     throw new Error('Scene ' + scene.id + ' (' + stage + '): ' + detail, { cause: error });
   } finally {
-    if (context) try { await abortable(() => context.close(), AbortSignal.timeout(5000)); }
-    catch (error) { batch.cleanupFailures.push(error); throw error; }
+    if (context) await abortable(() => context.close(), AbortSignal.timeout(5000)).catch(error => {
+      batch.cleanupFailures.push(error);
+      throw error;
+    });
   }
 }

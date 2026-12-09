@@ -759,8 +759,10 @@ export async function render(config, args = [], options = {}, log = console.log,
           failures.push({ index, failure });
           throw failure;
         } finally {
-          if (page) try { await cleanup(() => page.close(), failure); }
-          catch (cause) { failures.push({ index, failure: commandFailure(cause, data, warnings) }); throw cause; }
+          if (page) await cleanup(() => page.close(), failure).catch(cause => {
+            failures.push({ index, failure: commandFailure(cause, data, warnings) });
+            throw cause;
+          });
         }
       }
     }));

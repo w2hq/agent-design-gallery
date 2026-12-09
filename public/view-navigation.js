@@ -166,7 +166,11 @@ export function renderNavigation(
       const section=document.createElement('section'), row=document.createElement('div'), toggle=document.createElement('button'), button=document.createElement('button');
       row.className=scoped?'group-row scope-row':'group-row'; toggle.innerHTML=icon(expanded.has(i)?'chevron-down':'chevron-right',12);
       toggle.setAttribute('aria-label',`Toggle ${g.title}`);toggle.setAttribute('aria-expanded',String(expanded.has(i)));toggle.dataset.navkey=`toggle:${g.title}`;
-      toggle.onclick=()=>{expanded.has(i)?expanded.delete(i):expanded.add(i);renderNav()};
+      toggle.onclick = () => {
+        if (expanded.has(i)) expanded.delete(i);
+        else expanded.add(i);
+        renderNav();
+      };
       button.className='group-name';button.dataset.navkey=`group:${g.title}`;
       const title=document.createElement('span'), count=document.createElement('span'); title.textContent=g.title;count.textContent=g.assets.length;count.className='count';button.append(title,count);
       button.onclick=()=>focusGroup(i);

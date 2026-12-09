@@ -27,7 +27,7 @@ parentPort.on('message', async ({ id, config, name, type }) => {
     const snapshot = new Map();
     const build = async browser => config.overlay && name.endsWith('.mmd') ? (await import('./arch-overlay.mjs')).buildOverlay(config,path.join(config.root,name),{base:config.overlay,browser,snapshot}) : buildSource(config, path.join(name.endsWith('.mmd')?config.root:config.design, name), { write: false, snapshot, browser, allowLegacy: config.allowLegacy ?? true });
     const built = await (name.endsWith('.mmd') ? archBrowser.run(build) : build());
-    const frames = JSON.parse(JSON.stringify(built.frames.map(({ document, ...frame }) => frame))); 
+    const frames = JSON.parse(JSON.stringify(built.frames.map(({ document: _document, ...frame }) => frame)));
     if (origins) built.frames.forEach((frame,i) => {
       const origin = origins.get(frame);
       if (origin) frames[i].declaration = {source:path.relative(config.root,path.resolve(origin.fileName)), line:origin.lineNumber,column:origin.columnNumber};

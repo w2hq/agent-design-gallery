@@ -21,5 +21,5 @@ export function sourceFacts(config, source, built) {
   return { source, parts: built.parts ?? [],
     imports: built.imports.map(designPath),
     dependencies: built.dependencies.map(file => path.isAbsolute(file) ? projectPath(file) : designPath(file)),
-    frames: built.frames.map(({ html, document, ...frame }) => ({ ...frame, parts: frameOwners(html).map(owner => ({ source: designPath(owner.source), part: owner.export })) })) };
+    frames: built.frames.map(({ html, document: _document, ...frame }) => ({ ...frame, parts: frameOwners(html).map(owner => ({ source: designPath(owner.source), part: owner.export })) })) };
 }

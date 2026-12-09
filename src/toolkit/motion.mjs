@@ -56,7 +56,7 @@ function validateShape(e, issue, { patternBacked } = {}) {
   if (!edgeId(e.id)) issue('MOTION_SCHEMA', '/id', 'Use a project-unique kebab-case ID.');
   for (const side of ['from', 'to'])
     if (!frameRef(e[side])) issue('MOTION_SCHEMA', '/' + side, 'Expected an exact project-relative TSX source and frame.');
-  if (e.label !== undefined && (!text(e.label) || /[\r\n\x00-\x1f]|<\/?[a-z][^>]*>/i.test(e.label)))
+  if (e.label !== undefined && (!text(e.label) || /[[\p{ASCII}&&\p{Cc}]--\x7f]/v.test(e.label) || /<\/?[a-z][^>]*>/i.test(e.label)))
     issue('MOTION_SCHEMA', '/label', 'Use a nonempty plain-text action name.');
   const t = e.trigger;
   if (

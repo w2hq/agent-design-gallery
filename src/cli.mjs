@@ -483,7 +483,7 @@ async function main(args = process.argv.slice(2), cwd = process.cwd(), {
     }
   } catch (error) {
     code = output.failure(error, {
-      ...(parsed ?? {}), command,
+      ...parsed, command,
       ...(parsed?.values['state-dir'] ? { stateDirectory: path.resolve(cwd, parsed.values['state-dir']) } : {}),
     });
   }
