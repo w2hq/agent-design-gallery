@@ -1,10 +1,8 @@
 import { createHash } from 'node:crypto';
 import { restoreSpecimenAttributes } from './review-specimens.mjs';
 import { renderCaptureExemptions } from './capture-exemptions.mjs';
+import { controlStyles, escape, exportStatus, icons, pngButtons, reviewScript, themeButton, zoomDialog } from './review-controls.mjs';
 
-const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-})[char]);
 const label = ({ source, frame }) => `${source.replace(/^design\//, '').replace(/\.tsx$/, '')}#${frame}`;
 const key = ({ source, frame }) => JSON.stringify([source, frame]);
 const short = revision => revision?.slice(0, 10) ?? '—';
@@ -18,15 +16,6 @@ const commitSummary = (counts, failures = 0) => [
   counts.moved && `${counts.moved} moved`,
   failures && `${failures} ${failures === 1 ? 'failure' : 'failures'}`,
 ].filter(Boolean).join(' · ') || 'No design changes';
-const icons = {
-  expand: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4"/></svg>',
-  external: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>',
-  close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>',
-  monitor: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
-  sun: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
-  moon: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>',
-  check: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
-};
 const themeMeta = {
   system: { icon: icons.monitor, label: 'System' },
   light: { icon: icons.sun, label: 'Light' },
@@ -54,8 +43,8 @@ function changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed
     return names.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(names)}` : '';
   };
   const sections = [
-    { id: 'added', title: 'Added', count: counts.added, html: () => added.map(card => cardHtml(card, null, theme, itemHeading)).join('') + unpreviewedNames(frame => frame.status === 'added') },
-    { id: 'direct', title: 'Direct changes', count: counts.direct, html: () => direct.map(card => cardHtml(card, null, theme, itemHeading)).join('') + unpreviewedNames(frame => frame.status === 'changed' && frame.change?.kind !== 'inherited') },
+    { id: 'added', title: 'Added', count: counts.added, html: () => variantSetsHtml(added, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'added') },
+    { id: 'direct', title: 'Direct changes', count: counts.direct, html: () => variantSetsHtml(direct, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'changed' && frame.change?.kind !== 'inherited') },
     { id: 'inherited', title: 'Inherited changes', count: counts.inherited, html: () => groups.map((group, index) => inheritedHtml(group, groupOffset + index, byKey, theme, itemHeading)).join('') },
     { id: 'removed', title: 'Removed', count: counts.removed, html: () => namesHtml(removed.map(frame => originHtml(frame.origin))) },
     { id: 'moved', title: 'Moved', count: counts.moved, html: () => namesHtml(moved.map(({ before, after }) =>
@@ -125,7 +114,7 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
     ? (counts.selected
       ? `<section id="selected" data-section="selected" aria-labelledby="heading-selected">
         <header class="section-head"><h2 id="heading-selected">${escape(selection.label)}</h2><span>${countLabel(counts.selected)}</span></header>
-        <div class="section-body">${cards.map(card => cardHtml(card, null, theme, 'h3')).join('')}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
+        <div class="section-body">${variantSetsHtml(cards, theme, 'h3')}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
       </section>`
       : '<p>No matching frames.</p>')
     : '';
@@ -147,7 +136,7 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
           return `<li><code>${escape(short(commit.sha))}</code><strong>${escape(commit.subject || short(commit.sha))}</strong><span class="commit-author">${escape([commit.author, dateText].filter(Boolean).join(' · '))}</span></li>`;
         }).join('')}</ul>
       </section>` : ''}` : '';
-  const script = `(${mountPreviews.toString()})(${restoreSpecimenAttributes.toString()});`;
+  const script = reviewScript(mountPreviews, restoreSpecimenAttributes);
   const hash = createHash('sha256').update(script).digest('base64');
   const framed = cards.some(card => card.before?.framed || card.after?.framed);
   const framesPolicy = framed ? 'frame-src about:; ' : '';
@@ -161,7 +150,8 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; ${framesPolicy}base-uri 'none'; form-action 'none'">
   <title>${escape(title)} · Design review</title>
-  <style>${cssText(properties.join('\n'))}${documentStyles}</style>
+  <style id="review-properties">${cssText(properties.join('\n'))}</style>
+  <style>${controlStyles}${documentStyles}</style>
 </head>
 <body>
   <header id="top" class="masthead">
@@ -170,6 +160,11 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
       <div class="revisions" aria-label="Compared revisions">
         ${mastheadRevisions(report, activeCommits)}
       </div>
+      <div class="masthead-actions">
+      <div class="view-choices" role="group" aria-label="Frame view" data-frame-views hidden>
+        <button type="button" class="review-choice" data-frame-view="grouped" aria-pressed="true">Grouped</button>
+        <button type="button" class="review-choice" data-frame-view="all" aria-pressed="false">All frames</button>
+      </div>
       <div class="theme-toggle" data-theme-toggle>
         <button type="button" class="theme-trigger" popovertarget="review-theme-menu" aria-label="Theme: ${initialMeta.label}" aria-expanded="false" aria-haspopup="menu" title="Theme: ${initialMeta.label}" data-theme-trigger>${initialMeta.icon}</button>
         <div id="review-theme-menu" class="theme-menu" popover role="menu" aria-label="Preview theme" data-theme-menu>
@@ -177,6 +172,7 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
           <button type="button" role="menuitemradio" data-theme-choice="light" aria-checked="${initialPreference === 'light'}">${icons.sun}<span>Light</span><span class="theme-check">${icons.check}</span></button>
           <button type="button" role="menuitemradio" data-theme-choice="dark" aria-checked="${initialPreference === 'dark'}">${icons.moon}<span>Dark</span><span class="theme-check">${icons.check}</span></button>
         </div>
+      </div>
       </div>
     </div>
   </header>
@@ -188,21 +184,8 @@ export function reviewDocument(report, { properties, styleChunks, styles, templa
       ${selection ? `${selectionMarkup}${renderCaptureExemptions(bottomExemptions)}` : commits ? `${commitsMarkup}${renderCaptureExemptions(report.captureExemptions)}` : `${sectionsMarkup}${sectionsMarkup ? '' : '<p>No changed frames.</p>'}${renderCaptureExemptions(report.captureExemptions)}`}
     </main>
   </div>
-  <dialog id="frame-zoom" aria-labelledby="zoom-title">
-    <header class="zoom-header">
-      <div id="zoom-title"></div>
-      <div class="zoom-actions" aria-label="Zoom controls">
-        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-        <output id="zoom-scale"></output>
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <button type="button" data-zoom="fit">Fit</button>
-        <button type="button" data-zoom="actual">100%</button>
-        <button type="button" data-zoom="close" aria-label="Close enlarged frame">${icons.close}</button>
-      </div>
-    </header>
-    <div class="zoom-modes" role="group" aria-label="Frame comparison" id="zoom-modes"></div>
-    <div class="zoom-panes" id="zoom-panes"></div>
-  </dialog>
+  ${zoomDialog(theme)}
+  ${exportStatus}
   <script id="review-data" type="application/json">${metadata}</script>
   <script id="review-styles" type="application/json">${stylesPayload}</script>
   ${templates.join('\n')}
@@ -216,7 +199,49 @@ function namesHtml(items) {
   return `<ul class="names">${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
 }
 
-function cardHtml(card, role, theme, headingTag = 'h3') {
+function variantLabels(cards) {
+  const full = cards.map(card => card.variant ?? (card.origin.frame.trim() || card.frame));
+  const names = cards.map(card => (card.origin.frame.trim() || card.frame).split(/\s+/));
+  let prefix = 0;
+  while (names.every(parts => prefix < parts.length - 1 && parts[prefix].toLowerCase() === names[0][prefix].toLowerCase())) prefix++;
+  const trimmed = names.map((parts, index) => {
+    const name = parts.slice(prefix).join(' ');
+    return cards[index].variant ?? (name.charAt(0).toUpperCase() + name.slice(1));
+  });
+  return new Set(trimmed.map(name => name.toLowerCase())).size === cards.length ? trimmed : full;
+}
+
+function variantSetsHtml(cards, theme, headingTag) {
+  const sets = new Map();
+  for (const card of cards) {
+    const id = card.group ? 'group:' + card.group : 'source:' + card.source;
+    if (!sets.has(id)) sets.set(id, []);
+    sets.get(id).push(card);
+  }
+  return [...sets.values()].map(members => {
+    if (members.length === 1) return cardHtml(members[0], null, theme, headingTag);
+    const first = members[0], title = first.group ?? first.origin.title;
+    const labels = variantLabels(members);
+    const pills = members.map((card, index) => {
+      const status = card.proposed ? 'Proposed' : card.expressive ? 'Signature moment'
+        : { added: 'Added', changed: 'Changed', selected: 'Selected' }[card.status];
+      return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
+        <span class="variant-status" data-variant-status="${status.toLowerCase()}" aria-label="${status}"></span>${escape(labels[index])}</button>`;
+    }).join('');
+    return `<div class="variant-set" data-variant-set data-active="${first.index}" data-expanded="false">
+      <div class="variant-bar">
+        <div class="variant-head">
+          <div class="variant-heading"><strong>${escape(title)}</strong><span>${members.length} variants</span></div>
+          <button type="button" class="review-choice" data-expand-variants aria-expanded="false" aria-controls="variants-${first.index}">Expand</button>
+        </div>
+        <div class="variant-pills" role="toolbar" aria-label="${escape(title)} variants">${pills}</div>
+      </div>
+      <div class="variant-grid" id="variants-${first.index}">${members.map((card, index) => cardHtml(card, null, theme, headingTag, index !== 0)).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function cardHtml(card, role, theme, headingTag = 'h3', hidden = false) {
   const id = `review-${card.index}`;
   const single = card.status === 'added' || card.status === 'selected';
   const panes = single ? ['after'] : ['before', 'after', ...(card.difference ? ['difference'] : [])];
@@ -226,7 +251,7 @@ function cardHtml(card, role, theme, headingTag = 'h3') {
     card.note ? `<p>${escape(card.note)}</p>` : '',
   ].filter(Boolean);
   return `<article class="frame-card" id="${id}" data-card="${card.index}" data-status="${card.status}"
-    data-source="${escape(card.source)}" data-frame="${escape(card.frame)}" ${role ? `data-role="${role.toLowerCase()}"` : ''} aria-labelledby="${id}-title">
+    data-source="${escape(card.source)}" data-frame="${escape(card.frame)}" ${role ? `data-role="${role.toLowerCase()}"` : ''} aria-labelledby="${id}-title" ${hidden ? 'hidden' : ''}>
     <header class="card-head">
       <${headingTag} id="${id}-title">${originHtml(card.origin)}</${headingTag}>
       <div class="card-meta">${role ? `<span class="role-label">${role}</span>` : ''}
@@ -234,6 +259,7 @@ function cardHtml(card, role, theme, headingTag = 'h3') {
         ${card.proposed ? `<span class="role-label">Proposed · ${escape(card.proposed)}</span>` : ''}
         ${card.exemptReason ? '<span class="role-label role-exempt">Exempt</span>' : ''}
         ${card.expressive ? `<span class="role-label">Signature moment · ${escape(card.expressive)}</span>` : ''}
+        ${themeButton(theme)}${pngButtons()}
         <button type="button" class="enlarge" data-enlarge="${single ? 'after' : 'compare'}" aria-label="${enlargeLabel}" title="${enlargeLabel}">${icons.expand}</button>
       </div>
     </header>
@@ -242,7 +268,7 @@ function cardHtml(card, role, theme, headingTag = 'h3') {
         <span>${side[0].toUpperCase() + side.slice(1)}</span>
         ${side === 'before' && card.previousOrigin ? `<small>${escape(card.previousOrigin.title)} · ${escape(card.previousOrigin.frame)}</small>` : ''}
         ${side === 'difference' ? `<span class="diff-meta">${card.differentPixels ? `<small>${card.differentPixels.toLocaleString('en-US')} px changed</small>` : ''}<small class="diff-theme-note" data-diff-theme-note hidden>${theme === 'dark' ? 'Dark' : 'Light'} diff</small></span>` : ''}
-      </figcaption>`}<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${icons.expand}</button>` : '<span class="absent">Absent at base</span>'}</div></figure>`).join('')}
+      </figcaption>`}<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${icons.expand}</button><div class="pane-actions">${pngButtons()}</div>` : '<span class="absent">Absent at base</span>'}</div></figure>`).join('')}
     </div>
     ${noteParts.length ? `<div class="card-note">${noteParts.join('')}</div>` : ''}
   </article>`;
@@ -261,7 +287,7 @@ function inheritedHtml(group, index, byKey, theme, headingTag = 'h3') {
   </section>`;
 }
 
-function mountPreviews(restore) {
+function mountPreviews(controls, restore) {
   const { cards: data, attributes } = JSON.parse(document.getElementById('review-data').textContent);
   const { chunks: styleChunks, specs: styleSpecs } = JSON.parse(document.getElementById('review-styles').textContent);
   const cards = [...document.querySelectorAll('[data-card]')];
@@ -269,12 +295,12 @@ function mountPreviews(restore) {
   const sheetCache = new Map();
   const frameReady = new WeakMap();
   const pending = new Set();
-  const zoom = document.getElementById('frame-zoom');
-  const modes = document.getElementById('zoom-modes');
-  const zoomPanes = document.getElementById('zoom-panes');
-  const zoomTitle = document.getElementById('zoom-title');
-  const zoomScale = document.getElementById('zoom-scale');
-  const zoomNames = { compare: 'Compare', before: 'Before', after: 'After', difference: 'Difference' };
+  const { zoom, openZoom, replaceZoom, updateThemeButton, opposite, embeddedPng, exportPng } = controls;
+  const properties = document.getElementById('review-properties').textContent;
+  const sets = [...document.querySelectorAll('[data-variant-set]')];
+  const byIndex = new Map(cards.map(card => [card.dataset.card, card]));
+  const effectiveTheme = card => card.dataset.cardTheme || activeTheme;
+  let zoomCard;
   const initialTheme = document.documentElement.dataset.initialTheme || document.documentElement.dataset.theme;
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   let themePreference = ['system', 'light', 'dark'].includes(document.documentElement.dataset.themePreference)
@@ -310,7 +336,7 @@ function mountPreviews(restore) {
     }
     return sheetCache.get(cacheKey);
   };
-  function framedSpecimen(host, preview, body) {
+  function framedSpecimen(host, preview, body, theme) {
     // Why: Chromium scopes @font-face to the document rather than Shadow DOM, so isolate conflicting revisions in iframes.
     for (const link of body.content.querySelectorAll('link[data-review-style]')) {
       const style = document.createElement('style');
@@ -326,16 +352,19 @@ function mountPreviews(restore) {
     frameReady.set(host, new Promise(resolve => host.addEventListener('load', resolve, { once: true })).then(async () => {
       const doc = host.contentDocument;
       if (doc) {
-        doc.documentElement.dataset.theme = activeTheme;
-        await Promise.allSettled([doc.fonts.ready, ...[...doc.images].map(image => image.decode())]);
+        doc.documentElement.dataset.theme = host.dataset.specimenTheme;
+        const images = [...doc.images];
+        for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+        await Promise.allSettled([doc.fonts.ready, ...images.map(image => image.decode())]);
       }
     }));
     const policy = "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";
-    host.srcdoc = `<!doctype html><html data-theme="${activeTheme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${escapeStyle(styleText(preview.style))}</style></head><body>${body.innerHTML}</body></html>`;
+    host.srcdoc = `<!doctype html><html data-theme="${theme}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><style>${escapeStyle(styleText(preview.style))}</style></head><body>${body.innerHTML}</body></html>`;
   }
-  function specimen(preview) {
+  function specimen(preview, theme) {
     const host = document.createElement(preview.framed ? 'iframe' : 'div');
     host.className = 'specimen';
+    host.dataset.specimenTheme = theme;
     const width = Math.ceil(preview.width), height = Math.ceil(preview.height);
     host.style.width = width + 'px';
     host.style.height = height + 'px';
@@ -343,7 +372,7 @@ function mountPreviews(restore) {
     if (preview.framed) {
       const clone = body.cloneNode(true);
       restore(clone.content, attributes);
-      framedSpecimen(host, preview, clone);
+      framedSpecimen(host, preview, clone, theme);
       return host;
     }
     for (const [unit, value] of Object.entries({ vw: width, vh: height, vmin: Math.min(width, height), vmax: Math.max(width, height) })) {
@@ -353,16 +382,16 @@ function mountPreviews(restore) {
     root.adoptedStyleSheets = [getSheet(preview.style, true), ...(preview.extraStyles ?? []).map(i => getSheet(i))];
     const fragment = restore(body.content.cloneNode(true), attributes);
     const reviewDoc = fragment.querySelector('review-document');
-    if (reviewDoc) reviewDoc.dataset.theme = activeTheme;
+    if (reviewDoc) reviewDoc.dataset.theme = theme;
     root.append(fragment);
     return host;
   }
 
-  function makePlane(index, side) {
+  function makePlane(index, side, theme) {
     const plane = document.createElement('div');
     plane.className = 'plane';
     if (side === 'difference') plane.append(document.getElementById('difference-' + index).content.cloneNode(true));
-    else plane.append(specimen(data[index][side]));
+    else plane.append(specimen(data[index][side], theme));
     return plane;
   }
 
@@ -393,7 +422,7 @@ function mountPreviews(restore) {
     for (const pane of card.querySelectorAll('[data-side]')) {
       const side = pane.dataset.side;
       if (!preview[side]) continue;
-      const plane = makePlane(index, side);
+      const plane = makePlane(index, side, effectiveTheme(card));
       if (frameReady.has(plane.firstElementChild)) decodes.push(frameReady.get(plane.firstElementChild));
       const images = plane.firstElementChild.shadowRoot?.querySelectorAll('img') ?? plane.querySelectorAll('img');
       decodes.push(...[...images].map(image => image.decode()));
@@ -483,108 +512,192 @@ function mountPreviews(restore) {
     });
   }
 
-  function fitZoom() {
-    if (!zoom.open || !activeZoom) return;
-    const preview = data[activeZoom.index];
-    const { width, height } = sizesFor(preview, activeZoom.mode);
-    const stages = [...zoomPanes.querySelectorAll('.zoom-stage')];
-    const fit = Math.max(.02, Math.min(2, ...stages.flatMap(stage => [(stage.clientWidth - 18) / width, (stage.clientHeight - 18) / height])));
-    const scale = activeZoom.scale ?? fit;
-    activeZoom.shown = scale;
-    zoomScale.value = Math.round(scale * 100) + '%';
-    zoomPanes.style.setProperty('--preview-scale', scale);
-    zoomPanes.style.setProperty('--plane-width', Math.ceil(width * scale) + 'px');
-    zoomPanes.style.setProperty('--plane-height', Math.ceil(height * scale) + 'px');
+  function applyCardTheme(card) {
+    const theme = effectiveTheme(card);
+    updateThemeButton(card.querySelector('[data-card-theme-toggle]'), theme);
+    for (const host of card.querySelectorAll('.specimen')) {
+      host.dataset.specimenTheme = theme;
+      const doc = host.shadowRoot?.querySelector('review-document') ?? host.contentDocument?.documentElement;
+      if (doc) doc.dataset.theme = theme;
+    }
+    for (const note of card.querySelectorAll('[data-diff-theme-note]')) note.hidden = theme === initialTheme;
   }
 
-  function showMode(mode) {
-    activeZoom.mode = mode;
-    activeZoom.scale = null;
-    for (const button of modes.children) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-    const sides = mode === 'compare' ? activeZoom.sides : [mode];
-    zoomPanes.style.setProperty('--zoom-panes', sides.length);
-    zoomPanes.replaceChildren(...sides.map(side => {
-      const pane = document.createElement('figure');
-      pane.dataset.side = side;
-      const caption = document.createElement('figcaption');
-      const title = document.createElement('span');
-      title.textContent = zoomNames[side];
-      caption.append(title);
-      if (side === 'difference') {
-        const note = document.createElement('small');
-        note.className = 'diff-theme-note';
-        note.dataset.diffThemeNote = '';
-        note.textContent = (initialTheme === 'dark' ? 'Dark' : 'Light') + ' diff';
-        note.hidden = activeTheme === initialTheme;
-        caption.append(note);
-      }
-      const stage = document.createElement('div'), surface = document.createElement('div');
-      stage.className = 'zoom-stage';
-      surface.className = 'zoom-surface';
-      stage.setAttribute('tabindex', '0');
-      stage.setAttribute('aria-label', zoomNames[side] + ' preview');
-      surface.append(makePlane(activeZoom.index, side));
-      stage.append(surface);
-      pane.append(caption, stage);
-      return pane;
-    }));
-    fitZoom();
+  function toggleCardTheme(card) {
+    const theme = opposite(effectiveTheme(card));
+    if (theme === activeTheme) delete card.dataset.cardTheme;
+    else card.dataset.cardTheme = theme;
+    applyCardTheme(card);
   }
 
-  function openZoom(card, control) {
-    const index = Number(card.dataset.card);
+  async function rasterize(card, side, pane, theme) {
+    if (side === 'difference') return embeddedPng(pane.querySelector('img').src);
+    const host = pane.querySelector('.specimen');
+    const preview = data[card.dataset.card][side];
+    const width = Math.ceil(preview.width), height = Math.ceil(preview.height);
+    await frameReady.get(host);
+    const live = host.shadowRoot?.querySelector('review-document') ?? host.contentDocument.documentElement;
+    const images = [...live.querySelectorAll('img')];
+    for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+    await Promise.allSettled([document.fonts.ready, live.ownerDocument.fonts.ready, ...images.map(image => image.decode())]);
+    const root = live.cloneNode(true);
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    for (const element of root.querySelectorAll('meta, script, link')) element.remove();
+    for (const image of root.querySelectorAll('img[loading]')) image.removeAttribute('loading');
+    const style = document.createElement('style');
+    const units = { vw: width, vh: height, vmin: Math.min(width, height), vmax: Math.max(width, height) };
+    for (const [unit, value] of Object.entries(units)) root.style.setProperty('--review-' + unit, value / 100 + 'px');
+    if (preview.framed) {
+      // Why: SVG owns :root in foreignObject, so framed styles must target the embedded html.
+      for (const embedded of root.querySelectorAll('style')) embedded.textContent = embedded.textContent.replace(/:root\b/g, 'html');
+      style.textContent = properties;
+      root.querySelector('head').prepend(style);
+    } else {
+      style.textContent = properties + 'review-document,review-body{display:block}review-document{min-height:100%}' +
+        [preview.style, ...(preview.extraStyles ?? [])].map(styleText).join('');
+      root.prepend(style);
+    }
+    const markup = new XMLSerializer().serializeToString(root);
+    const viewport = preview.framed ? { width, height } : { width: window.innerWidth, height: window.innerHeight };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${viewport.width}" height="${viewport.height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><foreignObject width="${width}" height="${height}">${markup}</foreignObject></svg>`;
+    const image = new Image();
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error('Could not encode PNG')), 'image/png'));
+  }
+
+  const slug = text => text.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
+  function filename(card, side, theme) {
+    const source = card.dataset.source.replace(/^design\//, '').replace(/\.tsx$/, '');
+    return [slug(source) || 'source', slug(card.dataset.frame) || 'frame', side === 'after' ? null : side, side === 'difference' ? initialTheme : theme].filter(Boolean).join('-') + '.png';
+  }
+
+  let allFrames = false;
+  function showSet(set) {
+    const expanded = allFrames || set.dataset.expanded === 'true';
+    for (const card of set.querySelectorAll('[data-card]')) card.hidden = !expanded && card.dataset.card !== set.dataset.active;
+    const toolbar = set.querySelector('.variant-pills');
+    toolbar.hidden = expanded;
+    for (const pill of toolbar.children) {
+      const active = pill.dataset.variantTarget === set.dataset.active;
+      pill.setAttribute('aria-pressed', String(active));
+      pill.tabIndex = active ? 0 : -1;
+    }
+    const toggle = set.querySelector('[data-expand-variants]');
+    toggle.hidden = allFrames;
+    toggle.textContent = expanded ? 'Collapse' : 'Expand';
+    toggle.setAttribute('aria-expanded', String(expanded));
+  }
+
+  function selectVariant(set, target) {
+    set.dataset.active = target;
+    showSet(set);
+  }
+
+  function bindPills(toolbar, select) {
+    toolbar.addEventListener('click', event => {
+      const pill = event.target.closest('[data-variant-target]');
+      if (pill) select(pill.dataset.variantTarget);
+    });
+    toolbar.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      const pills = [...toolbar.children], position = pills.indexOf(event.target);
+      if (position < 0) return;
+      event.preventDefault();
+      const next = pills[(position + (event.key === 'ArrowRight' ? 1 : -1) + pills.length) % pills.length];
+      select(next.dataset.variantTarget);
+      toolbar.querySelector(`[data-variant-target="${next.dataset.variantTarget}"]`).focus();
+    });
+  }
+
+  for (const set of sets) {
+    const toolbar = set.querySelector('.variant-pills');
+    bindPills(toolbar, target => selectVariant(set, target));
+    set.querySelector('[data-expand-variants]').addEventListener('click', () => {
+      set.dataset.expanded = String(set.dataset.expanded !== 'true');
+      showSet(set);
+    });
+    showSet(set);
+  }
+
+  const viewButtons = [...document.querySelectorAll('[data-frame-view]')];
+  document.querySelector('[data-frame-views]').hidden = !sets.length;
+  for (const button of viewButtons) button.addEventListener('click', () => {
+    allFrames = button.dataset.frameView === 'all';
+    document.documentElement.dataset.frameView = button.dataset.frameView;
+    for (const choice of viewButtons) choice.setAttribute('aria-pressed', String(choice === button));
+    for (const set of sets) showSet(set);
+  });
+
+  function revealHash() {
+    const match = location.hash.match(/^#review-(\d+)$/);
+    const card = match && byIndex.get(match[1]);
+    if (!card) return;
+    const set = card.closest('[data-variant-set]');
+    if (set) selectVariant(set, card.dataset.card);
+    card.scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('hashchange', revealHash);
+  revealHash();
+
+  function zoomView(card) {
+    const index = card.dataset.card, theme = effectiveTheme(card);
     const sides = ['before', 'after', 'difference'].filter(side => data[index][side]);
-    const allowed = sides.length > 1 ? ['compare', ...sides] : sides;
-    activeZoom = { index, sides, control };
-    zoomTitle.replaceChildren(card.querySelector('.origin').cloneNode(true));
-    modes.replaceChildren(...allowed.map(mode => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.mode = mode;
-      button.textContent = zoomNames[mode];
-      button.addEventListener('click', () => showMode(mode));
-      return button;
-    }));
-    modes.hidden = allowed.length === 1;
-    if (!zoom.open) zoom.showModal();
-    showMode(allowed.includes(control.dataset.enlarge) ? control.dataset.enlarge : allowed[0]);
-    zoom.querySelector('[data-zoom="close"]').focus();
-    document.documentElement.classList.add('zoom-open');
+    const set = card.closest('[data-variant-set]');
+    const variants = set ? [...set.querySelector('.variant-pills').children].map(pill => {
+      const copy = pill.cloneNode(true), active = copy.dataset.variantTarget === index;
+      copy.setAttribute('aria-controls', 'zoom-panes');
+      copy.setAttribute('aria-pressed', String(active));
+      copy.tabIndex = active ? 0 : -1;
+      return copy;
+    }) : [];
+    return {
+      title: card.querySelector('.origin'), trigger: card.querySelector('.card-meta [data-enlarge]'), theme, sides, variants,
+      size: side => sizesFor(data[index], side),
+      plane: side => makePlane(index, side, theme),
+      png: (side, pane) => rasterize(card, side, pane, theme),
+      filename: side => filename(card, side, theme),
+      note: side => side === 'difference' ? card.querySelector('[data-diff-theme-note]').cloneNode(true) : null,
+      toggle: () => { toggleCardTheme(card); replaceZoom(zoomView(card)); },
+      navigate: direction => {
+        const position = cards.indexOf(card);
+        changeZoomFrame(cards[(position + direction + cards.length) % cards.length]);
+      },
+    };
   }
 
-  window.addEventListener('keydown', event => {
-    if (!zoom.open || !activeZoom || cards.length < 2) return;
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    const position = cards.findIndex(item => Number(item.dataset.card) === activeZoom.index);
-    if (position < 0) return;
-    event.preventDefault();
-    const nextCard = cards[(position + (event.key === 'ArrowRight' ? 1 : -1) + cards.length) % cards.length];
-    openZoom(nextCard, activeZoom.control);
-  });
+  function changeZoomFrame(card) {
+    const set = card.closest('[data-variant-set]');
+    if (set) selectVariant(set, card.dataset.card);
+    zoomCard = card;
+    replaceZoom(zoomView(card));
+  }
 
+  const zoomVariants = zoom.querySelector('#zoom-variants');
+  bindPills(zoomVariants, target => {
+    changeZoomFrame(byIndex.get(target));
+    zoomVariants.querySelector(`[data-variant-target="${target}"]`).focus();
+  });
   for (const card of cards) card.addEventListener('click', event => {
-    const control = event.target.closest('[data-enlarge]');
-    if (control) openZoom(card, control);
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.hasAttribute('data-card-theme-toggle')) return toggleCardTheme(card);
+    if (button.dataset.enlarge) {
+      zoomCard = card;
+      return openZoom(zoomView(card), button);
+    }
+    if (!button.dataset.png) return;
+    mount(card);
+    const side = button.closest('[data-side]')?.dataset.side ?? 'after';
+    const theme = effectiveTheme(card);
+    const pane = card.querySelector(`[data-side="${side}"]`);
+    exportPng(button, () => rasterize(card, side, pane, theme), filename(card, side, theme));
   });
-  zoom.querySelector('.zoom-actions').addEventListener('click', event => {
-    const control = event.target.closest('[data-zoom]');
-    if (!control || !activeZoom) return;
-    const { zoom: action } = control.dataset;
-    if (action === 'close') { zoom.close(); return; }
-    if (action === 'fit') activeZoom.scale = null;
-    if (action === 'actual') activeZoom.scale = 1;
-    if (action === 'in') activeZoom.scale = Math.min(4, activeZoom.shown * 1.25);
-    if (action === 'out') activeZoom.scale = Math.max(.02, activeZoom.shown / 1.25);
-    fitZoom();
-  });
-  zoom.addEventListener('close', () => {
-    document.documentElement.classList.remove('zoom-open');
-    zoomPanes.replaceChildren();
-    activeZoom?.control.focus();
-    activeZoom = null;
-  });
-  const zoomSizes = new ResizeObserver(fitZoom);
-  zoomSizes.observe(zoomPanes);
   const themeTrigger = document.querySelector('[data-theme-trigger]');
   const themeMenu = document.querySelector('[data-theme-menu]');
   const themeLabels = { system: 'System', light: 'Light', dark: 'Dark' };
@@ -608,16 +721,11 @@ function mountPreviews(restore) {
         if (iconNode) themeTrigger.replaceChildren(iconNode.cloneNode(true));
       }
     }
-    for (const host of document.querySelectorAll('.specimen')) {
-      if (host.shadowRoot) {
-        const doc = host.shadowRoot.querySelector('review-document');
-        if (doc) doc.dataset.theme = activeTheme;
-      } else if (host.tagName === 'IFRAME' && host.contentDocument?.documentElement) {
-        host.contentDocument.documentElement.dataset.theme = activeTheme;
-      }
+    for (const card of cards) {
+      delete card.dataset.cardTheme;
+      applyCardTheme(card);
     }
-    const switched = activeTheme !== initialTheme;
-    for (const note of document.querySelectorAll('[data-diff-theme-note]')) note.hidden = !switched;
+    if (zoom.open) replaceZoom(zoomView(zoomCard));
   }
   applyTheme(themePreference);
   media.addEventListener('change', () => { if (themePreference === 'system') applyTheme('system'); });
@@ -661,9 +769,9 @@ function mountPreviews(restore) {
 
 const documentStyles = `
   :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light;
-    --page:#f4f5f7;--top:#fff;--panel:#fff;--group:#eef0f3;--well:#edf0f4;--line:#d8dde5;--ink:#171d27;--muted:#596679;
+    --page:#f4f5f7;--top:#fff;--panel:#fff;--group:#eef0f3;--light-well:#edf0f4;--dark-well:#101319;--well:var(--light-well);--line:#d8dde5;--ink:#171d27;--muted:#596679;
     --accent:#284b9e;--nav-tint:#e7edf9;--positive:#266844;--warning:#a16207;--danger:#c2453b;}
-  :root[data-theme="dark"]{color-scheme:dark;--page:#11141a;--top:#181c24;--panel:#1b2029;--group:#151a22;--well:#101319;
+  :root[data-theme="dark"]{color-scheme:dark;--page:#11141a;--top:#181c24;--panel:#1b2029;--group:#151a22;--well:var(--dark-well);
     --line:#313a49;--ink:#eff3f9;--muted:#a5b0c2;--accent:#afc4ff;--nav-tint:#232e47;--positive:#8ed2ab;--warning:#f2cc60;--danger:#f08b80;}
   *,*::before,*::after{box-sizing:border-box}
   body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.5}
@@ -695,6 +803,31 @@ const documentStyles = `
   .layout{padding-block:21px 72px}
   main{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:42px}
   [data-section],.commit-group,.frame-card{scroll-margin-top:24px}
+  .masthead-actions,.view-choices{display:flex;align-items:center;gap:6px}
+  .masthead-actions{gap:12px}
+  .variant-set{display:grid;gap:1px;min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);align-content:start}
+  .variant-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 10px;background:var(--group);border-radius:10px 10px 0 0}
+  .variant-head,.variant-heading{display:flex;align-items:center;gap:8px;min-width:0}
+  .variant-head{justify-content:space-between}
+  .variant-heading{flex-wrap:wrap;font-size:12px}
+  .variant-heading strong{min-width:0;overflow-wrap:break-word}
+  .variant-heading span{color:var(--muted);white-space:nowrap}
+  .variant-head>[data-expand-variants]{flex-shrink:0;white-space:nowrap}
+  .variant-pills button{white-space:normal;text-align:left}
+  .variant-status{width:6px;height:6px;flex:none;border-radius:50%;background:var(--warning)}
+  .variant-status[data-variant-status="added"]{background:var(--positive)}
+  .variant-status[data-variant-status="proposed"]{background:var(--accent)}
+  .variant-status[data-variant-status="selected"]{display:none}
+  .variant-grid{display:grid;gap:8px;min-width:0}
+  .variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set{grid-column:1/-1}
+  :is(.variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set) .variant-grid{grid-template-columns:minmax(0,1fr);padding:8px}
+  @media(min-width:541px){
+    :is([data-section="added"],[data-section="selected"]) :is(.variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set) .variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  :root:not([data-frame-view="all"]) :is([data-section="added"],[data-section="selected"]) .variant-set[data-expanded="false"]{grid-template-rows:auto 1fr;align-content:stretch}
+  .variant-grid>.frame-card{border-radius:8px}
+  .variant-set[data-expanded="false"] .frame-card{border-width:0;border-radius:0 0 10px 10px}
+  .variant-set .frame-card:target{box-shadow:inset 0 0 0 1px var(--accent)}
   .commit-index ul{list-style:none;padding:8px 12px;display:grid;gap:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
   .commit-index a{display:flex;align-items:baseline;gap:10px;padding:4px 6px;border-radius:6px;min-width:0}
   .commit-index a:hover{background:var(--group)}
@@ -742,23 +875,14 @@ const documentStyles = `
   .card-head .breadcrumbs,.card-head .origin strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .card-head .crumb-separator{margin-inline:6px}
   .card-head .origin strong{flex:none;max-width:75%}
-  .card-meta{display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none}
+  .card-meta{display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
   .role-label{font-size:10px;color:var(--accent);background:var(--nav-tint);border-radius:999px;padding:1px 7px}
   .role-exempt{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent)}
-  button{font:inherit;color:inherit}
-  .enlarge,.zoom-actions button,.zoom-modes button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:30px;padding:4px 9px;
-    border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;font-size:12px;white-space:nowrap}
-  .enlarge{width:28px;min-height:28px;padding:0}
-  .enlarge:hover,.zoom-actions button:hover,.zoom-modes button:hover,.zoom-modes button[aria-pressed="true"]{background:var(--nav-tint);color:var(--accent)}
   .panes{display:grid;grid-template-columns:repeat(var(--panes),minmax(0,1fr));gap:10px;padding:11px 12px 12px;align-items:start}
   .panes figure{min-width:0}
   figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:11px;font-weight:630;color:var(--muted);padding:0 1px 6px}
   figcaption small{font-size:10px;font-weight:400;font-variant-numeric:tabular-nums}
   .stage{position:relative;display:grid;place-items:center;min-height:max(40px,calc(16px + var(--plane-height)));overflow:hidden;border-radius:7px;background:var(--well)}
-  .pane-trigger{display:block;position:absolute;inset:0;border:0;background:transparent;color:var(--ink);cursor:zoom-in}
-  .pane-trigger svg{position:absolute;top:7px;right:7px;box-sizing:content-box;border:1px solid var(--line);border-radius:6px;padding:5px;background:var(--panel);opacity:0}
-  .pane-trigger:hover svg,.pane-trigger:focus-visible svg{opacity:1}
-  .pane-trigger:focus-visible{outline-offset:-3px}
   .plane{position:relative;width:var(--plane-width);height:var(--plane-height)}
   .plane>img{display:block;width:100%;height:100%;object-fit:contain;object-position:top left}
   .specimen{position:absolute;inset:0 auto auto 0;overflow:hidden;transform:scale(var(--preview-scale));transform-origin:top left;font:16px/normal "Times New Roman",serif;color:initial}
@@ -781,25 +905,8 @@ const documentStyles = `
   .names li{display:flex;gap:9px;flex-wrap:wrap;overflow-wrap:anywhere}
   .failures{padding:14px 17px;border:1px solid var(--warning);border-radius:9px}
   .failures :is(h2,h3){font-size:16px;color:var(--warning)}
-  .zoom-open{overflow:hidden}
-  #frame-zoom{padding:0;color:var(--ink);background:var(--top);border:1px solid var(--line);border-radius:12px;width:min(1640px,calc(100% - 34px));
-    height:calc(100% - 34px);max-width:none;max-height:none;overflow:hidden}
-  #frame-zoom[open]{display:flex;flex-direction:column}
-  #frame-zoom::backdrop{background:rgb(5 8 13 / 78%)}
-  .zoom-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line)}
-  #zoom-title{min-width:0}
-  .zoom-actions{display:flex;align-items:center;gap:6px;flex:none}
-  .zoom-actions button[data-zoom="close"]{margin-left:4px;min-width:32px}
-  #zoom-scale{min-width:38px;text-align:center;color:var(--muted)}
-  .zoom-modes{display:flex;gap:5px;flex-wrap:wrap;padding:9px 15px 0}
-  .zoom-modes[hidden]{display:none}
-  .zoom-modes button{min-height:28px}
-  .zoom-panes{min-height:0;flex:1;display:grid;grid-template-columns:repeat(var(--zoom-panes,1),minmax(0,1fr));gap:10px;padding:12px 15px 15px}
-  .zoom-panes figure{display:flex;flex-direction:column;min-width:0;min-height:0}
-  .zoom-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--well);border-radius:7px}
-  .zoom-surface{width:max(100%,calc(var(--plane-width) + 16px));min-height:max(100%,calc(var(--plane-height) + 16px));display:grid;place-items:center}
   @media(max-width:760px){.layout{padding-top:14px}.panes{gap:7px}.section-head h2{font-size:20px}.zoom-header{flex-wrap:wrap}}
   @media(max-width:540px){.panes,[data-section="added"] .section-body,[data-section="selected"] .section-body{grid-template-columns:minmax(0,1fr)}.masthead-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px}
     .revisions,.commit-index-meta{display:none}.theme-toggle{border-left:0;padding-left:0}.commit-title-row{flex-wrap:wrap}.commit-range{margin-left:0}h1{font-size:15px}h1 span{font-size:11px}
-    .section-head{margin-bottom:10px}.zoom-panes{grid-template-columns:1fr}.zoom-actions{flex-wrap:wrap}}
+    .section-head{margin-bottom:10px}.card-head{flex-wrap:wrap}.card-head :is(h3,h4){flex-basis:100%}}
 `;

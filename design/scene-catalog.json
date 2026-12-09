@@ -2454,6 +2454,7 @@
         "fixtures/ui-scenes.mjs",
         "public/tokens.css",
         "public/ui-elements.js",
+        "src/toolkit/review-controls.mjs",
         "src/toolkit/review-document.mjs",
         "src/toolkit/review-embed-document.mjs",
         "src/toolkit/review-embed.css",
@@ -2478,6 +2479,7 @@
         "fixtures/ui-scenes.mjs",
         "public/tokens.css",
         "public/ui-elements.js",
+        "src/toolkit/review-controls.mjs",
         "src/toolkit/review-document.mjs",
         "src/toolkit/review-embed-document.mjs",
         "src/toolkit/review-embed.css",
@@ -2494,13 +2496,13 @@
       "fixture": "standalone-review-zoom",
       "actions": [
         {
-          "click": "[data-card=\"0\"] > .card-head [data-enlarge]"
+          "click": "[data-variant-set] [data-card]:not([hidden]) > .card-head [data-enlarge]"
         },
         {
           "click": "[data-zoom=\"actual\"]"
         }
       ],
-      "ready": "#frame-zoom[open]",
+      "ready": "#frame-zoom[open] #zoom-variants:not([hidden])",
       "sources": [
         "design/scene-catalog.json",
         "design/tokens.css",
@@ -2509,6 +2511,7 @@
         "fixtures/ui-scenes.mjs",
         "public/tokens.css",
         "public/ui-elements.js",
+        "src/toolkit/review-controls.mjs",
         "src/toolkit/review-document.mjs",
         "src/toolkit/review-embed-document.mjs",
         "src/toolkit/review-embed.css",

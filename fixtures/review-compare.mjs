@@ -9,7 +9,7 @@ const embedFixtures = new Set(['embed-review-codex', 'embed-review-antigravity',
 export const reviewFixtures = new Set(['standalone-review', 'standalone-review-commits', 'standalone-review-zoom', ...embedFixtures]);
 
 export async function startReviewFixture(port, directory, { theme = 'dark' } = {}) {
-  const project = await prepareAtlas(directory);
+  const project = await prepareAtlas(directory, undefined, { reviewVariants: true });
   const config = await loadConfig(project);
   const documents = new Map();
   async function renderFixture(name) {

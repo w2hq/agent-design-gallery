@@ -10,7 +10,7 @@ import { motionEvaluator } from './motion-check.mjs';
 import { sourceMotion } from './motion-css.mjs';
 import { openProjectIndex } from './project-index.mjs';
 import { buildSource } from './build.mjs';
-import { selectSources, relative, loadTokens, sourceDirectories, archFiles, featureFolderProblems, readGroups, listSources, isStudySource } from './project.mjs';
+import { selectSources, relative, loadTokens, sourceDirectories, archFiles, featureFolderProblems, readGroups, listSources, isFeatureInternal, isStudySource } from './project.mjs';
 import { importDirectionViolations, singleConsumerComponents, chapterWarnings } from './asset-rules.mjs';
 import { launch, loadFrame, loadAnalysisFrame, browserTask, runBrowserJobs } from './browser.mjs';
 import { CliError, classifyError } from '../cli-output.mjs';
@@ -677,7 +677,7 @@ export async function render(config, args = [], options = {}, log = console.log,
   if (options.impacted && !session) return withImpacted(config, args, options, 'render', selected =>
     render(config, args, options, log, { launchBrowser, session: selected }));
   const output = options['out-dir'] ? path.resolve(config.root, options['out-dir']) : config.output;
-  const data = { project: config.root, outputDirectory: output, complete: false, impact: session?.selection ?? null, base: null, themes, captures: [], deleted: [] };
+  const data = { project: config.root, outputDirectory: output, complete: false, impact: session?.selection ?? null, base: null, themes, captures: [], deleted: [], sourcesWithoutCaptures: [] };
   const warnings = [], completed = [], failures = [];
   let browser, primary;
   try {
@@ -700,18 +700,43 @@ export async function render(config, args = [], options = {}, log = console.log,
       return true;
     });
     if (!selected.length && (!session || !session.selection.coverage.expectedRows)) emptySelection(warnings);
-    if (files.length) browser = await launchBrowser();
-    const captures = [];
+    const captures = [], authored = new Map();
+    const sources = sourceDirectories(config);
+    for (const file of files.filter(file => !file.endsWith('.mmd'))) {
+      const source = relative(config, file);
+      const built = session?.views[1].built.get(source) ?? await buildSource(config, file, {
+        allowLegacy: false, write: !session, allowEmpty: args.length > 0,
+      });
+      authored.set(file, built);
+      if (!args.length || built.frames.length) continue;
+      const sourceName = relative({ root: config.design }, file);
+      const internal = isFeatureInternal(sourceName, sources);
+      const owner = path.join(path.dirname(file), 'index.tsx');
+      const ownerIndex = internal && statSync(owner, { throwIfNoEntry: false })?.isFile() ? relative(config, owner) : null;
+      data.sourcesWithoutCaptures.push({ source, reason: internal ? 'feature-internal' : 'no-frames', ownerIndex });
+      const message = `${source} registers no frames.${ownerIndex ? ` Render ${ownerIndex} to capture this feature.` : ''}`;
+      warnings.push({ code: 'SOURCE_WITHOUT_CAPTURES', message, next: ownerIndex
+        ? [{ argv: ['adg', 'render', ownerIndex, '--json'], reason: 'Capture the frames declared by the feature entry.' }]
+        : [{ argv: ['adg', 'render', '--help'], reason: 'Choose a source that declares frames.' }] });
+      if (!options.json) log(message);
+    }
     for (const file of files) {
-      const built = session?.views[1].built.get(relative(config, file)) ?? (base && file.endsWith('.mmd') ? await (await import('./arch-overlay.mjs')).buildOverlay(config, file, { base, browser }) : await buildSource(config, file, { allowLegacy: false, write: !session, browser }));
+      const source = relative(config, file);
+      let built = authored.get(file) ?? session?.views[1].built.get(source);
+      if (!built) {
+        browser ??= await launchBrowser();
+        built = base ? await (await import('./arch-overlay.mjs')).buildOverlay(config, file, { base, browser })
+          : await buildSource(config, file, { allowLegacy: false, write: !session, browser });
+      }
       for (const frame of built.frames.filter(frame => !options.frame || frame.name === options.frame)) for (const theme of themes) {
-        if (session && !session.scheduled({ source: relative(config, file), frame: frame.name }, theme)) continue;
-        const outputSource = file.endsWith('.mmd') ? relative(config, file) : path.relative(config.design, file);
+        if (session && !session.scheduled({ source, frame: frame.name }, theme)) continue;
+        const outputSource = file.endsWith('.mmd') ? source : path.relative(config.design, file);
         const target = path.join(output, outputSource.replace(/\.(?:tsx|mmd)$/, ''), `${encodeURIComponent(frame.name)}-${theme}.png`);
-        captures.push({ source: relative(config, file), frame, theme, target });
+        captures.push({ source, frame, theme, target });
       }
     }
     if (!session && options.frame && !captures.length && !data.deleted.length) throw new CliError('FRAME_NOT_FOUND', `Unknown frame ${options.frame}; choose a declared frame`);
+    if (captures.length) browser ??= await launchBrowser();
     let next = 0;
     await Promise.allSettled(Array.from({ length: Math.min(4, availableParallelism(), captures.length) }, async () => {
       while (next < captures.length) {

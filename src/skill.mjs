@@ -110,8 +110,12 @@ export function runSkill(action, names, values, { cwd = process.cwd(), skillsRoo
     const directory = target
       ? path.join(resolveHome(homeDir), ...skillTargets[target])
       : path.resolve(cwd, values.dir);
+    if (lstatSafe(directory)?.isSymbolicLink())
+      throw new CliError('USAGE_INVALID', `Skill directory ${directory} is a symlink. Update it through its manager or choose another directory.`);
     for (const skill of chosen) {
       const destination = path.join(directory, skill.name);
+      if (lstatSafe(destination)?.isSymbolicLink())
+        throw new CliError('USAGE_INVALID', `Skill destination ${destination} is a symlink. Update it through its manager or choose another directory.`);
       if (samePath(skill.directory, destination)) {
         throw new CliError('USAGE_INVALID', `Destination ${destination} resolves to the bundled skill source; choose another directory.`);
       }
@@ -120,7 +124,7 @@ export function runSkill(action, names, values, { cwd = process.cwd(), skillsRoo
     const installed = [];
     for (const skill of chosen) {
       const destination = path.join(directory, skill.name);
-      if (existsSync(destination) || lstatSafe(destination)) rmSync(destination, { recursive: true, force: true });
+      if (existsSync(destination)) rmSync(destination, { recursive: true, force: true });
       cpSync(skill.directory, destination, { recursive: true });
       const installedPath = path.join(destination, 'SKILL.md');
       installed.push({ name: skill.name, source: skill.directory, destination, path: installedPath });

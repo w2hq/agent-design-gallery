@@ -36,7 +36,7 @@ function startUnproxyableStub() {
   });
 }
 
-export async function prepareAtlas(projects, tokensCss) {
+export async function prepareAtlas(projects, tokensCss, { reviewVariants = false } = {}) {
   tokensCss ??= await readFile(tokensFile, 'utf8');
   const atlas = path.join(projects, 'atlas');
   await mkdir(path.join(atlas, 'design/components'), { recursive: true });
@@ -58,7 +58,13 @@ export async function prepareAtlas(projects, tokensCss) {
   );
   await writeFile(
     path.join(atlas, 'design/components/status.tsx'),
-    "import { Frame } from 'adg';\nexport default () => <Frame name=\"ready\"><div class=\"rounded-panel border border-border bg-surface px-4 py-3 text-text\">Ready</div></Frame>;\n",
+    reviewVariants
+      ? `import { Frame } from 'adg';
+export default () => [
+  <Frame name="status-ready"><div class="rounded-panel border border-border bg-surface px-4 py-3 text-text">Ready</div></Frame>,
+  <Frame name="status-pending"><div class="rounded-panel border border-border bg-surface px-4 py-3 text-text">Pending</div></Frame>,
+];\n`
+      : "import { Frame } from 'adg';\nexport default () => <Frame name=\"ready\"><div class=\"rounded-panel border border-border bg-surface px-4 py-3 text-text\">Ready</div></Frame>;\n",
   );
   await commit(atlas, 'feat(design): add status and accent primary button', '2025-12-31T23:48:00Z');
   await writeFile(path.join(atlas, 'design/tokens.css'), tokensCss.replace('--surface-sunken: #f1f1ee;', '--surface-sunken: #e9e9e4;'));

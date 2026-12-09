@@ -2,6 +2,7 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { CliError } from '../cli-output.mjs';
+import { hubReviewLocation } from '../hub/project-link.mjs';
 import { pixelComparator, imageDifference } from './pixel-diff.mjs';
 import { resolveThemes } from './theme.mjs';
 import { openWorkingScene, openSceneRevision, sceneDeadline, sceneError } from './scene-revision.mjs';
@@ -41,8 +42,8 @@ function pixelComparison(timeout, signal) {
   };
 }
 
-async function writeReport(data, images) {
-  const html = await sceneReport(data, images);
+async function writeReport(data, images, viewer) {
+  const html = await sceneReport(data, images, viewer);
   data.bytes = Buffer.byteLength(html);
   await mkdir(path.dirname(data.path), { recursive: true });
   const temporary = data.path + '.' + randomUUID() + '.tmp';
@@ -72,7 +73,8 @@ export async function sceneReview(config, ids = [], options = {}) {
     throw new CliError('USAGE_INVALID', 'Set timeout and installTimeout to positive integers in milliseconds.');
   const destination = path.resolve(config.root, options.out ?? options['out-dir'] ?? path.join(config.output, 'scene-review'));
   const htmlPath = /\.html?$/i.test(destination) ? destination : path.join(destination, 'index.html');
-  const warnings = [], started = performance.now();
+  const { viewer, data: linkData, warnings } = await hubReviewLocation(config, htmlPath, { scenes: true });
+  const started = performance.now();
   const controller = new AbortController();
   const abort = signal => controller.abort(new Error('Scene review cancelled by ' + signal));
   const onInterrupt = () => abort('SIGINT'), onTerminate = () => abort('SIGTERM');
@@ -87,7 +89,7 @@ export async function sceneReview(config, ids = [], options = {}) {
     return relative;
   }
   const data = { schemaVersion: 1, kind: 'scene-review', project: config.root, projectName: options.title ?? config.name,
-    path: htmlPath, reportPath: path.join(path.dirname(htmlPath), 'report.json'), format: 'html',
+    path: htmlPath, ...linkData, reportPath: path.join(path.dirname(htmlPath), 'report.json'), format: 'html',
     mode: options.base === undefined ? 'selection' : 'comparison', complete: true,
     base: options.base === undefined ? null : { rev: options.base, sha: null },
     current: options.head === undefined ? { kind: 'working_tree', head: null } : { kind: 'revision', rev: options.head, sha: null },
@@ -177,7 +179,7 @@ export async function sceneReview(config, ids = [], options = {}) {
     process.off('SIGINT', onInterrupt); process.off('SIGTERM', onTerminate);
   }
   data.generationMs = performance.now() - started;
-  try { await writeReport(data, images); } catch (error) { failure('report', 'write', error); }
+  try { await writeReport(data, images, viewer); } catch (error) { failure('report', 'write', error); }
   if (!data.complete) throw new CliError('RENDER_FAILED', 'Scene review is incomplete. See the report for errors.', { data, warnings });
   return { data, warnings };
 }

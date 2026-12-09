@@ -37,6 +37,8 @@ Check exact CLI flags with `adg --help --json` or `adg <command> --help --json`.
    adg skill install --dir=.agents/skills --json
    ```
 
+   Update symlinked or externally managed skill directories through their manager. The installer refuses to replace a skill symlink.
+
 3. Browser-backed commands (`check`, `render`, `compare`, `diff`) use Playwright's Chromium. If a command returns `CHROMIUM_UNAVAILABLE`, run the exact `error.next[0].argv` it reports (for example `npx playwright@<version> install chromium`).
 
 ## 2. Inspect the repository before editing
@@ -48,13 +50,15 @@ Inspect the repository root and detect which track applies:
 - **Track B — Existing UI codebase without `design/`:** onboard incrementally through one pilot page/feature.
 - **Track C — Existing `design/` library:** run a read-only audit and govern in check-decided batches (or adopt motion).
 
+For an existing design library in a fresh checkout or worktree, run `adg types --json` before `tsc` to regenerate `design/.adg/` declarations.
+
 Always identify the frontend stack (React, Vue, plain HTML/CSS, Tailwind, CSS custom properties, design tokens, local dev server, and test/fixture setup) before proposing changes.
 
 ## Track A: Greenfield project
 
 1. Run `adg init --json`.
 2. Author 2–3 contrasting visual direction specimens in `design/studies/` (varying palette, density, and chrome).
-3. Run `adg check --read-only --json` and deliver a review via `adg review --base=<start-commit> --json` (or `adg open`).
+3. Run `adg check --read-only --json` and deliver one HTML review via `adg review --base=<start-commit> --no-difference --json`. Share `data.localUrl` or report `data.localUrlUnavailable` with its next step.
 4. **Stop and wait for the user to pick a direction** before authoring `design/tokens.css`, `design/components/`, a pilot `design/surfaces/` entry, and removing the starter `example.tsx` files and chosen study.
 
 ## Track B: Existing UI codebase without `design/`

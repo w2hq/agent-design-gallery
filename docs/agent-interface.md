@@ -115,9 +115,13 @@ See [provider protocol](design-toolkit.md#scenes) for `open(id, { signal, theme,
 
 Catalogue rows default to layer `scenes` and board `Scenes`. `--layer=<category>` intersects the ID and source-index selections. The virtual path `scenes/<id>.scene` is stable across classifications.
 
+### Types
+
+`adg types --json` regenerates `design/.adg/runtime.d.ts` and `design/.adg/assets.d.ts` and returns `{ project, design, changes, complete: true }`. Use it before typechecking a fresh checkout. It only writes those declarations and needs no browser.
+
 ### Render
 
-`adg render [source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=<n>] [--out-dir=<dir>] [--impacted --base=<rev>] --json` returns `{ project, theme, outputs, failures }`. Default theme is `system` (`Dark` on macOS dark mode, else `light`).
+`adg render [source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=<n>] [--out-dir=<dir>] [--impacted --base=<rev>] --json` returns `{ project, themes, captures, sourcesWithoutCaptures, complete }`. Explicit sources that register zero frames produce a `SOURCE_WITHOUT_CAPTURES` warning and a `{ source, reason, ownerIndex }` row. `ownerIndex` identifies the owning feature entry when available. Empty capture selections need no browser unless architecture sources need evaluation. Default theme is `system` (`Dark` on macOS dark mode, else `light`).
 
 Use `adg render --scenes --json` to select the scene catalogue and return the scene capture shape. A project with both scenes and authored sources returns `USAGE_INVALID` on a default render without a track selection. A scene-only project defaults to scenes.
 
@@ -127,7 +131,9 @@ Use `adg render --scenes --json` to select the scene catalogue and return the sc
 
 ### Review
 
-`adg review [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|embed|png] [--target=antigravity|codex] [--no-difference] [--max-frames=<n>] --json` returns `{ path, localUrl, format, bytes, frames, unpreviewed, expressiveFrames }` (plus `selection` and `counts.selected` in selection mode, or diff `counts` / `groups` / `commits`). On source build failure, exits 2 with partial artifact path and `failures`. See [review handoff](design-toolkit.md#review-handoff).
+`adg review [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|embed|png] [--target=antigravity|codex] [--no-difference] [--max-frames=<n>] --json` returns `{ path, format, bytes, frames, unpreviewed, expressiveFrames }` (plus `selection` and `counts.selected` in selection mode, or diff `counts` / `groups` / `commits`). Selection `frames` include `group` and `variant` with `null` for omitted Frame props. On source build failure, exits 2 with partial artifact path and `failures`. See [review handoff](design-toolkit.md#review-handoff).
+
+Full HTML, embed and Scene reviews return `localUrl` when the Hub can serve the output. Otherwise `localUrlUnavailable: { code, message, next }` also appears as a non-fatal warning. Codes are `HUB_NOT_RUNNING` (start the Hub), `PROJECT_NOT_REGISTERED` (`adg root scan`) and `OUTPUT_OUTSIDE_HUB_ROOT` (use a supported path under `config.output`). The default Scene review route is `/p/<slug>/scene-review/`.
 
 ```sh
 adg review [--scene=<id>... | --scenes] [--base=<rev> [--head=<rev>]] [--theme=both|light|dark|system] [--title=<text>] [--out=<file.html>] --json
@@ -159,7 +165,7 @@ A full check also validates registered scenes in both themes and adds `data.scen
 
 ### Compare
 
-`adg compare [--all | --impacted --base=<rev> | <source>] [--no-screenshots] --json` returns per-frame text and geometry findings (`complete: true`, exit 1 on `COMPARE_FAILED`).
+`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] [--no-screenshots] --json` returns per-frame text and geometry findings (`complete: true`, exit 1 on `COMPARE_FAILED`). Reports and screenshots go under `<output>/compare` by default. `--out-dir` accepts a project-relative or absolute directory.
 
 ## Secrets & stability
 

@@ -5,7 +5,7 @@ import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { perfSpan } from '../perf.mjs';
 import { CliError } from '../cli-output.mjs';
-import { hubProjectLocation, hubReviewURL } from '../hub/project-link.mjs';
+import { hubReviewLocation } from '../hub/project-link.mjs';
 import { previewTarget, previewURL } from '../link.mjs';
 import { launch } from './browser.mjs';
 import { resolveCommit } from './arch-git.mjs';
@@ -146,7 +146,7 @@ function buildHtmlReview(model, data, built, theme, locate, format, target, omit
       const difference = !embed && !omitDifference && changed ? entry.themes.find(item => item.theme === theme)?.images.difference : null;
       return { index, source: entry.source, frame: entry.frame, status: entry.status, change: entry.change, origin: locate(entry),
         previousOrigin: entry.previousSource && locate(row.before), before, after, difference, differentPixels: row.pixels?.differentPixels,
-        kind: row?.kind ?? null, proposed: row?.proposed ?? null, expressive: entry.expressive, note: row?.note?.after ?? row?.note?.before ?? null };
+        group: row.group, variant: row.variant, kind: row?.kind ?? null, proposed: row?.proposed ?? null, expressive: entry.expressive, note: row?.note?.after ?? row?.note?.before ?? null };
     });
     const report = { title: model.label, theme, themePreference, base: model.base.sha, head: model.current.head, currentKind: model.current.kind, counts: model.counts, cards,
       omitted: allEntries.length - entries.length, unpreviewed,
@@ -226,7 +226,7 @@ function buildCommitsHtmlReview(commitRuns, label, theme, viewer, config, format
         index: cards.length, source: entry.source, frame: entry.frame, status: entry.status, change: entry.change,
         origin: run.locate(entry), previousOrigin: entry.previousSource && run.locate(row.before),
         before, after, difference, differentPixels: row.pixels?.differentPixels,
-        kind: row?.kind ?? null, proposed: row?.proposed ?? null, expressive: entry.expressive, note: row?.note?.after ?? row?.note?.before ?? null,
+        group: row.group, variant: row.variant, kind: row?.kind ?? null, proposed: row?.proposed ?? null, expressive: entry.expressive, note: row?.note?.after ?? row?.note?.before ?? null,
         commit: run.commit,
       };
       cards.push(card);
@@ -370,6 +370,8 @@ function buildSelectionHtmlReview(selection, projectLabel, theme, locate, format
       difference: null,
       kind: item.kind,
       proposed: item.proposed,
+      group: item.group,
+      variant: item.variant,
       expressive: item.expressive,
       note: item.note,
       exemptReason: item.exemptReason,
@@ -404,7 +406,7 @@ function buildSelectionHtmlReview(selection, projectLabel, theme, locate, format
   };
 }
 
-async function runSelectionReview(config, values, { log, sources, format, target, htmlLike, theme, themePreference, destination, viewer, localUrl, sharedBrowser, started }) {
+async function runSelectionReview(config, values, { log, sources, format, target, theme, themePreference, destination, viewer, linkData, linkWarnings, sharedBrowser, started }) {
   const selection = await collectSelection(config, {
     sources,
     frames: values.frame ?? [],
@@ -455,6 +457,8 @@ async function runSelectionReview(config, values, { log, sources, format, target
       height: item.size.height,
       kind: item.kind ?? 'screen',
       proposed: item.proposed,
+      group: item.group,
+      variant: item.variant,
       expressive: item.expressive,
       exemptReason: item.exemptReason,
       note: item.note,
@@ -467,7 +471,7 @@ async function runSelectionReview(config, values, { log, sources, format, target
   const counts = { selected: frames.length };
   const result = {
     path: destination,
-    ...(localUrl ? { localUrl } : {}),
+    ...linkData,
     format,
     ...(target ? { target } : {}),
     base: null,
@@ -493,8 +497,8 @@ async function runSelectionReview(config, values, { log, sources, format, target
     if (result.captureExemptions) log(`Capture exemptions: ${result.captureExemptions.length}.`);
     if (result.expressiveFrames.length) log(`Signature moments: ${result.expressiveFrames.length} frames.`);
   }
-  if (!result.complete) throw new CliError('SOURCE_BUILD_FAILED', 'Review contains source build failures.', { data: result, warnings: [] });
-  return { data: result, warnings: [] };
+  if (!result.complete) throw new CliError('SOURCE_BUILD_FAILED', 'Review contains source build failures.', { data: result, warnings: linkWarnings });
+  return { data: result, warnings: linkWarnings };
 }
 
 export function review(config, values, { log = console.log, stateDirectory, launchBrowser = launch, sources = [] } = {}) {
@@ -510,13 +514,14 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
   const [theme] = resolveThemes(themePreference);
   const filename = target === 'codex' ? 'review-codex-embed.html' : target ? 'review-embed.html' : `review.${format}`;
   const destination = path.resolve(config.root, values.out ?? path.join(config.output, filename));
-  let viewer = null, localUrl = null;
+  let viewer = null, linkData = {}, linkWarnings = [];
   if (htmlLike) {
-    const location = await hubProjectLocation(config.root, stateDirectory);
-    const projectURL = values['viewer-url'] ?? location?.url ?? null;
+    const { viewer: hubViewer, data, warnings } = await hubReviewLocation(config, destination, { stateDirectory });
+    linkData = data;
+    linkWarnings = warnings;
+    const projectURL = values['viewer-url'] ?? hubViewer;
     viewer = projectURL ? previewURL(projectURL, previewTarget({})) : null;
     if (viewer) viewer.search = '';
-    localUrl = hubReviewURL(location, destination, config.output);
   }
   const omitDifference = Boolean(values['no-difference']);
   const livePreview = !values.exact && (format === 'embed' || (format === 'html' && omitDifference));
@@ -524,7 +529,7 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
   const common = { sources, theme, stateDirectory, format, omitDifference, livePreview, scale: values.scale, exact: values.exact, sharedBrowser };
 
   if (values.base === undefined && !values.commit?.length) {
-    return runSelectionReview(config, values, { log, sources, format, target, htmlLike, theme, themePreference, destination, viewer, localUrl, sharedBrowser, started });
+    return runSelectionReview(config, values, { log, sources, format, target, theme, themePreference, destination, viewer, linkData, linkWarnings, sharedBrowser, started });
   }
 
   if (values.commit?.length) {
@@ -537,7 +542,7 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
       resolved.push(commit);
     }
     const runs = [];
-    const allWarnings = [];
+    const allWarnings = [...linkWarnings];
     for (const commit of resolved) {
       const evaluated = await evaluateComparison(config, { ...common, base: commit.parent, head: commit.sha });
       const { added, changed, removed, moved } = evaluated.model.counts;
@@ -593,7 +598,7 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
       pixelComparisons: run.data.summary.comparisons,
     }));
     const result = {
-      path: destination, ...(localUrl ? { localUrl } : {}), format, ...(target ? { target } : {}),
+      path: destination, ...linkData, format, ...(target ? { target } : {}),
       base: single ? { rev: `${single.rev}^1`, sha: single.parent } : null,
       current: single ? { kind: 'revision', head: single.sha } : { kind: 'commits', head: null },
       theme, counts, commits, expressiveFrames: runs.flatMap(run => expressiveFrames(run.model, run.commit.sha)),
@@ -620,6 +625,7 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
   }
 
   const { model, data, built, baseConfig, afterConfig, warnings } = await evaluateComparison(config, { ...common, base: values.base, head: values.head });
+  warnings.push(...linkWarnings);
   const locate = htmlLike ? sourceLocator(config, viewer, afterConfig) : null;
   const temporary = `${destination}.${randomUUID()}.tmp`;
   await mkdir(path.dirname(destination), { recursive: true });
@@ -639,7 +645,7 @@ async function runReview(config, values, { log, stateDirectory, sharedBrowser, s
   } finally {
     await rm(temporary, { force: true });
   }
-  const result = { path: destination, ...(localUrl ? { localUrl } : {}), format, ...(target ? { target } : {}), base: model.base, current: model.current, theme, counts: model.counts, groups: data.review.groups,
+  const result = { path: destination, ...linkData, format, ...(target ? { target } : {}), base: model.base, current: model.current, theme, counts: model.counts, groups: data.review.groups,
     expressiveFrames: expressiveFrames(model),
     mode: values.exact ? 'exact' : 'hybrid', structureMatches: data.structureMatches ?? 0, pixelComparisons: data.summary.comparisons,
     complete: model.complete, failures: model.failures, bytes, timings: { ...data.impact?.timings, workMs: data.timings?.workMs }, ...(unpreviewed !== null ? { unpreviewed } : {}), generationMs: performance.now() - started };

@@ -7,7 +7,7 @@ import { archFiles, listSources } from './toolkit/project.mjs';
 import { VERSION, loadConfig } from './toolkit/config.mjs';
 import { CliError, createOutput, withHumanOutput } from './cli-output.mjs';
 
-const commands = ['scene', 'comments', 'open', 'link', 'serve', 'root', 'service', 'skill', 'migrate', 'init', 'check', 'render', 'compare', 'diff', 'review', 'owner', 'impact', 'inspect', 'motion'];
+const commands = ['scene', 'comments', 'open', 'link', 'serve', 'root', 'service', 'skill', 'migrate', 'init', 'types', 'check', 'render', 'compare', 'diff', 'review', 'owner', 'impact', 'inspect', 'motion'];
 const targetOptions = '[--asset=<path> [--frame=<name>] | --group=<name> | --layer=<name> | --tokens] [--mode=query|path] [--base=<rev>]';
 const usage = {
   scene: 'list|check|render [id...] [--layer=<category>] [--file=<project-path>] [--theme=both|light|dark|system] [--out-dir=<path>] [--json]',
@@ -19,8 +19,8 @@ const usage = {
   skill: '[list | path [name] | install (--target=codex|claude-code|antigravity|cursor|agents | --dir=<path>) [name...]] [--json]',
   root: 'add <dir> [--depth=2] | remove <dir> | list | scan [dir] [--state-dir=<path>]',
   motion: '[--css | --coverage [--json] | --json]',
-  migrate: '[project]', init: '', check: '[source...] [--transitions] [--read-only] [--source-only] [--motion-only] [--motion-details] [--impacted --base=<rev> [--frame=<name>] [--theme=both|light|dark|system] [--state-dir=<path>] [--explain]]', render: '[--scenes | source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=2] [--out-dir=<path>] [--json] [--base=<rev>] [--impacted [--state-dir=<path>] [--explain]]',
-  compare: '<source> --frame=<name>... [--fixture=<name>] [--region=<name> | --selector=<css> | --page] [--origin="<x> <y>"] [--click=<name>...] [--viewport=<w>x<h>] [--no-screenshots] | [source...] --all [--no-screenshots] | [source...] --impacted --base=<rev> [--frame=<name>...] [--no-screenshots] [--state-dir=<path>] [--explain]',
+  migrate: '[project]', init: '', types: '[--json]', check: '[source...] [--transitions] [--read-only] [--source-only] [--motion-only] [--motion-details] [--impacted --base=<rev> [--frame=<name>] [--theme=both|light|dark|system] [--state-dir=<path>] [--explain]]', render: '[--scenes | source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=2] [--out-dir=<path>] [--json] [--base=<rev>] [--impacted [--state-dir=<path>] [--explain]]',
+  compare: '<source> --frame=<name>... [--fixture=<name>] [--region=<name> | --selector=<css> | --page] [--origin="<x> <y>"] [--click=<name>...] [--viewport=<w>x<h>] [--out-dir=<dir>] [--no-screenshots] | [source...] --all [--out-dir=<dir>] [--no-screenshots] | [source...] --impacted --base=<rev> [--frame=<name>...] [--out-dir=<dir>] [--no-screenshots] [--state-dir=<path>] [--explain]',
   diff: '[source...] --base=<rev> [--frame=<name>] [--theme=both|light|dark|system] [--scale=2] [--out-dir=<path>] [--json] [--impacted [--state-dir=<path>] [--explain]]',
   review: '[--scene=<id>... | --scenes] [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|png|embed] [--target=codex|antigravity] [--theme=both|system|light|dark] [--out=<file>] [--viewer-url=<project-url>] [--no-difference] [--max-frames=<n>] [--scale=<n>] [--exact] [--json]',
   owner: '[--transitions] (--transition=<id> | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --text=<text> [--contains] [--locale=<tag>] | --color=<css> | --token=<name> | --part=<source>[#<Export>]) [--theme=both|light|dark|system] [--state-dir=<path>] [--json]',
@@ -28,6 +28,7 @@ const usage = {
   impact: '[--transitions] (--source=<path>... [--part=<name>] | --token=<name>... | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --base=<rev> [--head=<rev>]) [--theme=both|light|dark|system] [--explain] [--state-dir=<path>] [--json]',
 };
 const details = {
+  types: 'Regenerate design/.adg TypeScript declarations without creating starter files or opening Chromium.',
   scene: 'List project-owned scene declarations without starting a server, or validate and capture the real application in isolated browser contexts. Check defaults to both themes and render defaults to the system theme. Failed captures are reported by scene and stage with exit 2.',
   motion: 'Export project motion tokens, raw spring parameters and ambient duration ranges. --css emits a token stylesheet with generated linear() springs. --coverage audits motion adoption without building frames. Exit 0 clean, 1 findings, 2 invalid or incomplete.',
   comments: 'List, read, reply to or resolve project comments. migrate previews frame-to-scene changes by default. --apply backs up the store and applies mapped changes, retaining element threads for manual remapping.',
@@ -65,7 +66,7 @@ function parseCli(args, env = process.env) {
   const explicit = commands.includes(args[0]), command = explicit ? args[0] : 'open';
   const options = { help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' }, json: { type: 'boolean' } };
   const locators = ['asset', 'frame', 'group', 'layer', 'mode', 'base'];
-  const strings = { scene: ['theme', 'out-dir', 'file', 'layer'], comments: ['status', 'source', 'frame', 'author', 'message', 'state-dir'], open: ['port', 'state-dir', ...locators], link: [...locators, 'comment'], serve: ['port', 'state-dir'], root: ['depth', 'state-dir'], service: ['port', 'state-dir', 'public-origin'], skill: ['target', 'dir'], check: ['base', 'frame', 'theme', 'state-dir'], render: ['scale', 'frame', 'theme', 'out-dir', 'base', 'state-dir'], diff: ['base', 'frame', 'theme', 'scale', 'out-dir', 'state-dir'], compare: ['frame', 'fixture', 'region', 'selector', 'viewport', 'origin', 'base', 'state-dir'], owner: ['transition','file', 'text', 'color', 'token', 'part', 'line', 'symbol', 'locale', 'theme', 'state-dir'], impact: ['source', 'part', 'token', 'file', 'line', 'symbol', 'base', 'head', 'theme', 'state-dir'], inspect: ['transition','frame','theme','part','element','text','depth','fields','wrappers','state-dir'] };
+  const strings = { scene: ['theme', 'out-dir', 'file', 'layer'], comments: ['status', 'source', 'frame', 'author', 'message', 'state-dir'], open: ['port', 'state-dir', ...locators], link: [...locators, 'comment'], serve: ['port', 'state-dir'], root: ['depth', 'state-dir'], service: ['port', 'state-dir', 'public-origin'], skill: ['target', 'dir'], check: ['base', 'frame', 'theme', 'state-dir'], render: ['scale', 'frame', 'theme', 'out-dir', 'base', 'state-dir'], diff: ['base', 'frame', 'theme', 'scale', 'out-dir', 'state-dir'], compare: ['frame', 'fixture', 'region', 'selector', 'viewport', 'origin', 'base', 'state-dir', 'out-dir'], owner: ['transition','file', 'text', 'color', 'token', 'part', 'line', 'symbol', 'locale', 'theme', 'state-dir'], impact: ['source', 'part', 'token', 'file', 'line', 'symbol', 'base', 'head', 'theme', 'state-dir'], inspect: ['transition','frame','theme','part','element','text','depth','fields','wrappers','state-dir'] };
   for (const name of strings[command] ?? []) options[name] = { type: 'string' };
   if (command === 'review') {
     for (const name of ['base', 'head', 'format', 'target', 'theme', 'out', 'viewer-url', 'max-frames', 'scale', 'title']) options[name] = { type: 'string' };
@@ -227,8 +228,9 @@ function parseCli(args, env = process.env) {
         values.line !== undefined && (!/^[1-9]\d*$/.test(values.line) || !Number.isSafeInteger(Number(values.line)))) throw new CliError('USAGE_INVALID', 'Choose one nonempty owner input and compatible options; run adg owner --help.');
     }
     if (command === 'diff' && (typeof values.base !== 'string' || !values.base.trim())) throw new CliError('USAGE_INVALID', 'Set --base to a Git revision; run adg diff --help.');
-    if ((command === 'init' && positionals.length) || (['open', 'migrate'].includes(command) && positionals.length > 1)) throw new CliError('USAGE_INVALID', `Invalid arguments; run adg ${command} --help`);
+    if ((['init', 'types'].includes(command) && positionals.length) || (['open', 'migrate'].includes(command) && positionals.length > 1)) throw new CliError('USAGE_INVALID', `Invalid arguments; run adg ${command} --help`);
     if (command === 'compare') {
+      if (values['out-dir'] !== undefined && !values['out-dir'].trim()) throw new CliError('USAGE_INVALID', 'Set --out-dir to a directory.');
       const hasSingleOverride = ['fixture', 'region', 'selector', 'page', 'origin', 'viewport', 'click'].some(key => values[key] !== undefined);
       if (values.all && values.impacted) throw new CliError('USAGE_INVALID', 'Choose --all or --impacted, not both; run adg compare --help');
       if (values.all) {
@@ -408,6 +410,7 @@ async function dispatch({ command, values, positionals }, cwd, output, serviceOp
   if (command === 'inspect') return (await import('./toolkit/inspect.mjs')).inspect(config, positionals, { ...values, ...(values['state-dir'] !== undefined ? { 'state-dir': path.resolve(cwd, values['state-dir']) } : {}) }, { log: output.log });
   if (command === 'impact') return (await import('./toolkit/impact.mjs')).impact(config, { ...values, ...(values['state-dir'] !== undefined ? { 'state-dir': path.resolve(cwd, values['state-dir']) } : {}) }, { log: output.log });
   if (command === 'owner') return (await import('./toolkit/owner.mjs')).owner(config, { ...values, ...(values['state-dir'] !== undefined ? { 'state-dir': path.resolve(cwd, values['state-dir']) } : {}) }, { log: output.log });
+  if (command === 'types') return { data: (await import('./toolkit/project.mjs')).types(config, values.json ? null : output.log) };
   if (command === 'init') return { data: (await import('./toolkit/project.mjs')).init(config, output.log) };
   if (command === 'compare') return (await import('./toolkit/compare.mjs')).compare(config, positionals, values, {log:output.log});
   if (command === 'diff') return (await import('./toolkit/diff.mjs')).diff(config, positionals, values, { log: output.log });
@@ -475,6 +478,7 @@ async function main(args = process.argv.slice(2), cwd = process.cwd(), {
       const result = json ? await withHumanOutput(run, stderr) : await run();
       if (json) output.success(result.data, result.warnings);
       else if (command === 'serve' && parsed.values['print-key']) stdout(`${result.data.key}\n`);
+      else if (result.data?.localUrlUnavailable) output.progress('adg: ' + result.data.localUrlUnavailable.message);
       code = 0;
     }
   } catch (error) {

@@ -240,6 +240,8 @@ async function writePair(output, pair, thresholds, reviewImages, reviewFormat, s
     note: { before: row.before?.note ?? null, after: row.after?.note ?? null },
     kind: row.after?.kind ?? row.before?.kind ?? null,
     proposed: row.after?.proposed ?? row.before?.proposed ?? null,
+    group: (row.after ?? row.before)?.group ?? null,
+    variant: (row.after ?? row.before)?.variant ?? null,
     ...(row.expressiveReview ? { expressive: row.after?.expressive ?? row.before?.expressive,
       expressiveChanged: true } : {}),
     metadata: { before: row.before ? { kind: row.before.kind ?? null, locale: row.before.locale ?? null, proposed: row.before.proposed ?? null, fixture: row.before.fixture ?? null, capture: row.before.capture ?? null } : null,

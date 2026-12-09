@@ -205,7 +205,7 @@ export const reactAdapter = {
 export type Capture = ({ region: string; selector?: never; page?: never } | { selector: string; region?: never; page?: never } | { page: true; region?: never; selector?: never }) & { viewport?: string; origin?: string; clicks?: string[] };
 export interface FrameParent { source: string; frame: string; selector: string }
 export type FrameKind = 'screen' | 'specimen' | 'host';
-export interface FrameProps { name: string; kind?: FrameKind; width?: number; height?: number; fixture?: string; capture?: Capture; parent?: FrameParent; note?: string; locale?: string; proposed?: string; expressive?: string; children?: Content }
+export interface FrameProps { name: string; kind?: FrameKind; width?: number; height?: number; fixture?: string; capture?: Capture; parent?: FrameParent; note?: string; locale?: string; proposed?: string; expressive?: string; group?: string; variant?: string; children?: Content }
 export interface IconProps { "data-adg-id"?: string; name: string; size?: number; class?: string; className?: string }
 export function Frame(props: FrameProps): any;
 export function Icon(props: IconProps): any;
@@ -294,7 +294,7 @@ export function Icon(props: IconProps): any;
       };
       for (const name of Object.keys(inputs)) if (!imported.has(name)) visit(name);
       const rank = file => { const index = order.indexOf(`kit-css:${file}`); return index < 0 ? order.length : index; };
-      for (const file of [...cssImports.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))) extraCss.push(cssImports.get(file));
+      for (const file of [...cssImports.keys()].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))) if (!extraCss.has(file)) extraCss.set(file, cssImports.get(file));
     };
     const vendorPackage = async (api, args) => {
       const result = await api.resolve(args.path, {
@@ -485,11 +485,11 @@ export function Icon(props: IconProps): any;
     };
   },
 
-  async renderFrames(mod, context, { relativeFile }) {
+  async renderFrames(mod, context, { relativeFile, allowEmpty }) {
     const [React, ReactDOMServer] = await Promise.all([
       import(context.urls.react),
       import(context.urls['react-dom/server']),
     ]);
-    return renderReactFrames(mod, { React, ReactDOMServer, relativeFile });
+    return renderReactFrames(mod, { React, ReactDOMServer, relativeFile, allowEmpty });
   },
 };

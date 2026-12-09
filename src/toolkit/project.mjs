@@ -40,6 +40,12 @@ export function refreshTypes(config, changes) {
   writeFileSync(path.join(config.design, '.adg/assets.d.ts'), `declare module '*?url' { const url: string; export default url; }\ndeclare module '*.svg' { const Art: (props: Record<string, unknown>) => any; export default Art; }\n${['png','jpg','jpeg','webp'].map(ext => `declare module '*.${ext}' { const url: string; export default url; }`).join('\n')}\n`);
   changes?.push({ action: 'regenerated', path: path.join(config.design, '.adg/assets.d.ts'), from: null });
 }
+export function types(config, log) {
+  const changes = [];
+  refreshTypes(config, changes);
+  if (log) for (const { path: file } of changes) log(`regenerated ${relative(config, file)}`);
+  return { project: config.root, design: config.design, changes, complete: true };
+}
 const tsconfig = { compilerOptions: { target: 'ESNext', module: 'ESNext', moduleResolution: 'Bundler', jsx: 'react-jsx', jsxImportSource: 'adg', noEmit: true, strict: true, paths: { adg: ['./.adg/runtime.d.ts'], 'adg/jsx-runtime': ['./.adg/runtime.d.ts'] } }, include: ['**/*.tsx', '**/*.ts', '.adg/*.d.ts'] };
 function starterSources(sources) {
   const layers=sources.filter(name=>name!=='studies');

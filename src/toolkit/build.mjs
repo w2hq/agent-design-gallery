@@ -13,6 +13,7 @@ import { parseFragment } from 'parse5';
 import { CliError, classifyError } from '../cli-output.mjs';
 import { frameDocument } from './frame-document.mjs';
 import { getKitAdapter } from './kit/index.mjs';
+import { kitStylesheetPath } from './kit/config.mjs';
 import { VendorUnavailable } from './kit/vendor.mjs';
 import { sourceDynamicDefines, observeBuildReads } from './dynamic-reads.mjs';
 import { observationDynamicCode } from './observation-dynamic.mjs';
@@ -70,6 +71,11 @@ function validateFrame(frame, study) {
     try { if (typeof frame.locale !== 'string' || !frame.locale.trim()) throw Error(); frame.locale = Intl.getCanonicalLocales(frame.locale)[0]; }
     catch { throw Error('Invalid Frame locale; use a BCP 47 language tag.'); }
   }
+  for (const key of ['group', 'variant']) {
+    const value = frame[key];
+    if (value !== undefined && (typeof value !== 'string' || !value || value !== value.trim()))
+      throw Error(`Invalid Frame ${key}; use a nonempty trimmed string`);
+  }
   if (frame.proposed !== undefined && (typeof frame.proposed !== 'string' || !frame.proposed.trim())) throw Error('Invalid Frame proposed; use a nonempty review scope string');
   if (frame.kind !== undefined) {
     if (study || !['screen', 'specimen', 'host'].includes(frame.kind))
@@ -118,7 +124,7 @@ export async function buildSource(config, file, options = {}) {
     throw new CliError(code === 'INTERNAL_ERROR' ? 'SOURCE_BUILD_FAILED' : code, error.message, { cause: error });
   }
 }
-async function buildDesignSource(config, file, { write = true, allowLegacy = true, snapshot, browser, files, framesOnly = false, bundlePackages = false } = {}) {
+async function buildDesignSource(config, file, { write = true, allowLegacy = true, snapshot, browser, files, framesOnly = false, bundlePackages = false, allowEmpty = false } = {}) {
   if (file.endsWith('.mmd')) return (await import('./arch.mjs')).buildArch(config,file,{snapshot,browser});
   const read = (name, encoding) => {
     if (files) return files.read(name, encoding);
@@ -132,17 +138,16 @@ async function buildDesignSource(config, file, { write = true, allowLegacy = tru
   if (write && existsSync(config.design)) refreshTypes(config);
   const imports = new Set(), sources = sourceDirectories(config);
   const adapter = getKitAdapter(config);
-  const extraCss = [];
+  const extraCss = new Map();
+  const physicalRoot = files ? path.resolve(config.root) : realpathSync(config.root);
   let kitContext = null;
   let buildPlugins;
   let esbuildJsxOptions = { jsx: 'automatic', jsxImportSource: 'adg', jsxDev: true };
   if (adapter) {
-    const physicalRoot = files ? path.resolve(config.root) : realpathSync(config.root);
     for (const cssRel of config.kit.css ?? []) {
-      const candidate = path.resolve(physicalRoot, cssRel);
-      const resolvedCss = files ? candidate : realpathSync(candidate);
+      const resolvedCss = kitStylesheetPath(cssRel, physicalRoot, physicalRoot, files ? name => name : realpathSync);
       dependencies.add(resolvedCss);
-      extraCss.push(await read(resolvedCss, 'utf8'));
+      extraCss.set(resolvedCss, await read(resolvedCss, 'utf8'));
     }
     kitContext = await adapter.createBuildContext({
       config, file, base, physicalRoot, files, snapshot, read,
@@ -219,7 +224,7 @@ async function buildDesignSource(config, file, { write = true, allowLegacy = tru
   if (kitContext?.link) {
     try { ({ executable, dynamic: vendorDynamic, initialized: vendorInitialized } = await kitContext.link(executable)); }
     catch (error) {
-      if (error instanceof VendorUnavailable) return buildDesignSource(config, file, { write, allowLegacy, snapshot, browser, files, framesOnly, bundlePackages: true });
+      if (error instanceof VendorUnavailable) return buildDesignSource(config, file, { write, allowLegacy, snapshot, browser, files, framesOnly, bundlePackages: true, allowEmpty });
       throw error;
     }
   }
@@ -251,13 +256,13 @@ async function buildDesignSource(config, file, { write = true, allowLegacy = tru
     if (/export\s+default[\s\S]*<Frame\b/.test(original)) throw Error(`${relative(config,file)}: feature-internal source must not export Frame defaults; move frames to index.tsx`);
     return { observationDynamic, esm, impactDynamic: moduleDynamic || vendorInitialized || opaqueExecution || esm, frames: [], parts, dependencies: [...dependencies], imports: [...imports].sort(), css: '', tokenCss: '', cssWithoutTokens: '', cssBeforeTokens: '', cssAfterTokens: '' };
   }
-  if (typeof mod.default !== 'function') throw Error(`${relative(config,file)}: export a default function returning Frames`);
-  const { value: frames, dynamic: renderDynamic } = await observeBuildReads(() => adapter
-    ? adapter.renderFrames(mod, kitContext, { relativeFile: relative(config, file), framesOnly })
+  if (typeof mod.default !== 'function' && !(allowEmpty && mod.default === undefined)) throw Error(`${relative(config,file)}: export a default function returning Frames`);
+  const { value: frames, dynamic: renderDynamic } = await observeBuildReads(() => mod.default === undefined ? [] : adapter
+    ? adapter.renderFrames(mod, kitContext, { relativeFile: relative(config, file), framesOnly, allowEmpty })
     : (() => {
         const value = mod.default();
         const items = (Array.isArray(value) ? value.flat(Infinity) : [value]).filter(v => v != null && v !== false);
-        if (!items.length) throw Error(`${relative(config,file)}: default export must return at least one Frame`);
+        if (!items.length && !allowEmpty) throw Error(`${relative(config,file)}: default export must return at least one Frame`);
         return items;
       })());
   const names = new Set();
@@ -266,12 +271,20 @@ async function buildDesignSource(config, file, { write = true, allowLegacy = tru
     try { validateFrame(frame, study); if (names.has(frame.name)) throw Error(`Duplicate frame name ${frame.name}`); names.add(frame.name); }
     catch(error) { throw Error(`${relative(config,file)}: ${frame?.name ?? '-'}: ${error.message}`); }
   }
-  if (framesOnly) return { frames };
+  if (framesOnly || (allowEmpty && !frames.length)) return { frames };
   const tokenFile = path.join(base, 'tokens.css');
   dependencies.add(tokenFile);
   const tokenSource = await read(tokenFile,'utf8'), tokens = snapshot ? parseTokens(tokenSource) : loadTokens(config);
-  const sanitizedExtraCss = extraCss.map(css => css.replace(/^\s*@import\s+(?:["']tailwindcss["']|url\(\s*["']tailwindcss["']\s*\))[^;]*;\s*$/gm, '')).join('\n');
-  const compiler = await compile(`${tailwindThemeCss}\n${themeCss(tokens, { mode: config.kit ? config.kit.tokens : 'strict' })}\n${tailwindPreflightCss}\n@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));\n${sanitizedExtraCss}\n@tailwind utilities;`);
+  const cssImports = [...extraCss.keys()].map(file => `@import ${JSON.stringify('./' + relative({ root: physicalRoot }, file))};`).join('\n');
+  const compiler = await compile(`${tailwindThemeCss}\n${themeCss(tokens, { mode: config.kit ? config.kit.tokens : 'strict' })}\n${tailwindPreflightCss}\n@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));\n${cssImports}\n@tailwind utilities;`, {
+    base: physicalRoot,
+    async loadStylesheet(id, importerBase) {
+      if (id === 'tailwindcss') return { path: id, base: importerBase, content: '' };
+      const file = kitStylesheetPath(id, importerBase, physicalRoot, files ? name => name : realpathSync);
+      dependencies.add(file);
+      return { path: file, base: path.dirname(file), content: extraCss.get(file) ?? await read(file, 'utf8') };
+    },
+  });
   const classes = [...new Set(frames.flatMap(f => [...f.html.matchAll(/\bclass="([^"]*)"/g)].flatMap(m => decodeHTML(m[1]).split(/\s+/).filter(Boolean))))];
   const utilities = compiler.build(classes);
   const defaults = 'html,body{margin:0;font-family:var(--font-ui);color:var(--text);background:var(--canvas)}[data-adg-frame]{display:flex;align-items:flex-start;position:relative;background:var(--canvas)}[data-adg-frame]>*,svg{flex-shrink:0} @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}';

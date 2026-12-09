@@ -197,7 +197,7 @@ export function compileSpecimens({ built, theme, inlineArt = false }) {
     const source = sourceBuilt[side].get(ref.source);
     const frame = source?.frames.find(frame => frame.name === ref.frame);
     if (!frame || !size) throw Error(`Missing ${side} source for ${ref.source}#${ref.frame}`);
-    const fragment = parseFragment(frame.html);
+    const fragment = parseFragment((frame.kitResources ?? '') + frame.html);
     const artLinks = [];
     let authoredStyle = false;
     walk(fragment, (node, parent) => {

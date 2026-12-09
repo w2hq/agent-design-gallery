@@ -99,7 +99,7 @@ async function adapterCall(adapter, method, ...args) {
   }
 }
 
-async function compareFrame(config, file, definition, options, data, { ensureBrowser, ensureServer, clock, log }) {
+async function compareFrame(config, file, definition, options, data, { ensureBrowser, ensureServer, clock, log, output }) {
   const adapter = config.compare, frame = definition.name;
   if (!adapter.fixture) throw new CliError('CONFIG_INVALID', 'Compare needs compare.fixture(name); add it to adg.config.mjs');
   if ([options.region,options.selector,options.page].filter(Boolean).length > 1) throw new CliError('USAGE_INVALID', 'Choose --region, --selector or --page');
@@ -127,7 +127,7 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
     await sheet.emulateMedia({ colorScheme: fixture.theme, reducedMotion: 'reduce' });
     await sheet.evaluate(theme => document.documentElement.setAttribute('data-theme', theme), fixture.theme);
     design = await sheet.locator('[data-adg-frame] > :first-child').evaluate(implementationTexts);
-    const target = path.join(config.output, 'compare', `${path.relative(config.design,file).replace(/\.tsx$/, '').split(path.sep).join('-')}-${safeName(frame)}-${safeName(fixtureName)}`);
+    const target = path.join(output, `${path.relative(config.design,file).replace(/\.tsx$/, '').split(path.sep).join('-')}-${safeName(frame)}-${safeName(fixtureName)}`);
     mkdirSync(target, { recursive: true });
     const screenshots = !options['no-screenshots'];
     if (screenshots) await sheet.screenshot({ path: path.join(target, 'design.png'), clip: frameBox });
@@ -200,7 +200,7 @@ async function compareFrame(config, file, definition, options, data, { ensureBro
     data.summary.extra += report.extra.length;
     if (!data.all && !options.impacted) data.indexPath = paths.html;
     log(`${relative(config, paths.html)}: matched ${report.matched}, ${report.offBy2px.length} off by >2px, ${report.missing.length} missing, ${report.extra.length} extra.`);
-    return {...report, report:path.relative(path.join(config.output,'compare'),paths.html)};
+    return {...report, report:path.relative(output,paths.html)};
   } catch (cause) {
     throw commandFailure(cause, data, [], browser.isConnected() ? 'RENDER_FAILED' : 'BROWSER_FAILED');
   } finally {
@@ -247,6 +247,8 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
     return serverBinding;
   };
   try {
+    if (options['out-dir'] !== undefined && !options['out-dir'].trim()) throw new CliError('USAGE_INVALID', 'Set --out-dir to a directory.');
+    const output = options['out-dir'] === undefined ? path.join(config.output, 'compare') : path.resolve(config.root, options['out-dir']);
     const requestedFrames = options.frame === undefined ? null
       : [...new Set((Array.isArray(options.frame) ? options.frame : [options.frame]).filter(v => v !== undefined))];
     if (requestedFrames?.some(name => typeof name !== 'string' || !name.trim())) {
@@ -277,7 +279,7 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
           continue;
         }
         const frameOptions = batch ? { frame: frame.name, 'no-screenshots': options['no-screenshots'] } : { ...options, frame: frame.name };
-        reports.push(await compareFrame(config,file,frame,frameOptions,data,{ensureBrowser,ensureServer,clock,log}));
+        reports.push(await compareFrame(config,file,frame,frameOptions,data,{ensureBrowser,ensureServer,clock,log,output}));
         if (!data.comparisons.at(-1).settled) throw new CliError('COMPARE_UNSETTLED', 'Comparison text boxes did not settle within 5 seconds.', {humanReported:true});
       }
     }
@@ -294,7 +296,7 @@ export async function compare(config, args = [], options = {}, { launchBrowser =
       }
     }
     if (options.all || ((options.impacted || multiFrame) && reports.length)) {
-      const target=path.join(config.output,'compare'); mkdirSync(target,{recursive:true});
+      const target=output; mkdirSync(target,{recursive:true});
       writeFileSync(path.join(target,'summary.json'),JSON.stringify(reports,null,2)+'\n');
       data.summaryPath = path.join(target,'summary.json');
       writeFileSync(path.join(target,'index.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Design comparisons</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body><div class="page-head"><h1>Design comparisons</h1>${compareThemeControl}</div><table><tr><th>Source</th><th>Frame</th><th>Matched</th><th>Offsets</th><th>Missing</th><th>Extra</th></tr>${reports.map(r=>`<tr><td>${cell(r.asset)}</td><td><a href="${cell(r.report)}">${cell(r.frame)}</a></td><td>${r.matched}</td><td>${r.offBy2px.length}</td><td>${r.missing.length}</td><td>${r.extra.length}</td></tr>`).join('')}</table>${compareThemeScript}</body></html>`);

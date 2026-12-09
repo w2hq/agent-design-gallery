@@ -16,6 +16,7 @@ adg service migrate
 ## Project layout & tokens
 
 - `adg.config.mjs` (or `.js`/`.ts`) configures `requires`, `design`, `output`, `sources`, `check`, optional `kit`, optional `compare`, and optional `sceneProvider`.
+- Run `adg types --json` before typechecking a fresh checkout to regenerate the two `design/.adg` declaration files.
 - `design/tokens.css` defines `:root` and `:root[data-theme="dark"]` blocks with required `--font-ui`, `--font-mono`, `--canvas`, and `--text` tokens and single-line `/* Group */` comments for the Tokens board.
 
 ### Sources
@@ -85,6 +86,8 @@ adg open . --asset=scenes/home.populated.scene
 `scene list|check|render [id...]` selects all scenes without IDs. `--file=<project-path>` intersects selection with exact `scene.sources` membership. `list` starts no preview; `check` captures without PNG writes; `render` writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Check defaults to `both` and render defaults to `system`; both accept `both|light|dark|system`. `--layer=<category>` intersects the selection with the declared classification. Unknown IDs are errors; failed captures exit 2 with partial results when available. Inspect the envelope for startup and cleanup failures.
 
 ### Component-library kits
+
+Relative CSS `@import` paths in kit stylesheets resolve from the importing file and stay within the project root.
 
 Set `kit` in `adg.config.mjs` (`engine: 'react'`, `roots`, `ui`, `packages`, `css`, `tokens: 'tailwind-kit'`) so design TSX imports real shared primitives and stateless Level 2 views directly while `adg check` enforces token parity and import boundaries.
 
@@ -212,13 +215,16 @@ adg review --group=Plugins --proposed --json
 
 - Pass `--base=<task-start-commit>` (plus optional positional `[source...]` operands to ignore unrelated dirty edits, `--head=<rev>` for commit-to-commit review, or repeatable `--commit=<rev>` for individual commits), or omit `--base`/`--commit` to review an arbitrary current frame set (`source[#frame]...`, `--frame`, `--group`, `--layer`, `--exempt`, `--proposed`, optional `--title`).
 - Expressive frames (`data.expressiveFrames`) are always labeled and previewed ahead of ordinary caps.
-- `--format=html` (default: up to 16 previews in diff mode, all selected frames in selection mode; `--max-frames=<n>` overrides and `0` previews all) writes `<output>/review.html` (or custom `<output>/<name>.html` served at `/p/<slug>/review/<name>.html`) and returns `data.localUrl` when the resident hub is running. Add `--no-difference` on Git diffs to omit pixel-diff PNGs and keep live Before/After previews with a Light/Dark toggle.
+- `--format=html` writes `<output>/review.html` by default. Diff mode previews up to 16 frames and selection mode previews every selected frame. Use `--max-frames=<n>` to set a limit or `0` to preview all frames. Use `--no-difference` to omit pixel-difference PNGs on Git reviews.
+- Added, Direct changes and Selected group related previews by Frame `group` or, for frames without a group, by shared source. Use variant pills (including in Zoom), Expand, All frames, or a `#review-<index>` link to inspect individual frames. Frame `variant` overrides the derived pill label.
+- TSX previews support independent Light/Dark overrides and 2× PNG copy and download, including from Zoom. Difference PNGs keep their captured theme and resolution. Scene reviews pair Light/Dark captures with `--theme=both` and support Zoom and copy/download of the original captures. Scene headings link to viewer boards when ADG can locate the project.
+- HTML reviews return `data.localUrl` for registered projects on a running Hub, or `data.localUrlUnavailable` with a warning and next step. Default Scene reviews use `<output>/scene-review/index.html` at `/p/<slug>/scene-review/`. Named `<output>/<name>.html` reviews use `/p/<slug>/review/<name>.html`.
 - `--format=embed` (`--target=antigravity` complete HTML doc, `--target=codex` `< 1 MB` fragment) caps stacked cards at 8 prioritized frames without pixel-diff PNGs. Use `--format=png` only when HTML/embed cannot be used.
 - Verify offline exports with network disabled before sharing (embedded fonts, artwork, computed paint, still motion specimens). Source build failures exit 2 with partial results in `data.path` ([agent-interface.md#review](agent-interface.md#review)).
 
 ## Compare
 
-`adg compare [--all | --impacted --base=<rev> | <source>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays only when visual verification is needed.
+`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays only when visual verification is needed.
 
 ## Architecture sources
 

@@ -1,4 +1,5 @@
 import { icons } from 'lucide';
+import { parseFragment } from 'parse5';
 import {
   artworkSource,
   assertStaticElement,
@@ -257,7 +258,27 @@ function flattenFrameResults(value, Fragment, out = []) {
   return out;
 }
 
-export function renderReactFrames(mod, { React, ReactDOMServer, relativeFile }) {
+function separateStyleResources(html) {
+  if (!html.includes('precedence=')) return { html };
+  const ranges = parseFragment(html, { sourceCodeLocationInfo: true }).childNodes.filter(node => {
+    if (node.tagName !== 'style' && node.tagName !== 'link') return false;
+    const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
+    const precedence = attrs.get('data-precedence') ?? attrs.get('precedence');
+    return !!precedence && (node.tagName === 'style'
+      ? !!(attrs.get('data-href') ?? attrs.get('href'))
+      : attrs.get('rel') === 'stylesheet' && !!attrs.get('href'));
+  }).map(node => node.sourceCodeLocation);
+  if (!ranges.length) return { html };
+  let content = '', kitResources = '', offset = 0;
+  for (const { startOffset, endOffset } of ranges) {
+    content += html.slice(offset, startOffset);
+    kitResources += html.slice(startOffset, endOffset);
+    offset = endOffset;
+  }
+  return { html: content + html.slice(offset), kitResources };
+}
+
+export function renderReactFrames(mod, { React, ReactDOMServer, relativeFile, allowEmpty }) {
   const renderToStaticMarkup =
     ReactDOMServer.renderToStaticMarkup ?? ReactDOMServer.default?.renderToStaticMarkup;
   if (typeof renderToStaticMarkup !== 'function') {
@@ -266,7 +287,7 @@ export function renderReactFrames(mod, { React, ReactDOMServer, relativeFile }) 
 
   const rawValue = mod.default();
   const items = flattenFrameResults(rawValue, React.Fragment);
-  if (!items.length) {
+  if (!items.length && !allowEmpty) {
     throw Error(`${relativeFile}: default export must return at least one Frame`);
   }
 
@@ -285,8 +306,7 @@ export function renderReactFrames(mod, { React, ReactDOMServer, relativeFile }) 
       }
       const { children, ...frameProps } = item.props ?? {};
       const rawHtml = renderToStaticMarkup(children ?? null);
-      const html = unwrapAdgMarkers(rawHtml);
-      const frame = { frame: true, ...frameProps, html };
+      const frame = { frame: true, ...frameProps, ...separateStyleResources(unwrapAdgMarkers(rawHtml)) };
       transferFrameOrigin(item, frame);
       return frame;
     });

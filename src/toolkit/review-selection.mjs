@@ -202,6 +202,8 @@ export async function collectSelection(config, {
       builtFrame: frame,
       kind: frame.kind ?? null,
       proposed: frame.proposed ?? null,
+      group: frame.group ?? null,
+      variant: frame.variant ?? null,
       expressive: frame.expressive ?? null,
       note: frame.note ?? null,
       exemptReason: activeExemptionMap.get(entryKey)?.reason ?? null,

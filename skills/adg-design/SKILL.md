@@ -39,6 +39,26 @@ Record the starting Git revision before editing so scoped checks and reviews sta
 base=$(git rev-parse HEAD)
 ```
 
+## Review handoff and visual QA
+
+Run `adg types --json` before typechecking authored designs in a fresh checkout. Use optional `<Frame group="Button" variant="Primary" />` metadata alongside the required frame name to group related previews and label their pills. Frames without an explicit group can be grouped by source in the HTML review.
+
+Generate one full HTML report for the scope. Choose the command that matches the review:
+
+```sh
+adg review --base="$base" --no-difference --json
+adg review --base="$base" --head=HEAD --no-difference --json
+adg review design/modules/example.tsx --base="$base" --no-difference --json
+adg review --scenes --base="$base" --json
+adg review --scene=feature.ready --base="$base" --json
+```
+
+For concurrent edits, use `--head=HEAD` to review committed work or pass explicit authored sources to scope a working-tree review. Use `adg review <source>#<frame> --json` for a frame selection without a Git diff. Pass `--max-frames=0` when approval needs every frame previewed.
+
+Share `data.localUrl` when available. Otherwise report `data.localUrlUnavailable` with its next step and identify the saved artifact by `data.path`. Use `--format=embed` only when the reviewer explicitly requests an inline chat preview.
+
+Use `adg inspect <source> --frame=<name> --json` and targeted `adg render <source> --frame=<name> --theme=system --json` for TSX visual QA. Use `adg scene check <id> --theme=system --json` for runtime scenes. Check both themes when theme-dependent visuals change or when requested. For a configured fixture, `adg compare --out-dir=<dir>` places comparison artifacts in a task directory.
+
 ## Route 1: Design a specific point (Design-first)
 
 Do not redraw unrelated screens. Scope the change to the target feature or component.
@@ -71,29 +91,7 @@ Do not redraw unrelated screens. Scope the change to the target feature or compo
 
    Resolve every error finding before showing the design.
 
-4. **Generate and deliver the review artifact:**
-
-   ```sh
-   # Default standalone offline HTML (add --no-difference for code-only Before/After without diff PNGs):
-   adg review --base="$base" --json
-   adg review --base="$base" --no-difference --json
-   # Commit-to-commit or selected-commits review without reading the working tree:
-   adg review --base="$base" --head=HEAD --no-difference --json
-   adg review --commit=<rev1> --commit=<rev2> --no-difference --json
-   # Stock frame-set review without a Git diff (source#frame batches, chapters, layers, --kind, --exempt, --proposed):
-   adg review --kind=specimen --out=<output>/specimens.html --json
-   adg review --kind=host --out=<output>/host.html --json
-   adg review --exempt --out=<output>/exempt.html --json
-   adg review surfaces/a.tsx#f1 surfaces/b.tsx#f2 --title="Batch 1" --json
-   adg review --group=<chapter> --proposed --json
-   # Compact inline embed (for Codex or Antigravity chat hosts):
-   adg review --base="$base" --format=embed --target=codex --json
-   adg review --base="$base" --format=embed --target=antigravity --json
-   # Static 2x summary PNG (only when requested or HTML cannot render):
-   adg review --base="$base" --format=png --json
-   ```
-
-   Share the artifact path returned in `data.path`. Full HTML previews 16 prioritized frames and lists the rest by name (`data.unpreviewed`); add `--max-frames=0` only when an approval needs every frame previewed. When interactive board review, Playable transitions, or pinned comments are helpful, also offer `adg open` or a `adg link` URL.
+4. Generate and share one full HTML report using the review handoff above.
 
 5. **Hard stop:** do **not** implement a new visual direction or redesign in application code until the user approves the proposed frames.
 
@@ -130,17 +128,7 @@ Do not redraw unrelated screens. Scope the change to the target feature or compo
    - Update `design/implementation.json` ([implementation mappings](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#implementation-mappings)) with exact bindings for new or moved files/symbols/styles (whole-source bindings without `part` for surfaces; version 2 transition bindings for motion edges).
    - For current surface frames under `check.lifecycle: true`, declare `fixture` and `capture` when the project uses `compare`, or add a reasoned `captureExemptions` entry in `design/implementation.json` when faithful capture is unavailable.
 
-5. **Verify end to end (two-tier loop):** Use the scene verification below for scene-backed areas and the frame checks below for TSX-backed areas.
-   - **Fast iteration tier (while refining layout/styles):** use selective checks and targeted single-theme visual QA first:
-     ```sh
-     adg check --impacted --base="$base" --read-only --json
-     adg render <source> --frame=<name> --json      # defaults to --theme=system
-     adg compare --impacted --base="$base" --json   # when compare is configured
-     ```
-   - **Final closeout tier (once visual QA passes):** run full `adg check --read-only --json`, full `adg compare --all --json` (when configured, single run in the fixture theme), and generate any `adg review` handoff ONCE (HTML and embed reviews include a live Light/Dark toggle). Omit `adg review` HTML during direct live-preview micro-iterations when no approval handoff is requested.
-   - Run the repository's own typecheck, unit/integration tests, and any implementation style/consumer/token checks.
-   - **Single-theme visual QA by default:** `adg check` already enforces token compliance in both light and dark at zero LLM-token cost. Visually inspect only the `system` theme during routine layout/copy/behavior edits. Pass `--theme=both` (and inspect both themes in the app) only when touching color/shadow/border tokens (`design/tokens.css`, `kit.css`), theme-conditional styles (`dark:` / `[data-theme="dark"]`), `data-brand` artwork, custom alpha/gradient/chart paint, a new direction/initial `kit` setup, or when explicitly requested.
-   - Treat `adg compare` findings as a review list (fix missing/extra text, wrong order, or systematic offsets; isolated 2–3 px differences do not require pixel-chasing). Without `compare`, verify the running app directly (browser / accessibility tree / visual check) in the default theme (both themes only when triggered above).
+5. Run the repository's checks and use the visual QA above for the affected frames or scenes. Treat Compare findings as a review list for text, layout, and position differences. Generate a review at handoff when requested.
 
 ## Route 3: Everyday UI change (Code-first)
 
@@ -154,11 +142,11 @@ For routine changes within the current visual direction, use the workflow for th
    ```
 
 3. Update the owning `design/*.tsx` sources and `design/implementation.json` in the same task. Delete retired counterparts and unreferenced assets immediately; never leave stale `OWNER_IMPLEMENTATION_MISSING` bindings.
-4. Follow the two-tier verification loop: during edits run `adg check --impacted --base="$base" --read-only --json`, single-theme `adg render` (default `--theme=system`), and targeted `adg compare --impacted --base="$base" --json` (if configured) plus repository checks/tests. Once visual QA is clean, run full `adg check --read-only --json` / `adg compare --all --json` and generate `adg review --base="$base" --json` once (omitting `adg review` during direct live-preview micro-iterations when no approval handoff is requested). Only do dual-theme visual checks (`--theme=both`) when touching tokens, theme-conditional styles, `data-brand` artwork, custom alpha/gradient paint, or when asked. Keep shared `kit` views split by section (`< ~300` lines per file).
+4. Run `adg check --impacted --base="$base" --read-only --json` during iteration and the repository's required checks at closeout. Use the targeted visual QA above. Keep shared `kit` views split by section.
 
 ### Verify a scene-backed area
 
-Implement the runtime change, update scenario data and readiness, then run `adg scene list --file=<project-path> --json` to find IDs explicitly indexed by that path. Exercise affected real interactions and run `adg scene check <id> --theme=system --json` during iteration. At closeout run `adg check --read-only --json` and generate `adg review --scene=<id> --base="$base" --json` when a Git comparison is needed. Share a TSX proposal and its implemented scene reports together when accepting a new direction.
+Implement the runtime change, update scenario data and readiness, then run `adg scene list --file=<project-path> --json` to find IDs explicitly indexed by that path. Exercise affected real interactions and run `adg scene check <id> --theme=system --json` during iteration. At closeout run the required repository checks and use the review handoff above when a Git comparison is needed. Share a TSX proposal and its implemented scene reports together when accepting a new direction.
 
 ## Route 4: Iterate on ADG board comments
 

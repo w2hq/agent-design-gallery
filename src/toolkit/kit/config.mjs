@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { CliError } from '../../cli-output.mjs';
 import { expressiveThemeTokens, themeColorTokens } from '../tokens.mjs';
@@ -213,22 +213,34 @@ export function kitWatchDirectories(config) {
   return collapsed;
 }
 
+export function kitStylesheetPath(id, base, root, resolve = realpathSync) {
+  const file = path.resolve(base, id);
+  if (/^[a-z][a-z\d+.-]*:/i.test(id) || path.isAbsolute(id) || !isWithinDirectory(file, root) || isInNodeModules(file))
+    throw new CliError('CONFIG_INVALID', `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`);
+  const physical = resolve(file);
+  if (!isWithinDirectory(physical, root) || isInNodeModules(physical))
+    throw new CliError('CONFIG_INVALID', `Kit stylesheet import ${JSON.stringify(id)} must resolve inside the project root.`);
+  return physical;
+}
+
 function collectKitCssSources(entryFiles, rootDir) {
   const seen = new Set();
   const sources = [];
-  const visit = file => {
-    if (seen.has(file) || !isWithinDirectory(file, rootDir) || !existsSync(file)) return;
+  const visit = (id, base) => {
+    let file;
+    try { file = kitStylesheetPath(id, base, rootDir); }
+    catch (error) { if (error.code === 'ENOENT' || error.code === 'CONFIG_INVALID') return; throw error; }
+    if (seen.has(file)) return;
     seen.add(file);
     const raw = readFileSync(file, 'utf8');
     const clean = raw.replace(/\/\*[\s\S]*?\*\//g, '');
     sources.push(clean);
     for (const match of clean.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']\s*\)?[^;]*;/g)) {
       const spec = match[1].trim();
-      if (!spec.startsWith('.')) continue;
-      visit(path.resolve(path.dirname(file), spec));
+      if (spec !== 'tailwindcss') visit(spec, path.dirname(file));
     }
   };
-  for (const file of entryFiles) visit(file);
+  for (const file of entryFiles) visit(file, rootDir);
   return sources.join('\n');
 }
 
@@ -252,8 +264,7 @@ function extractThemeBlocks(css, inlineOnly = false) {
 
 export function kitThemeTokenFindings(config, tokens) {
   if (!config?.kit || config.kit.tokens !== 'tailwind-kit' || !config.kit.css?.length || !tokens) return [];
-  const entryFiles = config.kit.css.map(rel => path.resolve(config.root, rel));
-  const combined = collectKitCssSources(entryFiles, path.resolve(config.root));
+  const combined = collectKitCssSources(config.kit.css, realpathSync(config.root));
   if (!/@import\s+["']tailwindcss["']|@theme\b/.test(combined)) return [];
   const declared = new Set();
   for (const body of extractThemeBlocks(combined)) {

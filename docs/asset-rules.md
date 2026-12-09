@@ -128,6 +128,7 @@ or rendering effects. It does not justify a second frame for another language.
 ## States, frame names and fidelity
 
 - Frame names are scoped to their source file. A single-part file names its states or variants without repeating the file or part name: `components/button.tsx` uses `primary`, `disabled` and `pending`.
+- Optional Frame `group` and `variant` are nonempty, trimmed strings for HTML review. Use a shared `group` to gather related frames across sources and `variant` for a short pill label. Frame names still identify frames within their source.
 - A multi-part file prefixes each frame with the part: `<part>` or `<part>-<state>`. Name parts after real usage. Give each part one named function and keep source lines under 140 characters.
 - Generic component variants stay in the component source. Feature states and variants stay in their owning module. Crop part frames to their content.
 - Add a surface frame only when the full-page or full-region layout changes, such as a platform layout, a minimum viewport or a banner that changes page geometry. Use full window or region dimensions. Local control states belong to their component or module.

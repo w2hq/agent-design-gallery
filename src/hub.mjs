@@ -11,7 +11,7 @@ import { hubFile, json, shell, viewerFile } from './http.mjs';
 import { CliError, asCliError } from './cli-output.mjs';
 import { loadConfig } from './toolkit/config.mjs';
 import { cleanup } from './toolkit/results.mjs';
-import { hubPublicOrigin, publishHubAddress } from './hub/project-link.mjs';
+import { hubPublicOrigin, publishHubAddress, reviewRouteFile } from './hub/project-link.mjs';
 
 export async function startHub({ port = 4310, stateDirectory = defaultStateDirectory, publicOrigin = process.env.ADG_PUBLIC_ORIGIN, idleTimeout = 300_000, onDiagnostic, onFatal, startViewer = startServer } = {}) {
   publicOrigin = hubPublicOrigin(publicOrigin);
@@ -65,19 +65,18 @@ export async function startHub({ port = 4310, stateDirectory = defaultStateDirec
           return;
         }
         const slug = projectRoute[1];
-        const reviewMatch = route[2]?.match(/^\/(review(?:-embed)?\.html)$|^\/review\/([A-Za-z0-9._-]+\.html)$/);
-        if (reviewMatch) {
+        const filename = reviewRouteFile(route[2]);
+        if (filename) {
           if (!read) return json(response, 405, { error: 'Review HTML files are read-only.' });
-          const filename = reviewMatch[1] ?? reviewMatch[2];
-          if (filename.includes('..')) return json(response, 404, { error: 'Review file not found.' });
           const project = (await listProjects(stateDirectory)).find(item => item.slug === slug);
           if (!project) return json(response, 404, { error: 'Unknown project; run adg root scan.' });
           const config = await loadConfig(project.path, { checkVersion: false });
           let content;
           try {
             const outputRoot = await realpath(config.output);
-            const target = await realpath(path.join(outputRoot, filename));
-            if (path.dirname(target) !== outputRoot || !(await stat(target)).isFile()) {
+            const expected = path.join(outputRoot, filename);
+            const target = await realpath(expected);
+            if (path.dirname(target) !== path.dirname(expected) || !(await stat(target)).isFile()) {
               return json(response, 404, { error: 'Review file not found.' });
             }
             content = await readFile(target);

@@ -77,7 +77,7 @@ export class CliError extends Error {
 }
 
 const canonicalCommands = new Set([
-  'scene', 'scene list', 'scene check', 'scene render', 'comments migrate', 'comments', 'open', 'link', 'serve', 'root', 'service', 'skill', 'migrate', 'init', 'check', 'render', 'compare', 'diff', 'review', 'owner', 'impact', 'inspect', 'motion',
+  'scene', 'scene list', 'scene check', 'scene render', 'comments migrate', 'comments', 'open', 'link', 'serve', 'root', 'service', 'skill', 'migrate', 'init', 'types', 'check', 'render', 'compare', 'diff', 'review', 'owner', 'impact', 'inspect', 'motion',
   'comments list', 'comments read', 'comments reply', 'comments resolve',
   'root add', 'root remove', 'root list', 'root scan',
   'service install', 'service uninstall', 'service status', 'service logs', 'service migrate',
@@ -195,6 +195,7 @@ export function nextActions(code, context = {}) {
         break;
       }
       argv = ['adg', 'compare'];
+      if (values['out-dir']) argv.push(`--out-dir=${values['out-dir']}`);
       if (values.all) {
         argv.push('--all');
         if (values['no-screenshots']) argv.push('--no-screenshots');
