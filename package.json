@@ -19,7 +19,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/whzxc/agent-design-gallery.git"
+    "url": "git+https://github.com/w2hq/agent-design-gallery.git"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -51,9 +51,9 @@
     "postcss-scss": "4.0.9",
     "tailwindcss": "4.3.4"
   },
-  "homepage": "https://github.com/whzxc/agent-design-gallery#readme",
+  "homepage": "https://github.com/w2hq/agent-design-gallery#readme",
   "bugs": {
-    "url": "https://github.com/whzxc/agent-design-gallery/issues"
+    "url": "https://github.com/w2hq/agent-design-gallery/issues"
   },
   "optionalDependencies": {
     "@astrojs/compiler-rs": "0.5.2"

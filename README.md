@@ -20,7 +20,7 @@ ADG ships agent-first skills for Codex, Claude Code, Antigravity, Cursor and oth
 
 To have a local agent onboard a repository before installing skills:
 
-> Set up ADG for this repository. Follow https://raw.githubusercontent.com/whzxc/agent-design-gallery/main/skills/adg-setup/SKILL.md
+> Set up ADG for this repository. Follow https://raw.githubusercontent.com/w2hq/agent-design-gallery/main/skills/adg-setup/SKILL.md
 
 Once `adg` is installed globally, install the bundled skills directly:
 
@@ -216,7 +216,7 @@ The development server serves the checked-in frontend and `design/tokens.css` di
 
 After a completed runtime or dependency milestone passes its relevant checks and required design approvals, maintainers update the global installation and verify the deployed viewer as part of delivery. Follow [AGENTS.md](AGENTS.md) for packing, installation, restart conditions and endpoint verification. Documentation-only, test-only and fixture-only commits skip this update.
 
-Maintainers publish releases through [GitHub Actions](https://github.com/whzxc/agent-design-gallery/actions/workflows/publish.yml) using npm trusted publishing (see [AGENTS.md](AGENTS.md)). Local milestone updates can install a tarball without publishing or changing the package version.
+Maintainers publish releases through [GitHub Actions](https://github.com/w2hq/agent-design-gallery/actions/workflows/publish.yml) using npm trusted publishing (see [AGENTS.md](AGENTS.md)). Local milestone updates can install a tarball without publishing or changing the package version.
 
 ARC's MIT-licensed gallery is the starting point; the MIT license and Lucide/Feather icon notices are retained in `LICENSE`.
 
