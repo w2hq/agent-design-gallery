@@ -10,6 +10,31 @@
     {"file": "tooling/perf-recent.ts", "match": "web:requestAnimationFrame", "within": "clock", "reason": "Samples readiness and layout timing in a performance benchmark."}
   ],
   "patterns": {
+    "review-card-reveal": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "fade",
+      "properties": ["opacity"],
+      "parameters": {"duration": "--motion-fast", "easing": "--ease-standard"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "src/toolkit/review-controls.ts", "match": "css:.card-actions", "within": "cardActionStyles"},
+        {"file": "src/toolkit/review-controls.ts", "match": "css:.frame-card .card-head .origin strong svg,.scene-card .card-head h2 a svg", "within": "cardActionStyles"}
+      ]
+    },
+    "zoom-navigation-hover": {
+      "kind": "transition",
+      "action": "replace",
+      "effect": "crossfade",
+      "properties": ["background-color"],
+      "parameters": {"duration": "--motion-fast", "easing": "--ease-standard"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "src/toolkit/review-controls.ts", "match": "css:.zoom-navigation button", "within": "controlStyles"}
+      ]
+    },
     "busy-spinner": {
       "kind": "ambient",
       "action": "loop",

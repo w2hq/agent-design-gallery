@@ -10,8 +10,10 @@
 
   /* Motion */
   --motion-navigation: 0ms;
+  --motion-fast: 120ms;
   --motion-switcher: 160ms;
   --motion-spinner: 900ms;
+  --ease-standard: ease;
   --ease-switcher: ease-out;
   --ease-spinner: linear;
 
