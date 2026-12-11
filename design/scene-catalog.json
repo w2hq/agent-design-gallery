@@ -2496,6 +2496,9 @@
       "fixture": "standalone-review-zoom",
       "actions": [
         {
+          "hover": "[data-variant-set] [data-frame=\"status-ready\"]"
+        },
+        {
           "click": "[data-variant-set] [data-frame=\"status-ready\"] > .card-head [data-enlarge]"
         },
         {

@@ -6,6 +6,7 @@ import { posix } from 'node:path';
 import { restoreSpecimenAttributes } from './review-specimens.ts';
 import { renderCaptureExemptions } from './capture-exemptions.ts';
 import {
+  cardActionStyles,
   controlStyles,
   escape,
   exportStatus,
@@ -387,7 +388,7 @@ export function reviewDocument(
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; ${framesPolicy}base-uri 'none'; form-action 'none'">
   <title>${escape(title)} · Design review</title>
   <style id="review-properties">${cssText(properties.join('\n'))}</style>
-  <style>${controlStyles}${documentStyles}</style>
+  <style>${controlStyles}${cardActionStyles}${documentStyles}</style>
 </head>
 <body>
   <header id="top" class="masthead">
@@ -601,6 +602,8 @@ function cardHtml(
         ${card.proposed ? `<span class="role-label">Proposed · ${escape(card.proposed)}</span>` : ''}
         ${card.exemptReason ? '<span class="role-label role-exempt">Exempt</span>' : ''}
         ${card.expressive ? `<span class="role-label">Signature moment · ${escape(card.expressive)}</span>` : ''}
+      </div>
+      <div class="card-actions">
         ${themeButton(theme)}${pngButtons()}
         <button type="button" class="enlarge" data-enlarge="${single ? 'after' : 'compare'}" aria-label="${enlargeLabel}" title="${enlargeLabel}">${icons.expand}</button>
       </div>
@@ -617,7 +620,7 @@ function cardHtml(
         ${side === 'before' && card.previousOrigin ? `<small>${escape((card.previousOrigin as ReviewOrigin).title)} · ${escape((card.previousOrigin as ReviewOrigin).frame)}</small>` : ''}
         ${side === 'difference' ? `<span class="diff-meta">${card.differentPixels ? `<small>${card.differentPixels.toLocaleString('en-US')} px changed</small>` : ''}<small class="diff-theme-note" data-diff-theme-note hidden>${theme === 'dark' ? 'Dark' : 'Light'} diff</small></span>` : ''}
       </figcaption>`
-            }<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${icons.expand}</button><div class="pane-actions">${pngButtons()}</div>` : '<span class="absent">Absent at base</span>'}</div></figure>`,
+            }<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${single ? '' : icons.expand}</button>${single ? '' : `<div class="pane-actions">${pngButtons()}</div>`}` : '<span class="absent">Absent at base</span>'}</div></figure>`,
         )
         .join('')}
     </div>
@@ -1108,7 +1111,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       : [];
     return {
       title: card.querySelector('.origin')!,
-      trigger: card.querySelector<HTMLElement>('.card-meta [data-enlarge]'),
+      trigger: card.querySelector<HTMLElement>('.card-actions [data-enlarge]'),
       theme,
       sides,
       variants,
@@ -1302,12 +1305,13 @@ const documentStyles = `
   }
   .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-bar{padding-block:5px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));align-items:start;gap:5px;padding:6px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{padding:3px 8px;gap:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{min-height:30px;padding:3px 8px;gap:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions{right:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions .enlarge{width:24px;height:24px;min-height:24px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .origin strong{max-width:100%;font-size:13px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .breadcrumbs{display:none}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .panes{padding:2px 5px 3px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .stage{--stage-inset:6px;--stage-min-height:32px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] :is(.pane-trigger svg,.pane-actions){top:2px}
   @media(min-width:820px){
     .variant-set[data-compact-grid="true"][data-expanded="true"] [data-wide="true"]{grid-column:span 2}
   }
@@ -1360,7 +1364,8 @@ const documentStyles = `
   .card-head .origin{display:flex;align-items:baseline;gap:8px}
   .card-head .breadcrumbs,.card-head .origin strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .card-head .crumb-separator{margin-inline:6px}
-  .card-head .origin strong{flex:none;max-width:75%}
+  .card-head .origin strong{flex:none;max-width:100%}
+  .card-meta:not(:has(.role-label)){display:none}
   .card-meta{display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
   .role-label{font-size:10px;color:var(--accent);background:var(--nav-tint);border-radius:999px;padding:1px 7px}
   .role-exempt{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent)}

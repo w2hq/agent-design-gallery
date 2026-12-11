@@ -326,6 +326,21 @@ export function reviewScript<Args extends { toString(): string }[]>(
   return `(${mount.toString()})((${reviewControls.toString()})(${JSON.stringify(pngButtons())},${JSON.stringify({ dark: icons.moon, light: icons.sun })})${args.map(arg => ',(' + arg.toString() + ')').join('')});`;
 }
 
+export const cardActionStyles = `
+  .card-head{position:relative;min-height:38px}
+  .card-actions{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:1;display:inline-flex;align-items:center;gap:4px;
+    padding-left:18px;background:linear-gradient(90deg,transparent,var(--panel) 18px);opacity:0;pointer-events:none;transition:opacity 120ms ease}
+  :is(.frame-card,.scene-card):is(:hover,:focus-within) .card-actions{opacity:1;pointer-events:auto}
+  .frame-card .card-head .origin strong svg,.scene-card .card-head h2 a svg{opacity:0;transition:opacity 120ms ease}
+  .frame-card:is(:hover,:focus-within) .card-head .origin strong svg,
+  .scene-card:is(:hover,:focus-within) .card-head h2 a svg{opacity:1}
+  @media(hover:none){
+    .card-head{flex-wrap:wrap}
+    .card-actions{position:static;transform:none;opacity:1;pointer-events:auto;padding-left:0;background:none}
+    .frame-card .card-head .origin strong svg,.scene-card .card-head h2 a svg{opacity:1}
+  }
+`;
+
 export const controlStyles = `
   [hidden]{display:none!important}
   [data-card-theme="light"]{--well:var(--light-well)}

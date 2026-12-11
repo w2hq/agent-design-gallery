@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { previewURL } from '../link.ts';
 import { scenePath } from './scene-provider.ts';
 import {
+  cardActionStyles,
   controlStyles,
   escape,
   exportStatus,
@@ -94,7 +95,7 @@ export async function sceneReport(
       return `<article class="scene-card" data-scene="${escape(id)}">
       <header class="card-head">
         <h2 data-scene-title>${heading} <small>${escape(id)}</small></h2>
-        <div class="card-meta">
+        <div class="card-actions">
           ${views.length > 1 ? themeButton(initialTheme) : ''}
           ${hasImage ? pngButtons() + `<button type="button" class="enlarge" data-enlarge="compare" aria-label="Enlarge scene">${icons.expand}</button>` : ''}
         </div>
@@ -107,7 +108,7 @@ export async function sceneReport(
   return `<!doctype html><html lang="en" data-theme="${initialTheme}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-    <title>Scene review · ${escape(data.projectName)}</title><style>${tokens}${wells}${controlStyles}${styles}</style></head>
+    <title>Scene review · ${escape(data.projectName)}</title><style>${tokens}${wells}${controlStyles}${cardActionStyles}${styles}</style></head>
     <body><main><header class="masthead"><div class="masthead-title"><h1>Scene review · ${escape(data.projectName)}</h1>
     ${
       data.themes.length > 1
@@ -141,7 +142,7 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
     const active = card.querySelector(`[data-capture-theme="${theme}"]`);
     for (const row of card.querySelectorAll<HTMLElement>('[data-capture-theme]')) row.hidden = row !== active;
     updateThemeButton(card.querySelector('[data-card-theme-toggle]'), theme);
-    for (const button of card.querySelectorAll<HTMLElement>('.card-meta :is([data-png],[data-enlarge])'))
+    for (const button of card.querySelectorAll<HTMLElement>('.card-actions :is([data-png],[data-enlarge])'))
       button.hidden = !active?.querySelector('img');
   }
 
@@ -250,7 +251,7 @@ const styles = `
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .masthead{display:grid;gap:5px;margin-bottom:6px}
   .masthead-title,.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .theme-choices,.card-meta{display:flex;gap:5px}
+  .theme-choices{display:flex;gap:5px}
   .scene-card{min-width:0;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-panel)}
   .card-head{margin-bottom:6px}
   .scene-capture{display:grid;gap:8px;margin-top:4px}
