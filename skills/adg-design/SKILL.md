@@ -41,6 +41,8 @@ base=$(git rev-parse HEAD)
 
 ## Review handoff and visual QA
 
+Write `<Frame note="..." />`, capture exemption reasons, and other reader-facing review descriptions in the reviewer’s language. Use Simplified Chinese for Chinese-language reviews. Keep frame `name` identifiers in ASCII kebab-case and preserve identifiers and short technical terms verbatim.
+
 Run `adg types --json` before typechecking authored designs in a fresh checkout. Use optional `<Frame group="Button" variant="Primary" />` metadata alongside the required frame name to group variants of the same component or element and label their pills. Give each element its own family when a feature spans layers. HTML reviews put high-value frames first, show small component families in dense grids, and show the first variant beneath a full-width pill bar when a larger low-density family starts collapsed in a mixed section. Low-density component, host, and specimen frames can group by source when they have no explicit group.
 
 Generate one full HTML report for the scope. Choose the command that matches the review:

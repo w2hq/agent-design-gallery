@@ -127,7 +127,8 @@ or rendering effects. It does not justify a second frame for another language.
 
 ## States, frame names and fidelity
 
-- Frame names are scoped to their source file. A single-part file names its states or variants without repeating the file or part name: `components/button.tsx` uses `primary`, `disabled` and `pending`.
+- Frame `name` identifiers use ASCII kebab-case and are scoped to their source file. A single-part file names its states or variants without repeating the file or part name: `components/button.tsx` uses `primary`, `disabled` and `pending`.
+- Write optional `<Frame note>` text, `captureExemptions` reasons, and reader-facing review labels in the reviewer’s or product’s language.
 - Optional Frame `group` and `variant` are nonempty, trimmed strings for HTML review. Use `group` for variants of the same component or element, such as directions for one screen. Keep a feature’s component, module, and surface frames in their own families. Use `variant` for a short pill label. Frame names still identify frames within their source. See the [review layout](design-toolkit.md#review-handoff).
 - A multi-part file prefixes each frame with the part: `<part>` or `<part>-<state>`. Name parts after real usage. Give each part one named function and keep source lines under 140 characters.
 - Generic component variants stay in the component source. Feature states and variants stay in their owning module. Crop part frames to their content.
@@ -389,8 +390,8 @@ See the [motion patterns, transitions and flow syntax](design-toolkit.md#frame-t
 ## Architecture assets
 
 Keep one Mermaid diagram per `.mmd` file in the configured project-root `arch`
-directory. Each has one `default` frame. An optional same-basename `.md` records an
-English review note, `owners` mapping to existing project files/globs and a status.
+directory. Each has one `default` frame. An optional same-basename `.md` records a
+review note in the reviewer's language, `owners` mapping to existing project files/globs and a status.
 Keep explanation in that note and preserve the diagram as the structural source.
 
 Use the toolkit's phase/mark vocabulary and project tokens. Architecture assets follow

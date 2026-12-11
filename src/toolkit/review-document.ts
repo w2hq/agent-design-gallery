@@ -1248,7 +1248,7 @@ const documentStyles = `
   *,*::before,*::after{box-sizing:border-box}
   body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.5}
   h1,h2,h3,h4,p,ul,figure{margin:0} a{color:inherit;text-decoration:none}
-  code,#zoom-scale{font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace}
+  code{font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace}
   :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   .shell{max-width:1680px;margin-inline:auto;padding-inline:clamp(16px,2.6vw,42px)}
   .masthead{background:var(--top);border-bottom:1px solid var(--line)}
@@ -1390,7 +1390,7 @@ const documentStyles = `
   .names li{display:flex;gap:9px;flex-wrap:wrap;overflow-wrap:anywhere}
   .failures{padding:14px 17px;border:1px solid var(--warning);border-radius:9px}
   .failures :is(h2,h3){font-size:16px;color:var(--warning)}
-  @media(max-width:760px){.layout{padding-top:14px}.panes{gap:7px}.section-head h2{font-size:20px}.zoom-header{flex-wrap:wrap}}
+  @media(max-width:760px){.layout{padding-top:14px}.panes{gap:7px}.section-head h2{font-size:20px}}
   @media(max-width:540px){.panes,[data-section="added"] .section-body,[data-section="selected"] .section-body{grid-template-columns:minmax(0,1fr)}.masthead-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px}
     .revisions,.commit-index-meta{display:none}.theme-toggle{border-left:0;padding-left:0}.commit-title-row{flex-wrap:wrap}.commit-range{margin-left:0}h1{font-size:15px}h1 span{font-size:11px}
     .section-head{margin-bottom:10px}.card-head{flex-wrap:wrap}.card-head :is(h3,h4){flex-basis:100%}}

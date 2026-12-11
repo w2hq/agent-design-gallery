@@ -46,25 +46,32 @@ export function zoomDialog(theme: string, toggle = true) {
   return `<dialog id="frame-zoom" aria-labelledby="zoom-title">
     <header class="zoom-header">
       <div id="zoom-title"></div>
-      <div class="zoom-actions" aria-label="Zoom controls">
-        <div class="zoom-navigation" data-zoom-navigation hidden>
-          <button type="button" class="enlarge" data-zoom="prev" aria-label="Previous frame" title="Previous frame (←)">${icon('<path d="m15 6-6 6 6 6"/>')}</button>
-          <output id="zoom-position" aria-label="Frame position"></output>
-          <button type="button" class="enlarge" data-zoom="next" aria-label="Next frame" title="Next frame (→)">${icon('<path d="m9 6 6 6-6 6"/>')}</button>
-        </div>
+      <div class="zoom-actions" role="group" aria-label="Frame actions">
         ${toggle ? themeButton(theme, 'data-zoom-theme') : ''}
         ${pngButtons()}
-        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-        <output id="zoom-scale"></output>
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <button type="button" data-zoom="fit">Fit</button>
-        <button type="button" data-zoom="actual">100%</button>
+        <span class="zoom-divider" aria-hidden="true"></span>
         <button type="button" class="enlarge" data-zoom="close" aria-label="Close enlarged frame">${icons.close}</button>
       </div>
     </header>
     <div id="zoom-variants" class="variant-pills" role="toolbar" aria-label="Variants" hidden></div>
     <div id="zoom-modes" class="zoom-modes" role="group" aria-label="Frame comparison" hidden></div>
     <div id="zoom-panes" class="zoom-panes"></div>
+    <footer class="zoom-footer">
+      <span class="zoom-hint" data-zoom-hint hidden><kbd>←</kbd><kbd>→</kbd></span>
+      <div class="zoom-navigation" role="group" aria-label="Frame navigation" data-zoom-navigation hidden>
+        <button type="button" data-zoom="prev" aria-label="Previous frame" title="Previous frame (←)">${icon('<path d="m15 6-6 6 6 6"/>')}</button>
+        <output id="zoom-position" aria-label="Frame position"></output>
+        <button type="button" data-zoom="next" aria-label="Next frame" title="Next frame (→)">${icon('<path d="m9 6 6 6-6 6"/>')}</button>
+      </div>
+      <div class="zoom-scale-group" role="group" aria-label="Zoom scale">
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <output id="zoom-scale"></output>
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <span class="zoom-divider" aria-hidden="true"></span>
+        <button type="button" data-zoom="fit" aria-pressed="true">Fit</button>
+        <button type="button" data-zoom="actual" aria-pressed="false">100%</button>
+      </div>
+    </footer>
     <p class="export-status" role="status" hidden></p>
   </dialog>`;
 }
@@ -104,6 +111,9 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
   const title = document.getElementById('zoom-title')!;
   const navigation = zoom.querySelector<HTMLElement>('[data-zoom-navigation]')!;
   const position = document.getElementById('zoom-position') as HTMLOutputElement;
+  const hint = zoom.querySelector<HTMLElement>('[data-zoom-hint]')!;
+  const fitButton = zoom.querySelector('[data-zoom="fit"]')!;
+  const actualButton = zoom.querySelector('[data-zoom="actual"]')!;
   const closeButton = zoom.querySelector<HTMLElement>('[data-zoom="close"]')!;
   const sideNames: Record<string, string> = {
     compare: 'Compare',
@@ -191,6 +201,8 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     );
     state.shown = state.scale ?? fit;
     output.value = Math.round(state.shown! * 100) + '%';
+    fitButton.setAttribute('aria-pressed', String(state.scale === null));
+    actualButton.setAttribute('aria-pressed', String(state.scale === 1));
     panes.style.setProperty('--preview-scale', String(state.shown));
     panes.style.setProperty('--plane-width', Math.ceil(width * state.shown) + 'px');
     panes.style.setProperty('--plane-height', Math.ceil(height * state.shown) + 'px');
@@ -254,7 +266,7 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     const variantFocused = variants.contains(focused);
     const stageSide = focused?.closest<HTMLElement>('.zoom-stage')?.parentElement?.dataset.side;
     state = { view, scale };
-    navigation.hidden = !view.navigate;
+    navigation.hidden = hint.hidden = !view.navigate;
     position.value = view.position ? `${view.position.index + 1} / ${view.position.total}` : '';
     title.replaceChildren(view.title.cloneNode(true));
     variants.replaceChildren(...(view.variants ?? []));
@@ -384,10 +396,10 @@ export const controlStyles = `
   [data-card-theme="light"]{--well:var(--light-well)}
   [data-card-theme="dark"]{--well:var(--dark-well)}
   button{font:inherit;color:inherit}
-  .enlarge,.review-choice,.zoom-actions button,.zoom-modes button,.variant-pills button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:4px 9px;
+  .enlarge,.review-choice,.zoom-modes button,.variant-pills button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:28px;padding:4px 9px;
     border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer;font-size:12px;white-space:nowrap}
-  .enlarge,.zoom-actions button.enlarge{width:28px;height:28px;padding:0;flex:none}
-  :is(.enlarge,.review-choice,.zoom-actions button,.zoom-modes button,.variant-pills button):hover,
+  .enlarge{width:28px;height:28px;padding:0;flex:none}
+  :is(.enlarge,.review-choice,.zoom-modes button,.variant-pills button):hover,
   :is(.review-choice,.zoom-modes button,.variant-pills button)[aria-pressed="true"]{background:var(--nav-tint);color:var(--accent)}
   .pane-trigger{position:absolute;inset:0;border:0;background:transparent;color:var(--ink);cursor:zoom-in}
   .pane-trigger svg{position:absolute;top:7px;right:71px;box-sizing:content-box;border:1px solid var(--line);border-radius:6px;padding:5px;background:var(--panel);opacity:0}
@@ -407,15 +419,32 @@ export const controlStyles = `
   .zoom-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line)}
   #zoom-title{min-width:0;overflow-wrap:anywhere}
   .zoom-actions{display:flex;align-items:center;gap:6px;flex:none}
-  .zoom-navigation{display:flex;align-items:center;gap:4px}
-  #zoom-position{white-space:nowrap;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
-  #zoom-scale{min-width:38px;text-align:center;color:var(--muted);font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace}
+  .zoom-actions button{border-color:transparent;background:transparent;color:var(--muted)}
+  .zoom-divider{width:1px;height:16px;background:var(--line);flex:none}
+  .zoom-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:8px 15px;border-top:1px solid var(--line);
+    background:var(--top);flex:none}
+  .zoom-hint{grid-column:1;grid-row:1;display:flex;gap:4px;color:var(--muted);font-size:12px}
+  .zoom-hint kbd{font:inherit;padding:1px 5px;border:1px solid var(--line);border-radius:4px}
+  .zoom-navigation,.zoom-scale-group{grid-row:1;display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--line);
+    background:var(--group,var(--surface-sunken))}
+  .zoom-navigation{grid-column:2;justify-self:center;border-radius:999px}
+  .zoom-scale-group{grid-column:3;justify-self:end;border-radius:8px}
+  .zoom-footer button{display:inline-flex;align-items:center;justify-content:center;height:26px;padding:0 8px;border:0;border-radius:5px;
+    background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;font-size:12px}
+  .zoom-navigation button{width:26px;border-radius:999px;padding:0;transition:background-color 120ms ease}
+  .zoom-scale-group .zoom-divider{height:14px;margin-inline:2px}
+  .zoom-actions button:hover,.zoom-footer button:hover{background:var(--nav-tint);color:var(--accent)}
+  .zoom-scale-group button[aria-pressed="true"]{background:var(--panel);color:var(--accent)}
+  #zoom-position,#zoom-scale{white-space:nowrap;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  #zoom-position{min-width:48px;padding:0 8px;font-weight:500}
+  #zoom-scale{min-width:38px}
   .zoom-modes,#zoom-variants{display:flex;gap:5px;flex-wrap:wrap;padding:9px 15px 0}
   .zoom-panes{min-height:0;flex:1;display:grid;grid-template-columns:repeat(var(--zoom-panes,1),minmax(0,1fr));gap:10px;padding:12px 15px 15px}
   .zoom-panes figure{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0}
   .zoom-pane-actions{display:flex;gap:4px;margin-left:auto}
   .zoom-stage{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--well);border-radius:7px}
   .zoom-surface{width:max(100%,calc(var(--plane-width) + 16px));min-height:max(100%,calc(var(--plane-height) + 16px));display:grid;place-items:center}
-  @media(max-width:760px){.zoom-header{flex-wrap:wrap}}
-  @media(max-width:540px){.zoom-actions{flex-wrap:wrap}.zoom-panes{grid-template-columns:1fr}}
+  @media(max-width:760px){.zoom-hint{display:none}}
+  @media(max-width:680px){.zoom-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}}
+  @media(max-width:540px){.zoom-panes{grid-template-columns:1fr}}
 `;
