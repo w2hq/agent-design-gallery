@@ -57,9 +57,9 @@ Always identify the frontend stack (React, Vue, plain HTML/CSS, Tailwind, CSS cu
 ## Track A: Greenfield project
 
 1. Run `adg init --json`.
-2. Author 2–3 contrasting visual direction specimens in `design/studies/` (varying palette, density, and chrome).
+2. Explore distinct visual directions in `design/studies/` when the direction is unresolved.
 3. Run `adg check --read-only --json` and deliver one HTML review via `adg review --base=<start-commit> --no-difference --json`. Share `data.localUrl` or report `data.localUrlUnavailable` with its next step.
-4. **Stop and wait for the user to pick a direction** before authoring `design/tokens.css`, `design/components/`, a pilot `design/surfaces/` entry, and removing the starter `example.tsx` files and chosen study.
+4. **Obtain the user’s direction choice unless already provided** before authoring `design/tokens.css`, `design/components/`, a pilot `design/surfaces/` entry, and removing the starter `example.tsx` files and chosen study.
 
 ## Track B: Existing UI codebase without `design/`
 
@@ -146,7 +146,7 @@ Add a concise ADG section to the repository's `AGENTS.md` (or `CLAUDE.md`) linki
 1. **Governance:** follow [adopting an existing project](https://github.com/whzxc/agent-design-gallery/blob/main/docs/asset-rules.md#adopting-an-existing-project) in order:
    - Inventory existing sources, layers, consumers, and bindings.
    - Run `adg check --read-only --json` and report findings in a `File | Problem | Suggested fix` table without editing files during the audit.
-   - Stop for user confirmation on batch order and appearance changes from token normalization.
+   - Follow the documented batch order. Obtain approval for unapproved appearance changes and continue independent structural work.
    - Execute check-decided governance steps in batches (Enforce → Placement → Tokens → Lifecycle → Close).
 2. **Motion adoption:** follow [adopting motion](https://github.com/whzxc/agent-design-gallery/blob/main/docs/asset-rules.md#adopting-motion) using `adg motion --coverage --json`:
    - Round 1: inventory and map runtime motion sites in `design/motion-patterns.json` (design-only).
@@ -156,5 +156,5 @@ Add a concise ADG section to the repository's `AGENTS.md` (or `CLAUDE.md`) linki
 ## Guardrails
 
 - Always pass `--json` when reading CLI output programmatically; branch on `ok`, `error.code`, and `error.next`.
-- Do not patch or vendor ADG to work around a toolkit bug; stop and report a minimal reproduction.
+- Do not patch or vendor ADG. Report a minimal reproduction, mark dependent checks blocked, and complete unaffected work.
 - Report what changed, the checks run and their results, remaining exceptions/gaps, and any decisions needed from the user.

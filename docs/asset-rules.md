@@ -258,7 +258,7 @@ parent declaration is inactive and exact ordinary-frame comparison applies.
 
 Start direction-setting work with the project's persistent `design/direction.md` brief. Keep the audience and context, three adjectives, one visual concept or metaphor, 3–5 reference links with one takeaway each, anti-references, 2–3 signature moves, and a short current Decisions section with chosen and rejected directions and their reasons. Keep reference images outside Git and put local screenshots in the task's runs directory.
 
-Use `design/studies/` for 4–6 divergent options. Give every study a distinct position on typography voice, density, color temperature and contrast, shape language, and metaphor. Render the same 2–3 key frames from the same real fixture content. Follow the toolkit's [direction exploration workflow](design-toolkit.md#direction-exploration) for independent PNG critique, revision, and human selection through `adg review` and board comments.
+Use `design/studies/` to explore materially different options. Give every study a distinct position on typography voice, density, color temperature and contrast, shape language, and metaphor. Render the same 2–3 key frames from the same real fixture content. Follow the toolkit's [direction exploration workflow](design-toolkit.md#direction-exploration) for independent PNG critique, revision, and human selection through `adg review` and board comments.
 
 Studies allow literal paint, `<style>`, arbitrary inline style properties, fractional pixel lengths, and scoped light and dark custom properties. Scripts and event attributes remain forbidden. Build, render, single-root, duplicate-name, and text and frame overflow checks still apply. Studies are excluded from the import-direction lint. The toolkit describes [study styling and offline fonts](design-toolkit.md#study-styling).
 
@@ -342,7 +342,7 @@ Enforcement comes first, so that checks decide the remaining work. Each step run
 4. Lifecycle. Bind every part, remove assets without a binding, and delete or convert completed studies.
 5. Close. Run `npm run check` and `npm run build`, exercise each affected acceptance scenario once, and use `adg compare` on the affected frames as a review list under the [Home verification rule](https://github.com/whzxc/home/blob/main/agents/global.md#verification).
 
-A move, frame rename or extraction includes all affected imports, captures and mapping references in the same batch. Keep new visual proposals in their own review scope rather than mixing them into a structural migration. When a step needs a toolkit change, stop and report a reproduction to the ADG maintainers instead of patching or vendoring ADG; resume once a release fixes it and the project raises `requires`.
+A move, frame rename or extraction includes all affected imports, captures and mapping references in the same batch. Keep new visual proposals in their own review scope rather than mixing them into a structural migration. When a step needs a toolkit change, pause that step, report a reproduction to the ADG maintainers and continue independent work. Do not patch or vendor ADG. Resume the blocked step once a release fixes it and the project raises `requires`.
 
 Pitfalls seen in practice:
 
