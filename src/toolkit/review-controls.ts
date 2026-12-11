@@ -47,6 +47,11 @@ export function zoomDialog(theme: string, toggle = true) {
     <header class="zoom-header">
       <div id="zoom-title"></div>
       <div class="zoom-actions" aria-label="Zoom controls">
+        <div class="zoom-navigation" data-zoom-navigation hidden>
+          <button type="button" class="enlarge" data-zoom="prev" aria-label="Previous frame" title="Previous frame (←)">${icon('<path d="m15 6-6 6 6 6"/>')}</button>
+          <output id="zoom-position" aria-label="Frame position"></output>
+          <button type="button" class="enlarge" data-zoom="next" aria-label="Next frame" title="Next frame (→)">${icon('<path d="m9 6 6 6-6 6"/>')}</button>
+        </div>
         ${toggle ? themeButton(theme, 'data-zoom-theme') : ''}
         ${pngButtons()}
         <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
@@ -77,6 +82,7 @@ export interface ZoomView {
   note?(side: string): Node | string | null | undefined;
   variants?: Node[];
   toggle?: (() => void) | null;
+  position?: { index: number; total: number };
   navigate?(direction: number): void;
   trigger?: HTMLElement | null;
 }
@@ -96,6 +102,9 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
   const variants = document.getElementById('zoom-variants')!;
   const output = document.getElementById('zoom-scale') as HTMLOutputElement;
   const title = document.getElementById('zoom-title')!;
+  const navigation = zoom.querySelector<HTMLElement>('[data-zoom-navigation]')!;
+  const position = document.getElementById('zoom-position') as HTMLOutputElement;
+  const closeButton = zoom.querySelector<HTMLElement>('[data-zoom="close"]')!;
   const sideNames: Record<string, string> = {
     compare: 'Compare',
     before: 'Before',
@@ -199,16 +208,22 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
       ...sides.map(side => {
         const pane = document.createElement('figure');
         pane.dataset.side = side;
-        const caption = document.createElement('figcaption');
-        const label = document.createElement('span');
-        label.textContent = sideNames[side];
-        caption.append(label);
         const note = state!.view.note?.(side);
-        if (note) caption.append(note);
-        const actions = document.createElement('div');
-        actions.className = 'zoom-pane-actions';
-        actions.innerHTML = pngMarkup;
-        caption.append(actions);
+        const multiple = state!.view.sides.length > 1;
+        if (multiple || note) {
+          const caption = document.createElement('figcaption');
+          const label = document.createElement('span');
+          label.textContent = sideNames[side];
+          caption.append(label);
+          if (note) caption.append(note);
+          if (multiple) {
+            const actions = document.createElement('div');
+            actions.className = 'zoom-pane-actions';
+            actions.innerHTML = pngMarkup;
+            caption.append(actions);
+          }
+          pane.append(caption);
+        }
         const stage = document.createElement('div'),
           surface = document.createElement('div');
         stage.className = 'zoom-stage';
@@ -217,7 +232,7 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
         surface.className = 'zoom-surface';
         surface.append(state!.view.plane(side));
         stage.append(surface);
-        pane.append(caption, stage);
+        pane.append(stage);
         return pane;
       }),
     );
@@ -234,7 +249,13 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     const { sides } = view;
     const allowed = sides.length > 1 ? ['compare', ...sides] : sides;
     if (!allowed.length) return;
+    const focused = document.activeElement;
+    const hadFocus = zoom.contains(focused);
+    const variantFocused = variants.contains(focused);
+    const stageSide = focused?.closest<HTMLElement>('.zoom-stage')?.parentElement?.dataset.side;
     state = { view, scale };
+    navigation.hidden = !view.navigate;
+    position.value = view.position ? `${view.position.index + 1} / ${view.position.total}` : '';
     title.replaceChildren(view.title.cloneNode(true));
     variants.replaceChildren(...(view.variants ?? []));
     variants.hidden = !variants.children.length;
@@ -257,9 +278,17 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     if (!alreadyOpen) {
       zoom.showModal();
       document.documentElement.classList.add('zoom-open');
-      zoom.querySelector<HTMLElement>('[data-zoom="close"]')!.focus();
+      closeButton.focus();
     }
     showMode(allowed.includes(mode!) ? mode! : allowed[0]);
+    if (alreadyOpen && hadFocus && !zoom.contains(document.activeElement)) {
+      const target = variantFocused
+        ? variants.querySelector<HTMLElement>('[aria-pressed="true"]')
+        : stageSide
+          ? panes.querySelector<HTMLElement>(`[data-side="${stageSide}"] .zoom-stage`)
+          : null;
+      (target ?? closeButton).focus({ preventScroll: true });
+    }
   }
 
   function replaceZoom(view: ZoomView) {
@@ -283,6 +312,10 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
       case 'close':
         zoom.close();
         return;
+      case 'prev':
+        return state.view.navigate?.(-1);
+      case 'next':
+        return state.view.navigate?.(1);
       case 'fit':
         state.scale = null;
         break;
@@ -304,7 +337,12 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     if (event.defaultPrevented || !state || !state.view.navigate || !['ArrowLeft', 'ArrowRight'].includes(event.key))
       return;
     const target = event.target as Element;
-    if (target.closest('.zoom-stage')?.matches(':focus') && target.scrollWidth > target.clientWidth) return;
+    if (
+      state.scale !== null &&
+      target.closest('.zoom-stage')?.matches(':focus') &&
+      target.scrollWidth > target.clientWidth + 2
+    )
+      return;
     event.preventDefault();
     state.view.navigate(event.key === 'ArrowRight' ? 1 : -1);
   });
@@ -369,6 +407,8 @@ export const controlStyles = `
   .zoom-header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 15px;border-bottom:1px solid var(--line)}
   #zoom-title{min-width:0;overflow-wrap:anywhere}
   .zoom-actions{display:flex;align-items:center;gap:6px;flex:none}
+  .zoom-navigation{display:flex;align-items:center;gap:4px}
+  #zoom-position{white-space:nowrap;text-align:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
   #zoom-scale{min-width:38px;text-align:center;color:var(--muted);font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace}
   .zoom-modes,#zoom-variants{display:flex;gap:5px;flex-wrap:wrap;padding:9px 15px 0}
   .zoom-panes{min-height:0;flex:1;display:grid;grid-template-columns:repeat(var(--zoom-panes,1),minmax(0,1fr));gap:10px;padding:12px 15px 15px}

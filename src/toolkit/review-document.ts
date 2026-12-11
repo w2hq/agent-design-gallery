@@ -558,12 +558,12 @@ function variantSetHtml(
           : { added: 'Added', changed: 'Changed', selected: 'Selected' }[
               card.status as 'added' | 'changed' | 'selected'
             ];
-      return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="false" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
+      return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
         <span class="variant-status" data-variant-status="${status.toLowerCase()}" aria-label="${status}"></span>${escape(labels[index])}</button>`;
     })
     .join('');
   const id = `variants-${first.card.index}`;
-  return `<div class="variant-set" data-variant-set data-active="${first.card.index}" data-expanded="${expanded}" data-peek="false"${compact ? ' data-compact-grid="true"' : ''}>
+  return `<div class="variant-set" data-variant-set data-active="${first.card.index}" data-expanded="${expanded}"${compact ? ' data-compact-grid="true"' : ''}>
       <div class="variant-bar">
         <div class="variant-head">
           <div class="variant-heading"><strong>${escape(title)}</strong><span>${members.length} variants</span></div>
@@ -571,7 +571,7 @@ function variantSetHtml(
         </div>
         <div class="variant-pills" role="toolbar" aria-label="${escape(title)} variants"${expanded ? ' hidden' : ''}>${pills}</div>
       </div>
-      <div class="variant-grid" id="${id}"${expanded ? '' : ' hidden'}>${members.map(({ card, width }) => cardHtml(card, null, theme, headingTag, !expanded, compact && width >= 560)).join('')}</div>
+      <div class="variant-grid" id="${id}">${members.map(({ card, width }, index) => cardHtml(card, null, theme, headingTag, !expanded && index > 0, compact && width >= 560)).join('')}</div>
     </div>`;
 }
 
@@ -1010,45 +1010,39 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
 
   function showSet(set: HTMLElement) {
     const expanded = set.dataset.expanded === 'true';
-    const peek = set.dataset.peek === 'true';
-    set.querySelector<HTMLElement>('.variant-grid')!.hidden = !expanded && !peek;
     for (const card of set.querySelectorAll<HTMLElement>('[data-card]'))
-      card.hidden = !expanded && (!peek || card.dataset.card !== set.dataset.active);
+      card.hidden = !expanded && card.dataset.card !== set.dataset.active;
     const toolbar = set.querySelector<HTMLElement>('.variant-pills')!;
     toolbar.hidden = expanded;
     for (const pill of toolbar.children as HTMLCollectionOf<HTMLElement>) {
       const active = pill.dataset.variantTarget === set.dataset.active;
-      pill.setAttribute('aria-pressed', String(peek && active));
+      pill.setAttribute('aria-pressed', String(active));
       pill.tabIndex = active ? 0 : -1;
     }
     const toggle = set.querySelector<HTMLElement>('[data-expand-variants]')!;
     toggle.textContent = expanded ? 'Collapse' : 'Expand';
     toggle.setAttribute('aria-expanded', String(expanded));
-  }
-
-  function setExpanded(set: HTMLElement, expanded: boolean) {
-    set.dataset.expanded = String(expanded);
-    set.dataset.peek = 'false';
-    showSet(set);
-  }
-
-  function peekVariant(set: HTMLElement, target: string, toggle = false) {
-    if (set.dataset.expanded === 'true') return;
-    const hide = toggle && set.dataset.peek === 'true' && set.dataset.active === target;
-    set.dataset.active = target;
-    set.dataset.peek = String(!hide);
-    showSet(set);
-    if (!hide) {
-      const card = byIndex.get(target)!;
+    if (!expanded) {
+      const card = byIndex.get(set.dataset.active)!;
       if (card.dataset.mounted) fit(card);
       else mount(card);
     }
   }
 
-  function bindPills(toolbar: HTMLElement, select: (target: string, activation: boolean) => void) {
+  function setExpanded(set: HTMLElement, expanded: boolean) {
+    set.dataset.expanded = String(expanded);
+    showSet(set);
+  }
+
+  function selectVariant(set: HTMLElement, target: string) {
+    set.dataset.active = target;
+    if (set.dataset.expanded === 'false') showSet(set);
+  }
+
+  function bindPills(toolbar: HTMLElement, select: (target: string) => void) {
     toolbar.addEventListener('click', event => {
       const pill = (event.target as Element).closest<HTMLElement>('[data-variant-target]');
-      if (pill) select(pill.dataset.variantTarget!, true);
+      if (pill) select(pill.dataset.variantTarget!);
     });
     toolbar.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -1057,7 +1051,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       if (position < 0) return;
       event.preventDefault();
       const next = pills[(position + (event.key === 'ArrowRight' ? 1 : -1) + pills.length) % pills.length];
-      select(next.dataset.variantTarget!, false);
+      select(next.dataset.variantTarget!);
       toolbar.querySelector<HTMLElement>(`[data-variant-target="${next.dataset.variantTarget}"]`)!.focus();
     });
   }
@@ -1069,9 +1063,8 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.frameView === view));
   }
   for (const set of sets) {
-    bindPills(set.querySelector<HTMLElement>('.variant-pills')!, (target, activation) =>
-      peekVariant(set, target, activation),
-    );
+    if (set.dataset.expanded === 'false') showSet(set);
+    bindPills(set.querySelector<HTMLElement>('.variant-pills')!, target => selectVariant(set, target));
     set.querySelector('[data-expand-variants]')!.addEventListener('click', () => {
       setExpanded(set, set.dataset.expanded !== 'true');
       updateFrameView();
@@ -1088,7 +1081,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     const card = match && byIndex.get(match[1]);
     if (!card) return;
     const set = card.closest<HTMLElement>('[data-variant-set]');
-    if (set) peekVariant(set, card.dataset.card!);
+    if (set) selectVariant(set, card.dataset.card!);
     card.scrollIntoView({ block: 'start' });
   }
   window.addEventListener('hashchange', revealHash);
@@ -1109,6 +1102,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
           return copy;
         })
       : [];
+    const position = cards.indexOf(card);
     return {
       title: card.querySelector('.origin')!,
       trigger: card.querySelector<HTMLElement>('.card-actions [data-enlarge]'),
@@ -1125,25 +1119,24 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
         toggleCardTheme(card);
         replaceZoom(zoomView(card));
       },
-      navigate: (direction: number) => {
-        const variants = set ? [...set.querySelectorAll<HTMLElement>('[data-card]')] : cards;
-        const position = variants.indexOf(card);
-        changeZoomFrame(variants[(position + direction + variants.length) % variants.length]);
-      },
+      ...(cards.length > 1 && {
+        position: { index: position, total: cards.length },
+        navigate: (direction: number) => changeZoomFrame(cards[(position + direction + cards.length) % cards.length]),
+      }),
     };
   }
 
   function changeZoomFrame(card: HTMLElement) {
     const set = card.closest<HTMLElement>('[data-variant-set]');
-    if (set) peekVariant(set, card.dataset.card!);
+    if (set) selectVariant(set, card.dataset.card!);
     zoomCard = card;
     replaceZoom(zoomView(card));
   }
 
   const zoomVariants = zoom.querySelector<HTMLElement>('#zoom-variants')!;
-  bindPills(zoomVariants, target => {
-    changeZoomFrame(byIndex.get(target)!);
-    zoomVariants.querySelector<HTMLElement>(`[data-variant-target="${target}"]`)!.focus();
+  zoomVariants.addEventListener('click', event => {
+    const pill = (event.target as Element).closest<HTMLElement>('[data-variant-target]');
+    if (pill) changeZoomFrame(byIndex.get(pill.dataset.variantTarget)!);
   });
   for (const card of cards)
     card.addEventListener('click', event => {
@@ -1151,6 +1144,8 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       if (!button) return;
       if (button.hasAttribute('data-card-theme-toggle')) return toggleCardTheme(card);
       if (button.dataset.enlarge) {
+        const set = card.closest<HTMLElement>('[data-variant-set]');
+        if (set) selectVariant(set, card.dataset.card!);
         zoomCard = card;
         return openZoom(zoomView(card), button);
       }
@@ -1298,7 +1293,6 @@ const documentStyles = `
   .variant-grid{display:grid;gap:8px;min-width:0}
   .variant-set,
   :is([data-section="added"],[data-section="selected"]) .section-body > :is(:only-child,.frame-card:first-child:has(+ .variant-set)){grid-column:1/-1}
-  .variant-set[data-expanded="false"][data-peek="false"] .variant-bar{border-radius:10px}
   .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:minmax(0,1fr);padding:8px}
   @media(min-width:541px){
     :is([data-section="added"],[data-section="selected"]) .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

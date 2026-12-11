@@ -173,6 +173,10 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
       ]),
     );
     const sides = [...images.keys()];
+    const navigable = cards.filter(candidate =>
+      candidate.querySelector(`[data-capture-theme="${effectiveTheme(candidate)}"] img`),
+    );
+    const position = navigable.indexOf(card);
     return {
       title: card.querySelector('[data-scene-title]')!,
       theme,
@@ -203,15 +207,11 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
             replaceZoom(view(card));
           }
         : null,
-      navigate: (direction: number) => {
-        const position = cards.indexOf(card);
-        for (let offset = 1; offset < cards.length; offset++) {
-          const next = view(cards[(position + direction * offset + cards.length) % cards.length]);
-          if (!next.sides.length) continue;
-          replaceZoom(next);
-          return;
-        }
-      },
+      ...(navigable.length > 1 && {
+        position: { index: position, total: navigable.length },
+        navigate: (direction: number) =>
+          replaceZoom(view(navigable[(position + direction + navigable.length) % navigable.length])),
+      }),
     };
   }
 
