@@ -2,6 +2,7 @@ import type { AttributeTable, Specimen, StyleSpec, compileSpecimens } from './re
 import type { ReviewFailure } from './review-selection.ts';
 import type { ReviewControls, ZoomView } from './review-controls.ts';
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import { restoreSpecimenAttributes } from './review-specimens.ts';
 import { renderCaptureExemptions } from './capture-exemptions.ts';
 import {
@@ -108,6 +109,7 @@ type ThemePreference = 'system' | 'light' | 'dark';
 type PreviewSide = 'before' | 'after' | 'difference';
 type PreviewMetadataByIndex = Readonly<Record<string | number, PreviewMetadata>>;
 type PreviewMetadata = { before: Specimen | null; after: Specimen | null; difference: boolean };
+type FrameViews = { hasSets: boolean; hasCollapsedSets: boolean };
 
 const label = ({ source, frame }: ReviewReference) =>
   `${source.replace(/^design\//, '').replace(/\.tsx$/, '')}#${frame}`;
@@ -152,10 +154,17 @@ function changeSectionsHtml({
   moved,
   unpreviewed = [],
   theme,
+  frameViews,
   prefix = '',
   groupOffset = 0,
   headingLevel = 2,
-}: ReviewSections & { theme: string; prefix?: string; groupOffset?: number; headingLevel?: number }) {
+}: ReviewSections & {
+  theme: string;
+  frameViews: FrameViews;
+  prefix?: string;
+  groupOffset?: number;
+  headingLevel?: number;
+}) {
   const byKey = new Map(cards.map(card => [key(card), card]));
   const added = cards.filter(card => card.status === 'added');
   const direct = cards.filter(card => card.status === 'changed' && card.change?.kind !== 'inherited');
@@ -172,14 +181,16 @@ function changeSectionsHtml({
       id: 'added',
       title: 'Added',
       count: counts.added,
-      html: () => variantSetsHtml(added, theme, itemHeading) + unpreviewedNames(frame => frame.status === 'added'),
+      html: () =>
+        variantSetsHtml(added, theme, itemHeading, frameViews, true) +
+        unpreviewedNames(frame => frame.status === 'added'),
     },
     {
       id: 'direct',
       title: 'Direct changes',
       count: counts.direct,
       html: () =>
-        variantSetsHtml(direct, theme, itemHeading) +
+        variantSetsHtml(direct, theme, itemHeading, frameViews, false) +
         unpreviewedNames(frame => frame.status === 'changed' && frame.change?.kind !== 'inherited'),
     },
     {
@@ -224,7 +235,7 @@ function changeSectionsHtml({
     .join('');
 }
 
-function commitGroupHtml(item: ReviewCommitGroup, theme: string) {
+function commitGroupHtml(item: ReviewCommitGroup, theme: string, frameViews: FrameViews) {
   const { commit, counts, cards, groups, removed, moved, unpreviewed, failures, groupOffset = 0 } = item;
   const shortSha = short(commit.sha);
   const anchor = `commit-${shortSha}`;
@@ -237,6 +248,7 @@ function commitGroupHtml(item: ReviewCommitGroup, theme: string) {
     moved,
     unpreviewed,
     theme,
+    frameViews,
     prefix: anchor,
     groupOffset,
     headingLevel: 3,
@@ -313,16 +325,19 @@ export function reviewDocument(
   const stylesPayload = `{\n"chunks":[\n${styleChunks.map(chunk => safeJson(chunk)).join(',\n')}\n],\n"specs":${safeJson(styles)}\n}`;
   const activeCommits = commits ? commits.filter(item => item.changed || item.failures.length) : [];
   const unchangedCommits = commits ? commits.filter(item => !item.changed && !item.failures.length) : [];
+  const frameViews: FrameViews = { hasSets: false, hasCollapsedSets: false };
   const selectionMarkup = selection
     ? counts.selected
       ? `<section id="selected" data-section="selected" aria-labelledby="heading-selected">
         <header class="section-head"><h2 id="heading-selected">${escape(selection.label)}</h2><span>${countLabel(counts.selected)}</span></header>
-        <div class="section-body">${variantSetsHtml(cards, theme, 'h3')}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
+        <div class="section-body">${variantSetsHtml(cards, theme, 'h3', frameViews, true)}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
       </section>`
       : '<p>No matching frames.</p>'
     : '';
   const sectionsMarkup =
-    commits || selection ? '' : changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed, theme });
+    commits || selection
+      ? ''
+      : changeSectionsHtml({ counts, cards, groups, removed, moved, unpreviewed, theme, frameViews });
   const previewedKeys = new Set(cards.map(key));
   const bottomExemptions = selection
     ? (report.captureExemptions ?? []).filter(entry => !previewedKeys.has(key(entry)))
@@ -337,7 +352,7 @@ export function reviewDocument(
           .join('')}</ul></nav>`
       : '';
   const commitsMarkup = commits
-    ? `${commitIndexMarkup}${activeCommits.map(item => commitGroupHtml(item, theme)).join('')}${activeCommits.length ? '' : `<p>No changed frames across ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'}.</p>`}${
+    ? `${commitIndexMarkup}${activeCommits.map(item => commitGroupHtml(item, theme, frameViews)).join('')}${activeCommits.length ? '' : `<p>No changed frames across ${commits.length} ${commits.length === 1 ? 'commit' : 'commits'}.</p>`}${
         unchangedCommits.length
           ? `<section class="unchanged-commits" id="unchanged-commits" aria-labelledby="heading-unchanged-commits">
         <header class="section-head"><h2 id="heading-unchanged-commits">Unchanged commits</h2><span>${unchangedCommits.length} ${unchangedCommits.length === 1 ? 'commit' : 'commits'}</span></header>
@@ -351,6 +366,7 @@ export function reviewDocument(
           : ''
       }`
     : '';
+  const initialView = frameViews.hasCollapsedSets ? 'grouped' : 'all';
   const script = reviewScript(mountPreviews, restoreSpecimenAttributes);
   const hash = createHash('sha256').update(script).digest('base64');
   const framed = cards.some(card => card.before?.framed || card.after?.framed);
@@ -364,7 +380,7 @@ export function reviewDocument(
     : theme;
   const initialMeta = themeMeta[initialPreference as ThemePreference];
   return `<!doctype html>
-<html lang="en" data-theme="${theme}" data-theme-preference="${initialPreference}" data-initial-theme="${theme}">
+<html lang="en" data-theme="${theme}" data-theme-preference="${initialPreference}" data-initial-theme="${theme}" data-frame-view="${initialView}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -381,9 +397,9 @@ export function reviewDocument(
         ${mastheadRevisions(report, activeCommits)}
       </div>
       <div class="masthead-actions">
-      <div class="view-choices" role="group" aria-label="Frame view" data-frame-views hidden>
-        <button type="button" class="review-choice" data-frame-view="grouped" aria-pressed="true">Grouped</button>
-        <button type="button" class="review-choice" data-frame-view="all" aria-pressed="false">All frames</button>
+      <div class="view-choices" role="group" aria-label="Frame view" data-frame-views ${frameViews.hasSets ? '' : 'hidden'}>
+        <button type="button" class="review-choice" data-frame-view="grouped" aria-pressed="${initialView === 'grouped'}">Grouped</button>
+        <button type="button" class="review-choice" data-frame-view="all" aria-pressed="${initialView === 'all'}">All frames</button>
       </div>
       <div class="theme-toggle" data-theme-toggle>
         <button type="button" class="theme-trigger" popovertarget="review-theme-menu" aria-label="Theme: ${initialMeta.label}" aria-expanded="false" aria-haspopup="menu" title="Theme: ${initialMeta.label}" data-theme-trigger>${initialMeta.icon}</button>
@@ -448,47 +464,124 @@ function variantLabels(cards: ReviewCard[]) {
   return new Set(trimmed.map((name: string) => name.toLowerCase())).size === cards.length ? trimmed : full;
 }
 
-function variantSetsHtml(cards: ReviewCard[], theme: string, headingTag: string | undefined) {
-  const sets = new Map<string, ReviewCard[]>();
-  for (const card of cards) {
-    const id = card.group ? 'group:' + card.group : 'source:' + card.source;
-    if (!sets.has(id)) sets.set(id, []);
-    sets.get(id)!.push(card);
+const highValueLayerOrder: Record<string, number> = { surfaces: 1, modules: 2, studies: 3 };
+
+function classifyCard(card: ReviewCard) {
+  const source = posix.normalize(card.source.replaceAll('\\', '/')).replace(/^design\//, '');
+  const [layer] = source.split('/');
+  const width = Math.max(card.before?.width ?? 0, card.after?.width ?? 0);
+  const height = Math.max(card.before?.height ?? 0, card.after?.height ?? 0);
+  const area = width * height;
+  const maxSide = Math.max(width, height);
+  const specimen = card.kind === 'host' || card.kind === 'specimen';
+  const highValue =
+    Boolean(card.expressive) ||
+    layer === 'studies' ||
+    (layer === 'surfaces' && !specimen) ||
+    (layer === 'modules' && (area > 200_000 || maxSide >= 700)) ||
+    (layer === 'components' && area >= 350_000);
+  return {
+    card,
+    source,
+    layer,
+    width,
+    height,
+    area,
+    highValue,
+    autoGroup: !highValue && (layer === 'components' || specimen),
+  };
+}
+
+function variantSetsHtml(
+  cards: ReviewCard[],
+  theme: string,
+  headingTag: string,
+  frameViews: FrameViews,
+  singlePane: boolean,
+) {
+  const frames = cards.map(classifyCard);
+  const hasHighValue = frames.some(frame => frame.highValue);
+  const lowDensityGroups = new Set(frames.filter(frame => !frame.highValue).map(frame => frame.card.group));
+  const sets = new Map<string, typeof frames>();
+  for (const frame of frames) {
+    const { card, source, highValue, autoGroup } = frame;
+    const id = card.group
+      ? highValue && lowDensityGroups.has(card.group)
+        ? `card:${card.index}`
+        : `group:${card.group}`
+      : autoGroup
+        ? `source:${source}`
+        : `card:${card.index}`;
+    const members = sets.get(id);
+    if (members) members.push(frame);
+    else sets.set(id, [frame]);
   }
   return [...sets.values()]
     .map(members => {
-      if (members.length === 1) return cardHtml(members[0], null, theme, headingTag);
-      const first = members[0],
-        title = first.group ?? first.origin.title;
-      const labels = variantLabels(members);
-      const pills = members
-        .map((card, index: number) => {
-          const status = card.proposed
-            ? 'Proposed'
-            : card.expressive
-              ? 'Signature moment'
-              : { added: 'Added', changed: 'Changed', selected: 'Selected' }[
-                  card.status as 'added' | 'changed' | 'selected'
-                ];
-          return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="${index === 0}" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
-        <span class="variant-status" data-variant-status="${status.toLowerCase()}" aria-label="${status}"></span>${escape(labels[index])}</button>`;
-        })
-        .join('');
-      return `<div class="variant-set" data-variant-set data-active="${first.index}" data-expanded="false">
-      <div class="variant-bar">
-        <div class="variant-head">
-          <div class="variant-heading"><strong>${escape(title)}</strong><span>${members.length} variants</span></div>
-          <button type="button" class="review-choice" data-expand-variants aria-expanded="false" aria-controls="variants-${first.index}">Expand</button>
-        </div>
-        <div class="variant-pills" role="toolbar" aria-label="${escape(title)} variants">${pills}</div>
-      </div>
-      <div class="variant-grid" id="variants-${first.index}">${members.map((card, index: number) => cardHtml(card, null, theme, headingTag, index !== 0)).join('')}</div>
-    </div>`;
+      const [first] = members;
+      if (members.length === 1) {
+        const priority = first.highValue ? (first.card.expressive ? 0 : (highValueLayerOrder[first.layer] ?? 4)) : 6;
+        return { priority, html: cardHtml(first.card, null, theme, headingTag) };
+      }
+      const expanded = first.highValue || members.length < 4 || cards.length <= 6 || !hasHighValue;
+      frameViews.hasSets = true;
+      frameViews.hasCollapsedSets ||= !expanded;
+      const areas = members.map(member => member.area).sort((a, b) => a - b);
+      const middle = Math.floor(areas.length / 2);
+      const medianArea = (areas[middle] + areas[Math.floor((areas.length - 1) / 2)]) / 2;
+      const compact =
+        singlePane && !first.highValue && medianArea <= 100_000 && members.every(member => member.height <= 360);
+      return {
+        priority: first.highValue ? 5 : expanded ? 7 : 8,
+        html: variantSetHtml(members, { expanded, compact, theme, headingTag }),
+      };
     })
+    .sort((a, b) => a.priority - b.priority)
+    .map(item => item.html)
     .join('');
 }
 
-function cardHtml(card: ReviewCard, role: string | null, theme: string, headingTag = 'h3', hidden = false) {
+function variantSetHtml(
+  members: ReturnType<typeof classifyCard>[],
+  { expanded, compact, theme, headingTag }: { expanded: boolean; compact: boolean; theme: string; headingTag: string },
+) {
+  const [first] = members;
+  const title = first.card.group || first.card.origin.title;
+  const labels = variantLabels(members.map(member => member.card));
+  const pills = members
+    .map(({ card }, index) => {
+      const status = card.proposed
+        ? 'Proposed'
+        : card.expressive
+          ? 'Signature moment'
+          : { added: 'Added', changed: 'Changed', selected: 'Selected' }[
+              card.status as 'added' | 'changed' | 'selected'
+            ];
+      return `<button type="button" data-variant-target="${card.index}" aria-controls="review-${card.index}" aria-pressed="false" tabindex="${index === 0 ? 0 : -1}" title="${escape(card.origin.frame)} · ${status}">
+        <span class="variant-status" data-variant-status="${status.toLowerCase()}" aria-label="${status}"></span>${escape(labels[index])}</button>`;
+    })
+    .join('');
+  const id = `variants-${first.card.index}`;
+  return `<div class="variant-set" data-variant-set data-active="${first.card.index}" data-expanded="${expanded}" data-peek="false"${compact ? ' data-compact-grid="true"' : ''}>
+      <div class="variant-bar">
+        <div class="variant-head">
+          <div class="variant-heading"><strong>${escape(title)}</strong><span>${members.length} variants</span></div>
+          <button type="button" class="review-choice" data-expand-variants aria-expanded="${expanded}" aria-controls="${id}">${expanded ? 'Collapse' : 'Expand'}</button>
+        </div>
+        <div class="variant-pills" role="toolbar" aria-label="${escape(title)} variants"${expanded ? ' hidden' : ''}>${pills}</div>
+      </div>
+      <div class="variant-grid" id="${id}"${expanded ? '' : ' hidden'}>${members.map(({ card, width }) => cardHtml(card, null, theme, headingTag, !expanded, compact && width >= 560)).join('')}</div>
+    </div>`;
+}
+
+function cardHtml(
+  card: ReviewCard,
+  role: string | null,
+  theme: string,
+  headingTag = 'h3',
+  hidden = false,
+  wide = false,
+) {
   const id = `review-${card.index}`;
   const single = card.status === 'added' || card.status === 'selected';
   const panes: PreviewSide[] = single
@@ -500,7 +593,7 @@ function cardHtml(card: ReviewCard, role: string | null, theme: string, headingT
     card.note ? `<p>${escape(card.note)}</p>` : '',
   ].filter(Boolean);
   return `<article class="frame-card" id="${id}" data-card="${card.index}" data-status="${card.status}"
-    data-source="${escape(card.source)}" data-frame="${escape(card.frame)}" ${role ? `data-role="${role.toLowerCase()}"` : ''} aria-labelledby="${id}-title" ${hidden ? 'hidden' : ''}>
+    data-source="${escape(card.source)}" data-frame="${escape(card.frame)}" ${role ? `data-role="${role.toLowerCase()}"` : ''} aria-labelledby="${id}-title" ${hidden ? 'hidden' : ''} ${wide ? 'data-wide="true"' : ''}>
     <header class="card-head">
       <${headingTag} id="${id}-title">${originHtml(card.origin)}</${headingTag}>
       <div class="card-meta">${role ? `<span class="role-label">${role}</span>` : ''}
@@ -696,7 +789,8 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     const height = Math.ceil(Math.max(before?.height ?? 0, after?.height ?? 0));
     const available = Math.min(...stages.map(stage => stage.clientWidth)) - 28;
     if (!width || !height || available <= 0) return;
-    const scale = Math.min(1, available / width, 360 / height);
+    const compact = card.closest('[data-compact-grid="true"][data-expanded="true"]');
+    const scale = Math.min(1, available / width, (compact ? 212 : 360) / height);
     card.style.setProperty('--preview-scale', String(scale));
     card.style.setProperty('--plane-width', Math.ceil(width * scale) + 'px');
     card.style.setProperty('--plane-height', Math.ceil(height * scale) + 'px');
@@ -911,33 +1005,47 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     );
   }
 
-  let allFrames = false;
   function showSet(set: HTMLElement) {
-    const expanded = allFrames || set.dataset.expanded === 'true';
+    const expanded = set.dataset.expanded === 'true';
+    const peek = set.dataset.peek === 'true';
+    set.querySelector<HTMLElement>('.variant-grid')!.hidden = !expanded && !peek;
     for (const card of set.querySelectorAll<HTMLElement>('[data-card]'))
-      card.hidden = !expanded && card.dataset.card !== set.dataset.active;
+      card.hidden = !expanded && (!peek || card.dataset.card !== set.dataset.active);
     const toolbar = set.querySelector<HTMLElement>('.variant-pills')!;
     toolbar.hidden = expanded;
     for (const pill of toolbar.children as HTMLCollectionOf<HTMLElement>) {
       const active = pill.dataset.variantTarget === set.dataset.active;
-      pill.setAttribute('aria-pressed', String(active));
+      pill.setAttribute('aria-pressed', String(peek && active));
       pill.tabIndex = active ? 0 : -1;
     }
     const toggle = set.querySelector<HTMLElement>('[data-expand-variants]')!;
-    toggle.hidden = allFrames;
     toggle.textContent = expanded ? 'Collapse' : 'Expand';
     toggle.setAttribute('aria-expanded', String(expanded));
   }
 
-  function selectVariant(set: HTMLElement, target: string | undefined) {
-    set.dataset.active = target;
+  function setExpanded(set: HTMLElement, expanded: boolean) {
+    set.dataset.expanded = String(expanded);
+    set.dataset.peek = 'false';
     showSet(set);
   }
 
-  function bindPills(toolbar: HTMLElement, select: (target: string | undefined) => void) {
+  function peekVariant(set: HTMLElement, target: string, toggle = false) {
+    if (set.dataset.expanded === 'true') return;
+    const hide = toggle && set.dataset.peek === 'true' && set.dataset.active === target;
+    set.dataset.active = target;
+    set.dataset.peek = String(!hide);
+    showSet(set);
+    if (!hide) {
+      const card = byIndex.get(target)!;
+      if (card.dataset.mounted) fit(card);
+      else mount(card);
+    }
+  }
+
+  function bindPills(toolbar: HTMLElement, select: (target: string, activation: boolean) => void) {
     toolbar.addEventListener('click', event => {
       const pill = (event.target as Element).closest<HTMLElement>('[data-variant-target]');
-      if (pill) select(pill.dataset.variantTarget);
+      if (pill) select(pill.dataset.variantTarget!, true);
     });
     toolbar.addEventListener('keydown', event => {
       if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -946,29 +1054,30 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       if (position < 0) return;
       event.preventDefault();
       const next = pills[(position + (event.key === 'ArrowRight' ? 1 : -1) + pills.length) % pills.length];
-      select(next.dataset.variantTarget);
+      select(next.dataset.variantTarget!, false);
       toolbar.querySelector<HTMLElement>(`[data-variant-target="${next.dataset.variantTarget}"]`)!.focus();
     });
   }
 
-  for (const set of sets) {
-    const toolbar = set.querySelector<HTMLElement>('.variant-pills')!;
-    bindPills(toolbar, target => selectVariant(set, target));
-    set.querySelector('[data-expand-variants]')!.addEventListener('click', () => {
-      set.dataset.expanded = String(set.dataset.expanded !== 'true');
-      showSet(set);
-    });
-    showSet(set);
+  const viewButtons = [...document.querySelectorAll<HTMLElement>('[data-frame-views] [data-frame-view]')];
+  function updateFrameView() {
+    const view = sets.some(set => set.dataset.expanded === 'false') ? 'grouped' : 'all';
+    document.documentElement.dataset.frameView = view;
+    for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.frameView === view));
   }
-
-  const viewButtons = [...document.querySelectorAll<HTMLElement>('[data-frame-view]')];
-  document.querySelector<HTMLElement>('[data-frame-views]')!.hidden = !sets.length;
+  for (const set of sets) {
+    bindPills(set.querySelector<HTMLElement>('.variant-pills')!, (target, activation) =>
+      peekVariant(set, target, activation),
+    );
+    set.querySelector('[data-expand-variants]')!.addEventListener('click', () => {
+      setExpanded(set, set.dataset.expanded !== 'true');
+      updateFrameView();
+    });
+  }
   for (const button of viewButtons)
     button.addEventListener('click', () => {
-      allFrames = button.dataset.frameView === 'all';
-      document.documentElement.dataset.frameView = button.dataset.frameView;
-      for (const choice of viewButtons) choice.setAttribute('aria-pressed', String(choice === button));
-      for (const set of sets) showSet(set);
+      for (const set of sets) setExpanded(set, button.dataset.frameView === 'all');
+      updateFrameView();
     });
 
   function revealHash() {
@@ -976,7 +1085,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     const card = match && byIndex.get(match[1]);
     if (!card) return;
     const set = card.closest<HTMLElement>('[data-variant-set]');
-    if (set) selectVariant(set, card.dataset.card);
+    if (set) peekVariant(set, card.dataset.card!);
     card.scrollIntoView({ block: 'start' });
   }
   window.addEventListener('hashchange', revealHash);
@@ -1014,15 +1123,16 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
         replaceZoom(zoomView(card));
       },
       navigate: (direction: number) => {
-        const position = cards.indexOf(card);
-        changeZoomFrame(cards[(position + direction + cards.length) % cards.length]);
+        const variants = set ? [...set.querySelectorAll<HTMLElement>('[data-card]')] : cards;
+        const position = variants.indexOf(card);
+        changeZoomFrame(variants[(position + direction + variants.length) % variants.length]);
       },
     };
   }
 
   function changeZoomFrame(card: HTMLElement) {
     const set = card.closest<HTMLElement>('[data-variant-set]');
-    if (set) selectVariant(set, card.dataset.card);
+    if (set) peekVariant(set, card.dataset.card!);
     zoomCard = card;
     replaceZoom(zoomView(card));
   }
@@ -1183,12 +1293,24 @@ const documentStyles = `
   .variant-status[data-variant-status="proposed"]{background:var(--accent)}
   .variant-status[data-variant-status="selected"]{display:none}
   .variant-grid{display:grid;gap:8px;min-width:0}
-  .variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set{grid-column:1/-1}
-  :is(.variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set) .variant-grid{grid-template-columns:minmax(0,1fr);padding:8px}
+  .variant-set,
+  :is([data-section="added"],[data-section="selected"]) .section-body > :is(:only-child,.frame-card:first-child:has(+ .variant-set)){grid-column:1/-1}
+  .variant-set[data-expanded="false"][data-peek="false"] .variant-bar{border-radius:10px}
+  .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:minmax(0,1fr);padding:8px}
   @media(min-width:541px){
-    :is([data-section="added"],[data-section="selected"]) :is(.variant-set[data-expanded="true"],:root[data-frame-view="all"] .variant-set) .variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    :is([data-section="added"],[data-section="selected"]) .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
-  :root:not([data-frame-view="all"]) :is([data-section="added"],[data-section="selected"]) .variant-set[data-expanded="false"]{grid-template-rows:auto 1fr;align-content:stretch}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-bar{padding-block:5px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));align-items:start;gap:5px;padding:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{padding:3px 8px;gap:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .origin strong{max-width:100%;font-size:13px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .breadcrumbs{display:none}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .panes{padding:2px 5px 3px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .stage{--stage-inset:6px;--stage-min-height:32px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] :is(.pane-trigger svg,.pane-actions){top:2px}
+  @media(min-width:820px){
+    .variant-set[data-compact-grid="true"][data-expanded="true"] [data-wide="true"]{grid-column:span 2}
+  }
   .variant-grid>.frame-card{border-radius:8px}
   .variant-set[data-expanded="false"] .frame-card{border-width:0;border-radius:0 0 10px 10px}
   .variant-set .frame-card:target{box-shadow:inset 0 0 0 1px var(--accent)}
@@ -1246,7 +1368,7 @@ const documentStyles = `
   .panes figure{min-width:0}
   figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:11px;font-weight:630;color:var(--muted);padding:0 1px 6px}
   figcaption small{font-size:10px;font-weight:400;font-variant-numeric:tabular-nums}
-  .stage{position:relative;display:grid;place-items:center;min-height:max(40px,calc(16px + var(--plane-height)));overflow:hidden;border-radius:7px;background:var(--well)}
+  .stage{position:relative;display:grid;place-items:center;min-height:max(var(--stage-min-height,40px),calc(var(--stage-inset,16px) + var(--plane-height)));overflow:hidden;border-radius:7px;background:var(--well)}
   .plane{position:relative;width:var(--plane-width);height:var(--plane-height)}
   .plane>img{display:block;width:100%;height:100%;object-fit:contain;object-position:top left}
   .specimen{position:absolute;inset:0 auto auto 0;overflow:hidden;transform:scale(var(--preview-scale));transform-origin:top left;font:16px/normal "Times New Roman",serif;color:initial}

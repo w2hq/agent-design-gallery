@@ -2496,7 +2496,7 @@
       "fixture": "standalone-review-zoom",
       "actions": [
         {
-          "click": "[data-variant-set] [data-card]:not([hidden]) > .card-head [data-enlarge]"
+          "click": "[data-variant-set] [data-frame=\"status-ready\"] > .card-head [data-enlarge]"
         },
         {
           "click": "[data-zoom=\"actual\"]"
