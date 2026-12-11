@@ -1,9 +1,11 @@
 ---
 name: adg-setup
-description: Install Agent Design Gallery (ADG), initialize a repository's `design/` library for a greenfield or existing UI codebase, split existing UI code into ADG layers (`tokens.css`, `components/`, `modules/`, `surfaces/`), audit and govern an existing `design/` library, or adopt ADG motion coverage. Use when asked to set up ADG, initialize ADG in an existing project, structure or split components under ADG rules, govern design assets, or adopt ADG motion (初始化 ADG / 现有项目接入 ADG / 按规范拆组件 / 设计资产治理).
+description: Install, initialize or govern Agent Design Gallery (ADG) assets and motion coverage only on explicit ADG requests or when the project workflow requires ADG adoption (安装、接入或治理 ADG).
 ---
 
 # ADG setup
+
+Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow.
 
 Set up [Agent Design Gallery (ADG)](https://github.com/whzxc/agent-design-gallery) for a repository so agents and humans share checkable TSX design sources and real application scenes.
 

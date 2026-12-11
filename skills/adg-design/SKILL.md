@@ -1,11 +1,11 @@
 ---
 name: adg-design
-description: Design targeted UI changes in Agent Design Gallery (ADG), iterate through boards/reviews/comments, apply approved ADG designs to real application code, and maintain the owning TSX bindings or runtime scenes during everyday UI edits. Use when asked to design a specific component, dialog, or page state in ADG, propose visual options, address ADG board comments, implement an approved ADG design in code, or sync UI code edits back to `design/` (针对某个点做设计 / 画设计稿 / 处理画板评论 / 设计应用到真实代码 / 同步设计源).
+description: Design in Agent Design Gallery (ADG), review boards and comments, implement approved frames, or sync TSX and scenes. Use only for explicit ADG requests or an active project workflow requiring ADG, including everyday edits in that workflow (ADG 设计、画板评论、同步设计源).
 ---
 
 # ADG design and implementation workflow
 
-Use this skill whenever a repository uses ADG (if not, run `adg-setup` first).
+Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow.
 
 ## Core mental model
 
