@@ -59,7 +59,7 @@ h1{min-width:0;font-size:15px;font-weight:610;letter-spacing:-.25px}
 #preferences h3{font-size:13px;font-weight:600;margin:0 8px 11px}
 .appearances{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .appearances button{position:relative;display:grid;gap:8px;text-align:center;padding:7px;border-radius:12px;font-size:12px;color:var(--muted)}
-.appearances button:hover,.options button:hover{background:var(--touch)}
+.appearances button:hover,.options :is(button,a):hover{background:var(--touch)}
 .appearances [aria-pressed=true]{color:var(--iris);background:var(--iris-soft);font-weight:600}
 .appearances .glyph{position:absolute;right:2px;top:3px;width:16px;height:16px;padding:3px;color:var(--surface);background:var(--iris);stroke-width:3.5;border-radius:100%;opacity:0;transform:scale(.4)}
 .appearances [aria-pressed=true] .glyph{opacity:1;transform:scale(1)}
@@ -72,7 +72,7 @@ h1{min-width:0;font-size:15px;font-weight:610;letter-spacing:-.25px}
 [data-appearance=dark] .mini{background:#25252e}
 [data-appearance=dark] i:first-child{filter:brightness(.56)}
 .options{padding-top:7px;border-top:1px solid var(--hairline);margin:12px 2px 0}
-.options button{width:100%;height:40px;padding:0 8px;display:flex;align-items:center;gap:10px;border-radius:9px}
+.options :is(button,a){width:100%;height:40px;padding:0 8px;display:flex;align-items:center;gap:10px;border-radius:9px}
 .options .glyph{color:var(--muted)}
 .options button span{display:block;margin-left:auto;padding:2px;background:color-mix(in srgb,var(--text) 20%,var(--surface));border-radius:12px;width:32px;height:19px;box-shadow:inset 0 1px 2px var(--hairline)}
 .options button span:before{content:"";display:block;width:15px;height:15px;background:white;border-radius:100%;box-shadow:0 1px 3px rgb(17 12 29/.24)}

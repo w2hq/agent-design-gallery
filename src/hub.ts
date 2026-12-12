@@ -11,6 +11,7 @@ import { hubKey, authorized } from './hub/auth.ts';
 import { directLocal, hubFile, json, shell, viewerFile } from './http.ts';
 import { CliError, asCliError, type classifyError } from './cli-output.ts';
 import { loadConfig } from './toolkit/config.ts';
+import { taskPlayer } from './toolkit/task-player.ts';
 import { parseTaskPayload } from './toolkit/task-evidence.ts';
 import { prototypePosition } from './toolkit/task-contract.ts';
 import { taskPolicy } from './toolkit/task-policy.ts';
@@ -43,6 +44,7 @@ async function sendReview(
   url: URL,
   root: string,
   filename: string,
+  stateDirectory: string,
 ) {
   const { method } = request;
   const missing = () => json(response, 404, { error: 'Review file not found.' });
@@ -52,12 +54,15 @@ async function sendReview(
     const target = await realpath(expected);
     if (target !== expected || !(await stat(target)).isFile()) return missing();
     const content = await readFile(target);
-    const digest = /^task-([a-f0-9]{64})\.html$/.exec(path.basename(filename))?.[1];
-    if (digest && createHash('sha256').update(content).digest('hex') !== digest) return missing();
-    let body = content;
+    const name = path.basename(filename);
+    const expectedHash = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/.exec(name)?.[1];
+    const digest = expectedHash && createHash('sha256').update(content).digest('hex');
+    if (expectedHash && !digest?.startsWith(expectedHash)) return missing();
+    let body: Buffer | string = content;
+    if (digest) response.setHeader('Vary', 'Accept, Sec-Fetch-Dest');
     if (url.searchParams.has('prototype')) {
       const position = prototypePosition(url);
-      if (!directLocal(request) || !digest || !position) return missing();
+      if (!directLocal(request) || expectedHash?.length !== 64 || !position) return missing();
       let task;
       try {
         task = parseTaskPayload(content);
@@ -70,6 +75,20 @@ async function sendReview(
       body = Buffer.from(prototype.split(',')[1], 'base64');
       response.setHeader('Content-Security-Policy', taskPolicy([prototype]));
       response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    } else if (digest && url.searchParams.get('download') === '1') {
+      response.setHeader('Content-Disposition', `attachment; filename="${name}"`);
+    } else if (digest) {
+      // Plain fetches still return the original, content-addressed bytes.
+      const accept = request.headers.accept ?? '';
+      const wrapped = accept === 'application/vnd.adg.task+json';
+      if (wrapped || request.headers['sec-fetch-dest'] === 'document' || accept.includes('text/html')) {
+        const player = await taskPlayer(content, wrapped, directLocal(request) ? stateDirectory : undefined);
+        if (player) {
+          response.setHeader('X-ADG-Review-SHA256', digest);
+          if (wrapped) return json(response, 200, { archive: content.toString('utf8'), player });
+          body = player;
+        }
+      }
     }
     response.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
@@ -130,7 +149,14 @@ export async function startHub({
       const localTask = /^\/local-review\/([0-9a-f]{20}\/task-[0-9a-f]{64}\.html)$/.exec(url.pathname);
       if (localTask) {
         if (!directLocal(request)) return json(response, 404, { error: 'Review file not found.' });
-        return await sendReview(request, response, url, stateDirectory, 'local-reviews/' + localTask[1]);
+        return await sendReview(
+          request,
+          response,
+          url,
+          stateDirectory,
+          'local-reviews/' + localTask[1],
+          stateDirectory,
+        );
       }
       if (!publicFile && !(await authorized(request, url, stateDirectory)))
         return json(response, 401, { error: 'Unauthorized' });
@@ -205,7 +231,7 @@ export async function startHub({
           const project = (await registeredProjects(stateDirectory)).find(item => item.slug === slug);
           if (!project) return json(response, 404, { error: 'Unknown project; run adg root scan.' });
           const config = await loadConfig(project.path, { checkVersion: false, discover: false });
-          return await sendReview(request, response, url, config.output, filename);
+          return await sendReview(request, response, url, config.output, filename, stateDirectory);
         }
         let entry = viewers.get(slug);
         if (!entry) {

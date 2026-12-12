@@ -557,16 +557,33 @@ async function openReview(path) {
   projectSection.hidden = true;
   const digest = taskPath.exec(path)?.[1];
   if (!digest) throw new Error('Invalid review link.');
-  const response = await dataFetch(path);
+  const response = await dataFetch(path, { headers: { Accept: 'application/vnd.adg.task+json' } });
   if (!response.ok) throw new Error(`Cannot open this review (HTTP ${response.status}).`);
   if (!crypto.subtle) throw new Error('Open the Hub over HTTPS to verify this review.');
-  const bytes = await response.arrayBuffer();
+  const wrapped = response.headers.get('Content-Type')?.startsWith('application/json');
+  const data = wrapped ? await response.json() : null;
+  const bytes = data ? new TextEncoder().encode(data.archive) : await response.arrayBuffer();
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== digest)
     throw new Error('The review has changed. Open the latest version from the Hub.');
+  let html = new TextDecoder().decode(bytes);
+  if (data) {
+    // Keep the original digest check above. Only insert JSON from those exact bytes into the current shell.
+    const tag = '<script type="application/json" id="adg-task-v1">';
+    const start = html.indexOf(tag),
+      end = html.indexOf('</script>', start + tag.length);
+    if (start < 0 || end < 0 || !data.player.includes(tag + '</script>')) throw new Error('Invalid review data.');
+    const payload = html.slice(start + tag.length, end).replaceAll('<', '\\u003c');
+    html = data.player.replace(tag, () => tag + payload);
+  }
   document.open();
-  document.write(new TextDecoder().decode(bytes));
+  document.write(html);
   document.close();
+  const offline = document.getElementById('offline');
+  if (data && offline) {
+    offline.href = URL.createObjectURL(new Blob([bytes], { type: 'text/html' }));
+    offline.download = 'task-' + digest + '.html';
+  }
 }
 const reviewPath = new URLSearchParams(location.search).get('review');
 try {

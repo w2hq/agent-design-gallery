@@ -26,6 +26,16 @@ export type Task = { title: string; summary?: string; items: TaskItem[]; referen
 // Shared by the offline report runtime and CLI. Never forward Hub credentials.
 export function standaloneUrl(report: string, item: string, role: string) {
   const url = new URL(report);
+  const review = url.searchParams.get('review');
+  if (
+    url.pathname === '/' &&
+    url.searchParams.size === 1 &&
+    review &&
+    /^\/p\/[\w-]+\/review\/task-[a-f0-9]{64}\.html$/.test(review)
+  ) {
+    url.pathname = review;
+    url.search = '';
+  }
   if (
     url.protocol !== 'http:' ||
     !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||

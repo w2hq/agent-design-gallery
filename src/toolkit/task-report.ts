@@ -24,6 +24,7 @@ const symbols = [
   'Grid2X2',
   'Link2',
   'ExternalLink',
+  'Download',
   'Images',
   'Check',
   'Keyboard',
@@ -134,6 +135,7 @@ export async function taskReport(
   theme: string,
   thumbnail?: string,
   sibling = false,
+  mode: 'offline' | 'page' | 'shell' = 'offline',
 ) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
@@ -148,13 +150,13 @@ export async function taskReport(
     standaloneUrl,
   );
   const prototypes = task.items.flatMap(row => Object.values(row.sides).flatMap(side => side.prototype ?? []));
-  const payload = JSON.stringify(task).replaceAll('<', '\\u003c');
+  const payload = mode === 'shell' ? '' : JSON.stringify(task).replaceAll('<', '\\u003c');
   const selected = task.reference?.slice(0, 8);
   const icon = 'data:image/svg+xml;base64,' + mark;
   const attention = task.items.filter(item => item.attention?.length).length;
   return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  ${taskCatalogTag({ ...task, thumbnail })}
+  ${mode === 'offline' ? taskCatalogTag({ ...task, thumbnail }) : ''}
   <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script)}">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="${icon}"><title>${escape(task.title)} · ADG</title>
@@ -192,6 +194,7 @@ export async function taskReport(
       <button type="button" id="grid" role="switch" aria-checked="true">${glyph('Grid2X2')}画布网格<span></span></button>
       <button type="button" id="scale" role="switch" aria-checked="true">${glyph('Scaling')}并排时使用相同缩放比例<span></span></button>
       <button type="button" id="loop" role="switch" aria-checked="false">${glyph('Repeat')}循环播放<span></span></button>
+      ${mode === 'offline' ? '' : `<a id="offline" href="?download=1" download>${glyph('Download')}下载离线评审</a>`}
     </div>
   </section>
   <div class="workspace">

@@ -7,6 +7,7 @@ import { hubReviewLocation, localReviewDirectory } from '../hub/project-link.ts'
 import type { ProjectConfig } from './config.ts';
 import { captureScenes } from './scene-commands.ts';
 import { pixelComparison } from './scene-review.ts';
+import { cacheTaskPreviews } from './task-player.ts';
 import { taskReport } from './task-report.ts';
 import { readTaskReport } from './task-evidence.ts';
 import { captureTaskPage, prototypeTask, type TaskCapture } from './task-capture.ts';
@@ -373,6 +374,10 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   } finally {
     await rm(temp, { force: true });
   }
+  if (!options.out && previews.size)
+    await cacheTaskPreviews(task, previews).catch(() => {
+      // An unavailable local cache must not block offline output.
+    });
   const location = await hubReviewLocation(config, output, { local: options.local });
   return {
     data: {
