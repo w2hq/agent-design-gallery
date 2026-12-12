@@ -1,4 +1,4 @@
-import { dataFetch, isUnauthorized, keyURL } from './auth.js';
+import { dataFetch, hasAccessKey, isUnauthorized } from './auth.js';
 import { icon, hydrateIcons } from './icons.js';
 import { instanceCloseButton } from './instance-actions.js';
 
@@ -240,7 +240,7 @@ function projectFolder(name, slug) {
 }
 function reviewLink(review) {
   const link = element('a', 'review-link');
-  link.href = new URL(keyURL(review.url)).searchParams.has('key') ? '/?review=' + review.url : review.url;
+  link.href = hasAccessKey() ? '/?' + new URLSearchParams({ review: review.url }) : review.url;
   link.title = [review.title, review.summary].filter(Boolean).join(' — ');
   const cover = element('span', 'review-cover');
   cover.setAttribute('aria-hidden', 'true');

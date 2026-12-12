@@ -1,18 +1,19 @@
 ---
 name: adg-design
-description: Review a UI task in Agent Design Gallery (ADG), explore designs, apply a chosen direction, compare the real experience, or maintain TSX and scenes. Use only for explicit ADG requests or an active project workflow requiring ADG, including everyday edits in that workflow (ADG 设计、体验评审、画板评论、同步设计源).
+description: Use Agent Design Gallery for UI decisions, visible product changes, reviews, annotations and implementation acceptance (设计与决策、UI 改版、评审、批注、验收). Choose a lightweight path for the task. Project setup and asset governance are separate.
 ---
 
 # ADG design and implementation workflow
 
-Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow. Keep project-specific design approvals, source ownership and delivery checks.
+Use ADG to help people choose a direction, inspect the actual result and continue from feedback. Respect repository scope and user instructions. Product code owns the shipped experience. A review works without adopting a design library. Existing configs, fixtures and design files do not require setup, TSX synchronization, full Compare or extra approvals.
 
 ## Start from the decision
 
 Recover the goal, the open question, what the user already chose and any project approvals. Save the starting commit before editing a Git checkout. Choose the shortest applicable path.
 
-- **Routine change.** Edit the actual UI, verify the affected path, and use the project's normal handoff. Skip new proposals, recordings and extra approvals.
-- **Direction open.** Put the smallest useful choice in the reviewer's hands. Use the real product or a standalone prototype where allowed. Let layout, visual language and interaction follow the task. Keep the scenario and sample data comparable. Show genuinely different alternatives only when useful. Keep the current version available if it helps the decision.
+- **Small, clear fix.** Edit and verify the affected path directly. Use a review only if requested or if there is a visual decision left. Skip ADG for unrelated changes.
+- **Visible change within an established direction.** Work in the product and verify the real flow. Return one focused review of the change and the states that matter. No proposal or waiting step is needed.
+- **Direction open.** Put the smallest useful choice in the reviewer's hands. Use the real product or a standalone prototype where allowed. Let layout, visual language and interaction follow the task. Keep the scenario and sample data comparable. Show genuinely different alternatives only when useful. Show one review link before costly implementation. Wait for a decision only when the user needs to make one or the project requires approval.
 - **Choice made.** Recover the precise version. Keep the chosen details even when they come from different options. Pin only what the user picked. Design connected states in the same language, including those the prototype omitted.
 - **Continuation.** Prefer the URL in the user's message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and actual conversation. Recency alone says nothing about a choice.
 
@@ -24,7 +25,7 @@ For one or more trusted, self-contained HTML prototypes, skip setup, task JSON a
 adg review --prototype="$run/a.html" --prototype="$run/b.html" --title="Chart controls" --local --json
 ```
 
-Use `--local` for a loopback-only link without registration. Omit it in a registered project to make the review discoverable there. Default preview size is 1440×900. Set `--viewport=1200x768` when relevant. Give the reviewer one clickable link. Use `data.items[i].prototypeUrls.proposal` to start directly in an interactive option or `data.localUrl` for the overview. Keep what to try and what decision matters to a sentence.
+Use `--local` for a loopback-only link without registration. Omit it in a registered project to make the review discoverable there. Default preview size is 1440×900. Set `--viewport=1200x768` when relevant. Give the reviewer one clickable link. Use `data.items[i].prototypeUrls.proposal` to start directly in an interactive option or `data.localUrl` for the overview. Briefly name the action to try and the decision at stake. Never include credentials in a shared link.
 
 After feedback, read the actual shared report. A link with a position selects the corresponding item. Inspect the returned PNGs and trusted prototype source. Recreate the reported state and fix the relevant path. Reuse the same item IDs and title for the revision. Share its new link and keep the old version intact.
 
@@ -43,7 +44,7 @@ Scale inspection to likely harm. Check the changed interaction for a small fix. 
 
 ## Assemble one focused Review
 
-Place transient inputs in the run directory. No framework or permanent fixture is needed for local media. For an explicit task review, generate a self-contained report and inspect it before handoff.
+Place transient inputs in the run directory. No framework or permanent fixture is needed for local media. For a task review, use the smallest useful evidence set. Prefer real product captures with safe data. Inspect the result before handoff.
 
 ```sh
 adg review --task="$run/task.json" --json
@@ -99,7 +100,7 @@ Use the reviewer's language for notes, labels and exemptions. Keep frame names i
 
 ## Maintain project-owned sources
 
-Task evidence stays outside production sources. For a managed area, keep the project's existing track unless migrating it explicitly. Runtime code must never import `design/` or depend on ADG. When moving an area to scenes, retire the production TSX mirror and its bindings in the same migration.
+Task evidence stays outside production sources. Use the maintenance steps below only for an explicitly managed scene or authored library task. Preserve existing assets and independent product checks. Keep production code independent of the toolkit.
 
 ### Scenes
 
@@ -107,7 +108,7 @@ Edit the runtime UI. Keep reusable scenario data, actions, readiness and `scene.
 
 ### Authored TSX
 
-Use these steps when the project owns a TSX-backed area or requires an authored proposal. Follow [asset rules](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md) and the [toolkit](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md). Run `adg types --json` before typechecking a fresh checkout.
+Use these steps only when explicitly maintaining bound TSX sources or when an authored proposal is required. Follow [asset rules](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md) and the [toolkit](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md). Run `adg types --json` before typechecking a fresh checkout.
 
 1. Locate counterparts with `adg owner --file=<impl-path> --json`, `--text="<visible label>" --contains`, `--token=--<token-name>` or `--part=<source>#<Export>`. For shared changes, query `adg impact --source=<source> --part=<Export> --json`.
 2. For proposed changes, edit the owning component, module or surface. Extend existing parts through props with unchanged defaults. Mark new or redesigned frames and matching `*.motion.json` edges with the same `proposed` scope. Use optional Frame `group` and `variant` for a component's variants. Follow [direction exploration](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#direction-exploration) for studies. Get any required approvals, including applicable `data.expressiveFrames`, before implementation.

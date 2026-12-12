@@ -122,6 +122,9 @@ function showUnauthorized() {
 function storedKey() {
   return typeof window === 'undefined' ? null : window.localStorage.getItem(storageKey);
 }
+export function hasAccessKey() {
+  return Boolean(storedKey());
+}
 function withBase(input) {
   if (typeof window === 'undefined') return input;
   const base = new URL(window.location.href).searchParams.get('base');

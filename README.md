@@ -111,7 +111,7 @@ The bottom zoom bar holds Back, zoom out, the zoom menu, zoom in, Fit, and Minim
 
 ## Sources and layout
 
-Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+Use the product for everyday UI work and share a focused review for meaningful changes. If you maintain a separate ADG library, select one source for each area in the library. Choose TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
 
 Register scenes in [`sceneProvider`](docs/design-toolkit.md#scenes). Each scene appears as `scenes/<id>.scene` in the Scenes tab and can also be classified under Components, Modules or Surfaces. The viewer captures the real UI on demand through an isolated worker.
 

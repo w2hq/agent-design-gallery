@@ -1,17 +1,17 @@
 ---
 name: adg-setup
-description: Install, initialize or govern Agent Design Gallery (ADG) assets and motion coverage only on explicit ADG requests or when the project workflow requires ADG adoption (安装、接入或治理 ADG).
+description: Install Agent Design Gallery (ADG) or explicitly adopt and maintain a reusable design library or scene provider (安装、接入或治理 ADG). Use adg-design for ordinary UI work and review.
 ---
 
 # ADG setup
 
-Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow.
+Use this setup path for an installation or explicit adoption task. Routine design and review use the installed `adg-design` skill. Existing assets, imports and config files alone do not request setup.
 
 For a one-off review, use `adg review --prototype=demo.html --local --json` or `adg review --task=task.json --local --json` with a running Hub. Skip project adoption. Follow the [review skill](https://github.com/w2hq/agent-design-gallery/blob/main/skills/adg-design/SKILL.md) for choices, human feedback and acceptance.
 
 Set up [Agent Design Gallery (ADG)](https://github.com/w2hq/agent-design-gallery) for a repository so agents and humans share checkable TSX design sources and real application scenes.
 
-Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+For areas explicitly kept in an ADG library, choose one long-term source per area. Use TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
 
 ## Sources of truth
 
@@ -137,7 +137,7 @@ Frame authoring rules ([states, frame names, and fidelity](https://github.com/w2
 
 ### Step 5: Wire project agent instructions
 
-Add a concise ADG section to the repository's `AGENTS.md` (or `CLAUDE.md`) linking the public ADG docs, naming the project's `design/implementation.json` and check command (`adg check --read-only --json`), recording any non-codeable exceptions or approval rules, and directing UI tasks to the `adg-design` skill. Keep `design/` sources, `design/implementation.json`, and `AGENTS.md` authoritative—do not create a separate `docs/design.md` prose file unless the project explicitly wants one.
+For a requested project adoption, record only project-specific ownership or approvals in the repository’s agent instructions. Direct ordinary UI work to `adg-design`. Keep library maintenance and related checks scoped to the assets the project explicitly manages.
 
 ### Scene pilot and area migration
 

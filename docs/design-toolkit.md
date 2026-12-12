@@ -2,11 +2,11 @@
 
 Consumer authoring and workflow contract for `@whzxc/agent-design-gallery` (`adg`). Run `adg <command> --help --json` for live CLI flags and [agent-interface.md](agent-interface.md) for JSON envelopes and error codes.
 
-Follow project approval rules. For managed areas choose one [source track](asset-rules.md#source-tracks). When switching to runtime scenes, retire the TSX mirror and bindings together.
+Product code owns the shipped UI. Use [source tracks](asset-rules.md#source-tracks) only for a managed library.
 
 ## Task review
 
-For a routine change, exercise the real flow and use the existing project handoff. For an open question, share the smallest runnable experience that helps the reviewer choose. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
+For a small fix, edit and verify directly. For a substantial visible change, share one focused review of the real flow. For an open question, share the smallest runnable experience that helps the reviewer choose. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
 
 For acceptance across related states, use [task review](agent-interface.md#task-review). Recover the chosen report with `adg review --read="$link" --json`. Match data, focus and actions in the product. Check the primary action, secondary controls, adjacent dialogs and recovery. Use recordings only for questions that depend on timing. Keep one-off evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
 
@@ -191,15 +191,15 @@ Convert legacy or manual mapping tables into `design/implementation.json` versio
 
 ## Workflow
 
-For a scene-backed area, edit runtime UI and maintain scenario data, actions, readiness and `scene.sources` as those inputs change. Iterate with `adg scene check <id> --theme=system --json`. At closeout, run repository checks and the full ADG check, exercise the relevant real interactions and share scene review evidence.
+For explicitly maintained scenes, update scenario inputs as needed and check the affected path with `adg scene check <id> --theme=system --json`.
 
-For a TSX-backed area:
+For explicitly maintained TSX assets, use the steps below.
 
 1. Record the task's starting commit (`base=$(git rev-parse HEAD)`).
 2. Implement everyday layout and behavior changes with shared components and runtime tokens, then sync the owning design source and its binding in the same task. Keep shared `kit` view modules split by section (`< ~300` lines per file).
 3. Use a two-tier verification loop:
    - **Fast iteration tier**: run targeted checks and captures (`adg check --impacted --base="$base" --read-only --json`, single-source `adg render` in default `system` theme, or `adg compare [source] --all` / `--impacted --base="$base"`). Fix visual QA findings before generating any review bundle.
-   - **Final closeout tier**: run whole-project `adg check --read-only --json` and `adg compare --all` (when configured), then generate the [standalone review](#review-handoff) once against `$base` (omit during direct live-preview micro-iterations without approval handoff).
+   - **Closeout**. Run required product checks. Use whole-library checks and Compare only for explicit governance or a project requirement. Share the relevant [review](#review-handoff).
 
 `adg check` enforces token compliance in both light and dark automatically; run visual self-checks (`adg render`, `adg compare`) in the default single theme unless touching color/shadow/border tokens, theme-conditional styles (`dark:` / `[data-theme="dark"]`), `data-brand` artwork, translucent/gradient/chart paint, a new direction, or initial `kit` setup (then use `--theme=both`). New directions start with [direction exploration](#direction-exploration).
 
