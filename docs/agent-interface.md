@@ -115,6 +115,8 @@ See [provider protocol](design-toolkit.md#scenes) for `open(id, { signal, theme,
 
 Catalogue rows default to layer `scenes` and board `Scenes`. `--layer=<category>` intersects the ID and source-index selections. The virtual path `scenes/<id>.scene` is stable across classifications.
 
+`scene render --record` uses normal motion, records actions with short pauses and holds the end state for one second before taking the PNG. Each successful result adds `videoPath` for a 30 fps WebM next to the PNG. Recording needs Playwright FFmpeg (`npx playwright@1.64.1 install ffmpeg`). Ordinary renders and scene checks keep reduced motion. Use separate runs to check both. A recording is evidence of the scripted path only.
+
 ### Types
 
 `adg types --json` regenerates `design/.adg/runtime.d.ts` and `design/.adg/assets.d.ts` and returns `{ project, design, changes, complete: true }`. Use it before typechecking a fresh checkout. It only writes those declarations and needs no browser.
@@ -144,6 +146,57 @@ No base means the current screenshot set. A base compares a revision against the
 Scene data includes `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }`. This nested report version does not replace envelope `schemaVersion: 2`. `mode` is `selection` or `comparison`. Per-scene/theme rows include IDs, status, before/after sizes, image paths and pixel evidence. Statuses are `selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable` or `failed`. A missing endpoint catalogue is not evidence of addition/removal. Complete reviews exit 0, including visual changes; incomplete preparation/capture/comparison/cleanup exits 2 (`RENDER_FAILED`) with partial report data. Share `data.path` only after inspecting completion/failures.
 
 Use separate invocations for scene and TSX frame reviews. A project with both tracks returns `USAGE_INVALID` on a default review without an explicit selection; a scene-only project defaults to its catalogue.
+
+### Task review
+
+`adg review --task=<file.json> [--out=<name.html>] [--theme=system|light|dark] --json`
+
+Use a trusted local JSON file for one decision, its related states and acceptance. Resolve CLI paths from the project root and media/review paths from the JSON directory. A task with local media needs no TSX, provider, Git history or permanent project assets. Keep inputs in your task directory. Each report is self-contained and includes the full original media even when a detail is highlighted. Check for sensitive material before sharing.
+
+1. Show a direction. Use a separate item for each candidate or important state.
+
+```json
+{
+  "title": "Sign in",
+  "summary": "Review the new input grouping and button feedback.",
+  "items": [
+    {
+      "id": "sms",
+      "title": "Enter a code",
+      "proposal": { "image": "code.png", "prototype": "demo.html", "video": "press.mp4" }
+    }
+  ]
+}
+```
+
+2. When the user selects a proposal, keep the actual report and its `data.sha256`. For acceptance, replace the two placeholders below with `data.path` and `data.sha256` from that report. Only include `approved` for the proposals and states the user chose. It selects an item ID from the pinned report. A different digest or missing proposal fails before capture.
+
+```json
+{
+  "title": "Sign in",
+  "reference": { "review": "<path>", "sha256": "<sha256>" },
+  "items": [
+    {
+      "id": "input",
+      "group": "Selected design",
+      "title": "Enter a code",
+      "before": { "image": "old.png" },
+      "approved": "sms",
+      "implemented": { "scene": "login.code", "record": true },
+      "focus": [120, 82, 200, 90],
+      "note": "Compare the grouping and caret while editing."
+    },
+    { "id": "switch", "title": "Switch accounts", "implemented": { "image": "picker.png" } },
+    { "id": "paste", "title": "Paste", "gap": "The fixture lacks clipboard access." }
+  ]
+}
+```
+
+- Include optional `files` (project-relative paths) to get `data.scope.candidates` with related registered scenes omitted from explicit captures, plus `unmappedFiles`. The query uses exact `scene.sources` matches. Inspect callers for further impact. Candidates are for agent triage and stay out of the report until selected.
+- Provide a title and a nonempty ordered list of items with unique IDs matching `[a-z0-9][a-z0-9_-]*` and titles. Group adjacent items with `group`. Optional `note` describes the decision. Use `gap` for missing evidence. An item needs evidence or a gap. Append `#<id>` to a review URL to open a particular item.
+- Each of `before`, `proposal` and `implemented` accepts local PNG `image`, MP4/WebM `video`, standalone HTML `prototype`, or a combination. An interactive prototype opens on demand in a sandbox with inline scripts, no Hub origin, external dependencies or form submissions. Use trusted, offline examples with inline script elements. Scene IDs request captures from the current project and supply the PNG. `record: true` adds WebM. Do not supply the same medium twice. A proposal and an approved reference are mutually exclusive on an item.
+- Use optional `focus: [x, y, width, height]` in original media pixels to highlight the same detail across sides. Preserve matching viewports, data and timing. Zoom and PNG export retain the full image. The timeline plays videos together in seconds.
+- The default filename is content-addressed under `config.output`. A different report cannot overwrite an existing path. Keep the HTML unchanged. The response contains `kind: "task-review"`, `path`, `sha256`, optional reference digest, Hub location and `items` with evidence kinds by role. Each `attention` list flags declared `gap`, `missing-implementation` for a pinned design, or `missing-recording` / `missing-image` relative to a design. Paired design and implementation PNGs of equal dimensions include exact full-frame pixel counts and a heatmap weighted by the largest channel delta per pixel. Different dimensions flag `size-mismatch` and skip the diff. Successful generation does not judge quality or grant approval.
 
 ### Owner
 

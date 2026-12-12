@@ -90,13 +90,13 @@ interface SceneReviewOptions {
 const encoded = (png: Buffer) => (png ? 'data:image/png;base64,' + png.toString('base64') : null);
 const size = (scene?: Scene) => (scene ? { width: scene.width, height: scene.height } : null);
 
-function pixelComparison(timeout: number, signal: AbortSignal) {
+export function pixelComparison(timeout: number, signal: AbortSignal) {
   let browser: Browser | undefined,
     context: BrowserContext | undefined,
     page: Page | undefined,
     closed = false;
   return {
-    async compare(before: string | null, after: string | null) {
+    async compare(before: string | null, after: string | null, intensity = false) {
       return sceneDeadline(
         async () => {
           if (!browser) {
@@ -115,7 +115,7 @@ function pixelComparison(timeout: number, signal: AbortSignal) {
           page ??= await context.newPage();
           const compare = await page.evaluateHandle(pixelComparator);
           try {
-            return await page.evaluate(imageDifference, { before, after, compare });
+            return await page.evaluate(imageDifference, { before, after, compare, intensity });
           } finally {
             await compare.dispose();
           }

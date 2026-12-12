@@ -67,6 +67,7 @@ export function pixelComparator() {
     evidence: PixelEvidence | null = null,
     isolated: ImageData | null = null,
     includeDifference = true,
+    intensity = false,
   ) => {
     const width = Math.max(before?.width ?? 0, after?.width ?? 0);
     const height = Math.max(before?.height ?? 0, after?.height ?? 0);
@@ -138,7 +139,9 @@ export function pixelComparator() {
         stat.maxChannelDelta = Math.max(stat.maxChannelDelta, delta);
         if (difference) {
           difference.set(palette[name], offset);
-          difference[offset + 3] = 255;
+          // Independent renders of animated surfaces often differ by a few shades everywhere.
+          // Preserve exact counts while revealing larger changes in the task heatmap.
+          difference[offset + 3] = intensity ? delta : 255;
         }
         if (bleed && name === 'boundary_bleed') {
           bleed.set([255, 255, 255, 255], offset);
@@ -174,6 +177,7 @@ export async function imageDifference({
   evidence = null,
   includeDifference = true,
   includeBeforeCrop = includeDifference,
+  intensity = false,
 }: {
   before: string | null;
   after: string | null;
@@ -183,6 +187,7 @@ export async function imageDifference({
   evidence?: PixelEvidence | null;
   includeDifference?: boolean;
   includeBeforeCrop?: boolean;
+  intensity?: boolean;
 }) {
   const read = async (source: string | null, clip: PixelRect | null = null) => {
     if (source === null) return null;
@@ -201,7 +206,7 @@ export async function imageDifference({
   const first = await read(before, crop),
     second = await read(after),
     alone = await read(isolated, crop);
-  const result = compare(first, second, evidence, alone, includeDifference);
+  const result = compare(first, second, evidence, alone, includeDifference, intensity);
   const encode = (image: ImageData) => {
     const canvas = document.createElement('canvas');
     canvas.width = image.width;

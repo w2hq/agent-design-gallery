@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CliError } from '../cli-output.ts';
 import { openWorkingScene, sceneError } from './scene-revision.ts';
@@ -15,9 +15,10 @@ interface SceneCaptureOptions extends SceneSelectionOptions {
   'out-dir'?: string;
   signal?: AbortSignal;
   render?: boolean;
+  record?: boolean;
 }
 type CaptureResult = { id: string; layer: string; board: string; theme: Theme } & (
-  | { status: 'passed'; width: number; height: number; path?: string }
+  | { status: 'passed'; width: number; height: number; path?: string; videoPath?: string }
   | { status: 'failed'; error: string; failure: ReturnType<typeof sceneError> }
 );
 
@@ -40,15 +41,17 @@ export function selectScenes(
 }
 
 export async function captureScenes(config: ProjectConfig, ids: string[], options: SceneCaptureOptions = {}) {
+  if (options.record && !options.render) throw new CliError('USAGE_INVALID', 'Use --record with scene render.');
   const scenes = selectScenes(config, ids, options);
   const themes = resolveThemes(options.theme ?? 'both');
   const output = path.resolve(config.root, options['out-dir'] ?? path.join(config.output, 'scenes'));
   const jobs = scenes.flatMap(scene => themes.map(theme => ({ scene, theme })));
   const results: CaptureResult[] = [],
-    cleanupErrors = [],
+    cleanupErrors: string[] = [],
     failures = [];
   const controller = new AbortController();
   let next = 0,
+    recordings: string | undefined,
     capture: Awaited<ReturnType<typeof openWorkingScene>> | undefined,
     closing: Promise<void> | undefined,
     cancelledBy: string | undefined;
@@ -83,6 +86,7 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
   try {
     controller.signal.throwIfAborted();
     if (options.render) await mkdir(output, { recursive: true });
+    if (options.record && jobs.length) recordings = await mkdtemp(path.join(output, '.record-'));
     if (jobs.length) capture = await openWorkingScene(config, { timeout, signal: controller.signal });
     await Promise.all(
       Array.from({ length: Math.min(2, jobs.length) }, async () => {
@@ -90,10 +94,15 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
           const index = next++,
             { scene, theme } = jobs[index];
           try {
-            const png = await capture!.capture(scene, theme);
+            const name = scene.id + '-' + theme;
+            const recording = recordings && path.join(recordings, name + '.webm');
+            const png = await capture!.capture(scene, theme, recording);
             controller.signal.throwIfAborted();
-            const file = options.render ? path.join(output, scene.id + '-' + theme + '.png') : undefined;
+            const file = options.render ? path.join(output, name + '.png') : undefined;
+            const videoPath = path.join(output, name + '.webm');
+            if (recording && !(await stat(recording)).size) throw new Error('Empty scene recording for ' + scene.id);
             if (file) await writeFile(file, png);
+            if (recording) await rename(recording, videoPath);
             results[index] = {
               id: scene.id,
               layer: scene.layer,
@@ -103,6 +112,7 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
               width: scene.width,
               height: scene.height,
               ...(file ? { path: file } : {}),
+              ...(recording ? { videoPath } : {}),
             };
           } catch (error) {
             failed(index, error);
@@ -114,13 +124,13 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
     failures.push({ stage: 'prepare', error: sceneError(error) });
     for (let index = 0; index < jobs.length; index++) if (!results[index]) failed(index, error);
   } finally {
-    try {
-      await close();
-    } catch (error) {
+    const cleanupFailed = (error: unknown) => {
       const detail = sceneError(error);
       cleanupErrors.push(detail.message);
       failures.push({ stage: 'cleanup', error: detail });
-    }
+    };
+    await close().catch(cleanupFailed);
+    if (recordings) await rm(recordings, { recursive: true, force: true }).catch(cleanupFailed);
     if (controller.signal.aborted) {
       failures.push({ stage: 'cancel', error: sceneError(controller.signal.reason) });
       for (let index = 0; index < jobs.length; index++) if (!results[index]) failed(index, controller.signal.reason);

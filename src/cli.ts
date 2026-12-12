@@ -33,7 +33,7 @@ const targetOptions =
   '[--asset=<path> [--frame=<name>] | --group=<name> | --layer=<name> | --tokens] [--mode=query|path] [--base=<rev>]';
 const usage: Record<string, string> = {
   scene:
-    'list|check|render [id...] [--layer=<category>] [--file=<project-path>] [--theme=both|light|dark|system] [--out-dir=<path>] [--json]',
+    'list|check|render [id...] [--record] [--layer=<category>] [--file=<project-path>] [--theme=both|light|dark|system] [--out-dir=<path>] [--json]',
   comments:
     '[migrate [--apply] | [list] [--status=open|resolved|all] [--source=<path>] [--frame=<name>] | read <n> | reply <n> --author=<name> --message=<text> | resolve <n> --author=<name> [--message=<text>]] [--state-dir=<path>] [--json]',
   open: `[directory] [--port=<n>] [--no-open] [--state-dir=<path>] ${targetOptions}`,
@@ -55,7 +55,7 @@ const usage: Record<string, string> = {
     '<source> --frame=<name>... [--fixture=<name>] [--region=<name> | --selector=<css> | --page] [--origin="<x> <y>"] [--click=<name>...] [--viewport=<w>x<h>] [--out-dir=<dir>] [--no-screenshots] | [source...] --all [--out-dir=<dir>] [--no-screenshots] | [source...] --impacted --base=<rev> [--frame=<name>...] [--out-dir=<dir>] [--no-screenshots] [--state-dir=<path>] [--explain]',
   diff: '[source...] --base=<rev> [--frame=<name>] [--theme=both|light|dark|system] [--scale=2] [--out-dir=<path>] [--json] [--impacted [--state-dir=<path>] [--explain]]',
   review:
-    '[--scene=<id>... | --scenes] [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|png|embed] [--target=codex|antigravity] [--theme=both|system|light|dark] [--out=<file>] [--viewer-url=<project-url>] [--no-difference] [--max-frames=<n>] [--scale=<n>] [--exact] [--json]',
+    '--task=<file.json> [--out=<file.html>] [--theme=light|dark|system] [--json] | [--scene=<id>... | --scenes] [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|png|embed] [--target=codex|antigravity] [--theme=both|system|light|dark] [--out=<file>] [--viewer-url=<project-url>] [--no-difference] [--max-frames=<n>] [--scale=<n>] [--exact] [--json]',
   owner:
     '[--transitions] (--transition=<id> | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --text=<text> [--contains] [--locale=<tag>] | --color=<css> | --token=<name> | --part=<source>[#<Export>]) [--theme=both|light|dark|system] [--state-dir=<path>] [--json]',
   inspect:
@@ -66,7 +66,7 @@ const usage: Record<string, string> = {
 const details: Record<string, string> = {
   types: 'Regenerate design/.adg TypeScript declarations without creating starter files or opening Chromium.',
   scene:
-    'List project-owned scene declarations without starting a server, or validate and capture the real application in isolated browser contexts. Check defaults to both themes and render defaults to the system theme. Failed captures are reported by scene and stage with exit 2.',
+    'List project-owned scene declarations without starting a server, or validate and capture the real application in isolated browser contexts. Use render --record for normal-motion WebM alongside PNG. Check defaults to both themes and render defaults to the system theme. Failed captures are reported by scene and stage with exit 2.',
   motion:
     'Export project motion tokens, raw spring parameters and ambient duration ranges. --css emits a token stylesheet with generated linear() springs. --coverage audits motion adoption without building frames. Exit 0 clean, 1 findings, 2 invalid or incomplete.',
   comments:
@@ -91,7 +91,7 @@ const details: Record<string, string> = {
     'Compare fixture text positions. Flags override Frame fixture and capture. --all writes a summary for every fixture frame.',
   diff: 'Compare the Git base and working-tree source/frame union. Existing frames require exact pixels and CSS/device size; added Frame parent declarations enable structural part evidence under diff.thresholds. Defaults to both themes at 2× and <configured output>/diff, overwriting previous diff artifacts and writing a self-contained index.html review page, before/after/difference PNGs and report.json. --impacted also writes review-sheet.png with up to 12 image cards at 2× plus lists of removed and moved frames. The sheet uses the explicit single theme or system appearance. --theme=system resolves the current macOS appearance, otherwise light. --impacted captures only scheduled rows (both themes when either theme of a frame is impacted); unqualified both-theme runs count fresh proofs toward full coverage. Required parents/support always capture. A structural batch requires all existing frames in both themes; source/frame/theme restrictions report partial coverage. Exit 0 identical/structural, 1 changed, 2 incomplete.',
   review:
-    'Use --scenes or repeatable --scene=<id> for offline scene HTML. Mixed projects require explicit scene or design selection for the default review. Generate one review of a Git base against the working tree, a target --head=<rev> commit, one or more --commit=<rev> commits (each compared against its first parent and grouped into one review), or a selected frame set without a Git diff (positional source[#frame] targets, --frame, --group, --layer, --kind, --exempt, or --proposed). Defaults to interactive HTML, the system theme and <configured output>/review.html, with a live Light/Dark preview toggle. Use --title=<text> to label a review batch. Use --no-difference with --format=html on Git diffs to omit pixel-difference PNGs and keep only live Before/After code previews. Git diff HTML previews at most 16 prioritized frames and lists the rest by name; selection HTML previews every selected frame by default; --max-frames=<n> changes the limit and 0 previews every frame. Use --format=embed for compact inline review and --target=codex for a chat fragment (review-codex-embed.html) or --target=antigravity for a complete document (review-embed.html). An explicit target overrides ADG_EMBED_TARGET; an undeclared target defaults to antigravity. Use --format=png for a static review.png. --out must match the selected format. Git diff mode uses structural prefiltering with pixel comparison for the remaining frames (live-only hybrid reviews default to 1× ordinary captures; --exact forces pixel comparison for every scheduled frame). Use --scale to override capture scale. A registered hub supplies HTML frame links, or set --viewer-url. Exit 0 when written, including changes, or 2 for incomplete generation.',
+    'Use --task for a single decision or acceptance review with local PNG, video, standalone HTML and live scene captures. Pin a selected design by its review SHA-256. Use --scenes or repeatable --scene=<id> for offline scene HTML. Mixed projects require explicit scene or design selection for the default review. Generate one review of a Git base against the working tree, a target --head=<rev> commit, one or more --commit=<rev> commits (each compared against its first parent and grouped into one review), or a selected frame set without a Git diff (positional source[#frame] targets, --frame, --group, --layer, --kind, --exempt, or --proposed). Defaults to interactive HTML, the system theme and <configured output>/review.html, with a live Light/Dark preview toggle. Use --title=<text> to label a review batch. Use --no-difference with --format=html on Git diffs to omit pixel-difference PNGs and keep only live Before/After code previews. Git diff HTML previews at most 16 prioritized frames and lists the rest by name; selection HTML previews every selected frame by default; --max-frames=<n> changes the limit and 0 previews every frame. Use --format=embed for compact inline review and --target=codex for a chat fragment (review-codex-embed.html) or --target=antigravity for a complete document (review-embed.html). An explicit target overrides ADG_EMBED_TARGET; an undeclared target defaults to antigravity. Use --format=png for a static review.png. --out must match the selected format. Git diff mode uses structural prefiltering with pixel comparison for the remaining frames (live-only hybrid reviews default to 1× ordinary captures; --exact forces pixel comparison for every scheduled frame). Use --scale to override capture scale. A registered hub supplies HTML frame links, or set --viewer-url. Exit 0 when written, including changes, or 2 for incomplete generation.',
   owner:
     'Find owning design sources, parts, frames and tokens from an implementation path, rendered text, absolute CSS color or token name. Paths resolve from the project root; quote globs. --part reverses the lookup from a design source or source#Export to implementation bindings with resolved files and symbol regions. --line returns the containing export/anchor region, including unmapped exports; non-exported helpers belong to the preceding export. Text is NFC/whitespace normalized and exact unless --contains; --locale filters exact Frame locale tags without translation. Colors use 8-bit sRGB RGBA equality. Owner evidence is scoped to the query: mappings for files, text runs for text, computed paint for colors and authored references for tokens. Text authoredIn lists literal-search copy candidates; escaped or concatenated strings may be missed. Color evidence may include compact same-element/property references. Defaults to both themes. Broad color/token JSON can be around 100 KB; read owners first and narrow with --theme. Empty, stale and ambiguous results exit 0; invalid/incomplete requests exit 2.',
   inspect:
@@ -110,7 +110,7 @@ const helpExamples: Record<string, string | undefined> = {
     'adg compare --impacted --base=HEAD --json\nadg compare surfaces/demo --all --json\nadg compare surfaces/demo --frame=default --json',
   diff: 'adg diff --base=HEAD --impacted --json',
   review:
-    'adg review --base=HEAD --json\nadg review --base=HEAD~3 --head=HEAD --no-difference --json\nadg review --commit=HEAD~1 --commit=HEAD --no-difference --json\nadg review --kind=specimen --json\nadg review --kind=host --json\nadg review --exempt --json\nadg review surfaces/app-shell.tsx#shell-windows surfaces/nas-client.tsx#conversation --title="Batch 1" --json\nadg review --group=Plugins --proposed --json\nadg review --base=HEAD --format=embed --target=antigravity --json\nadg review --base=HEAD --format=png --json',
+    'adg review --task=task.json --json\nadg review --base=HEAD --json\nadg review --base=HEAD~3 --head=HEAD --no-difference --json\nadg review --commit=HEAD~1 --commit=HEAD --no-difference --json\nadg review --kind=specimen --json\nadg review --kind=host --json\nadg review --exempt --json\nadg review surfaces/app-shell.tsx#shell-windows surfaces/nas-client.tsx#conversation --title="Batch 1" --json\nadg review --group=Plugins --proposed --json\nadg review --base=HEAD --format=embed --target=antigravity --json\nadg review --base=HEAD --format=png --json',
 };
 function help(command?: string) {
   if (command)
@@ -136,6 +136,7 @@ const strings = {
   inspect: ['transition', 'frame', 'theme', 'part', 'element', 'text', 'depth', 'fields', 'wrappers', 'state-dir'],
 } as const;
 const reviewStrings = [
+  'task',
   'base',
   'head',
   'format',
@@ -199,6 +200,7 @@ function parseCli(args: string[], env = process.env) {
     for (const name of reviewLists) options[name] = { type: 'string', multiple: true };
     for (const name of ['scenes', 'exact', 'no-difference', 'exempt', 'proposed']) options[name] = { type: 'boolean' };
   }
+  if (command === 'scene') options.record = { type: 'boolean' };
   if (command === 'render') options.scenes = { type: 'boolean' };
   if (command === 'comments') options.apply = { type: 'boolean' };
   if (command === 'serve') for (const name of ['print-key', 'rotate-key']) options[name] = { type: 'boolean' };
@@ -249,7 +251,7 @@ function parseCli(args: string[], env = process.env) {
         ids.some(id => !id.trim()) ||
         (values.layer !== undefined && !/^[a-z][a-z0-9_-]{0,31}$/.test(values.layer as string)) ||
         (values.theme !== undefined && !['both', 'light', 'dark', 'system'].includes(values.theme)) ||
-        (values['out-dir'] !== undefined && action !== 'render') ||
+        ((values['out-dir'] !== undefined || values.record) && action !== 'render') ||
         (action === 'list' && values.theme !== undefined)
       )
         throw new CliError('USAGE_INVALID', 'Choose scene list, check or render; run adg scene --help.');
@@ -278,7 +280,19 @@ function parseCli(args: string[], env = process.env) {
         ['frame', 'scale', 'base', 'impacted', 'state-dir', 'explain'].some(key => values[key] !== undefined))
     )
       throw new CliError('USAGE_INVALID', 'Use render --scenes with optional --theme and --out-dir.');
-    if (command === 'review') {
+    if (command === 'review' && values.task !== undefined) {
+      if (
+        !values.task.trim() ||
+        positionals.length ||
+        Object.keys(values).some(key => !['task', 'theme', 'out', 'json'].includes(key)) ||
+        (values.out !== undefined && !values.out.endsWith('.html')) ||
+        (values.theme !== undefined && !['light', 'dark', 'system'].includes(values.theme))
+      )
+        throw new CliError(
+          'USAGE_INVALID',
+          'Use review --task=<file.json> with optional --out=<file.html>, --theme=system|light|dark and --json.',
+        );
+    } else if (command === 'review') {
       const format = values.format ?? 'html';
       const extension = format === 'png' ? '.png' : '.html';
       const commits = values.commit ?? [];
@@ -697,6 +711,11 @@ async function dispatch(
       await import('./toolkit/scene-commands.ts')
     ).sceneCommand(config, positionals[0], positionals.slice(1), values as typeof values & { layer?: string });
     if (!values.json) output.log(JSON.stringify(result.data, null, 2));
+    return result;
+  }
+  if (command === 'review' && values.task) {
+    const result = await (await import('./toolkit/task-review.ts')).taskReview(config, values.task, values);
+    if (!values.json) output.log('localUrl' in result.data ? result.data.localUrl : result.data.path);
     return result;
   }
   const defaultRender = command === 'render' && !positionals.length && !values.impacted && !values.base;

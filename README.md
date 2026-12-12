@@ -65,6 +65,8 @@ Path links locate a selection within its design hierarchy. Query links open an i
 
 ## Share a design update
 
+For an open design question or a focused acceptance pass, collect the relevant screens, recordings and self-contained prototypes in [one task review](docs/agent-interface.md#task-review). Use `adg review --task=task.json --json` and open `data.localUrl`. Keep the chosen report and its SHA-256 to compare with a real implementation later. A scene provider can record the interaction itself with `adg scene render <id> --record --json`.
+
 ```sh
 adg review --base=<rev> --json
 adg review --base=<rev> --head=<rev> --no-difference --json

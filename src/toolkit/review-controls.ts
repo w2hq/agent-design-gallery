@@ -117,6 +117,9 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
   const closeButton = zoom.querySelector<HTMLElement>('[data-zoom="close"]')!;
   const sideNames: Record<string, string> = {
     compare: 'Compare',
+    approved: '已选设计',
+    proposal: '设计方案',
+    implemented: '实际实现',
     before: 'Before',
     after: 'After',
     difference: 'Difference',
@@ -315,7 +318,9 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
     if (button.dataset.png) {
       const side =
         button.closest<HTMLElement>('[data-side]')?.dataset.side ??
-        (state.mode === 'compare' ? (state.view.sides.includes('after') ? 'after' : state.view.sides[0]) : state.mode!);
+        (state.mode === 'compare'
+          ? (state.view.sides.find(side => side === 'after' || side === 'implemented') ?? state.view.sides[0])
+          : state.mode!);
       const pane = panes.querySelector(`[data-side="${side}"]`);
       const view = state.view;
       return exportPng(button, () => view.png(side, pane), view.filename(side));

@@ -1,183 +1,80 @@
 ---
 name: adg-design
-description: Design in Agent Design Gallery (ADG), review boards and comments, implement approved frames, or sync TSX and scenes. Use only for explicit ADG requests or an active project workflow requiring ADG, including everyday edits in that workflow (ADG 设计、画板评论、同步设计源).
+description: Review a UI task in Agent Design Gallery (ADG), explore designs, apply a chosen direction, compare the real experience, or maintain TSX and scenes. Use only for explicit ADG requests or an active project workflow requiring ADG, including everyday edits in that workflow (ADG 设计、体验评审、画板评论、同步设计源).
 ---
 
 # ADG design and implementation workflow
 
-Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow.
+Use only when the user requests ADG or the active project instructions require it. Existing assets, imports and config files alone do not activate this workflow. Keep project-specific design approvals, source ownership and delivery checks.
 
-## Core mental model
+## Work on the user's current decision
 
-- `design/*.tsx` files are **build-time static design specifications**, never runtime components. Application code must never import `design/` or depend on `@whzxc/agent-design-gallery`.
-- For TSX-backed areas, design and real code stay aligned through four explicit links:
-  1. Shared visual tokens (`design/tokens.css` ↔ runtime CSS / Tailwind theme; `adg motion --css` / `--json` for motion tokens).
-  2. Exact counterpart bindings in `design/implementation.json`.
-  3. Machine queries: `adg owner`, `adg inspect`, `adg impact`, `adg check`, `adg review`, `adg comments`, and optional `adg compare`.
-  4. Lifecycle graduation: every `proposed` frame or transition loses its `proposed` marker and gains its binding in the same change that implements it.
+1. Identify what the user wants to do, what they already chose and what remains open. Record the starting Git revision with `base=$(git rev-parse HEAD)` before edits.
+2. **Open direction.** Show the smallest working example that makes the decision clear. Choose the medium freely within the project rules. A real app preview or a trusted, self-contained interactive HTML prototype can express a design without a TSX mirror or kit. Compare alternatives on the same task and data when the choice warrants it. Ask for a decision before committing to an unresolved direction.
+3. **Chosen direction.** Preserve the original Review HTML and SHA-256, along with the scope of the user's choice. Include any selected details from other options. Pin only the selected proposals in the next review. Never regenerate an approved reference from current components.
+4. **Everyday edit.** Implement directly within the chosen direction. Update the affected sources according to the project rules. Avoid additional approval rounds for routine work.
 
-Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX also owns proposals, new directions, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+## Check the whole affected experience
 
-Reference contracts (read specific sections on demand rather than guessing schemas):
-- Asset rules: `https://github.com/whzxc/agent-design-gallery/blob/main/docs/asset-rules.md`
-- Toolkit contract: `https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md`
-- Agent CLI contract (`--json` schemas, exit codes, comments): `https://github.com/whzxc/agent-design-gallery/blob/main/docs/agent-interface.md`
+- Follow the actual flow through entry, transitions, related dialogs, alternate paths and recovery. Check other consumers of a changed shared control. Use `adg scene list --file=<project-path> --json` for known scenes and `adg owner` / `adg impact` for bound sources. Inspect the runtime and callers too. A file index can miss affected states.
+- Match fixture values, viewport, theme, locale and actions across versions. Compare filled and focused states as well as idle ones. For example, type, paste and edit a grouped code in a real input. Check caret placement, visible grouping and the submitted value.
+- Where timing matters, exercise hover, press, completion, interruption and reduced motion as applicable. Use `adg scene render <id> --record --json` for normal-speed evidence, or include a short local recording. Check keyboard operation. A still can hide lost feedback.
+- Inspect the actual captures and replay the interaction yourself. Compare the result with the selected reference and check related states for consistent quality. Fix drift before handoff. Explain intentional differences and flag any states you could not verify. A passing capture or Compare check alone cannot judge the experience.
 
-## Choose the route
+## Give the reviewer one link
 
-Pick the route matching the user's request:
-
-1. **Route 1 — Targeted design / redesign (Design-first):** the user asks to design a specific feature, component, dialog, or state within the current art direction.
-2. **Route 2 — Apply approved design to real code (Design → Code):** the user approved proposed production frames and wants the real UI implemented.
-3. **Route 3 — Everyday UI change (Code-first):** a routine layout, copy, or behavior edit that preserves the current visual direction and shared patterns.
-4. **Route 4 — Board comments:** the user left comments in the ADG viewer and wants them addressed.
-5. **Route 5 — Direction exploration (Design-first):** the user wants to choose or change the project's art direction.
-
-Record the starting Git revision before editing so scoped checks and reviews stay exact:
+For a task spanning design, related states or acceptance, keep the short-lived task JSON and evidence in the task's `runs/` directory. Collect only relevant items in one [task Review](https://github.com/w2hq/agent-design-gallery/blob/main/docs/agent-interface.md#task-review). Include changed paths in `files` and check `data.scope.candidates`, `unmappedFiles` and each item’s `attention` before handoff. Include the prior UI when useful, the proposal or selected reference, and the implementation when available. Show important differences first. For a simple scene or frame change, the existing focused review can suffice.
 
 ```sh
-base=$(git rev-parse HEAD)
-```
-
-## Review handoff and visual QA
-
-Write `<Frame note="..." />`, capture exemption reasons, and other reader-facing review descriptions in the reviewer’s language. Use Simplified Chinese for Chinese-language reviews. Keep frame `name` identifiers in ASCII kebab-case and preserve identifiers and short technical terms verbatim.
-
-Run `adg types --json` before typechecking authored designs in a fresh checkout. Use optional `<Frame group="Button" variant="Primary" />` metadata alongside the required frame name to group variants of the same component or element and label their pills. Give each element its own family when a feature spans layers. HTML reviews put high-value frames first, show small component families in dense grids, and show the first variant beneath a full-width pill bar when a larger low-density family starts collapsed in a mixed section. Low-density component, host, and specimen frames can group by source when they have no explicit group.
-
-Generate one full HTML report for the scope. Choose the command that matches the review:
-
-```sh
+adg review --task="$run/task.json" --json
+adg review --scene=feature.ready --base="$base" --json
+adg review --scenes --json
 adg review --base="$base" --no-difference --json
 adg review --base="$base" --head=HEAD --no-difference --json
 adg review design/modules/example.tsx --base="$base" --no-difference --json
-adg review --scenes --base="$base" --json
-adg review --scene=feature.ready --base="$base" --json
 ```
 
-For concurrent edits, use `--head=HEAD` to review committed work or pass explicit authored sources to scope a working-tree review. Use `adg review <source>#<frame> --json` for a frame selection without a Git diff. Pass `--max-frames=0` when approval needs every frame previewed.
+For a task, resolve media paths relative to the JSON file. Start with a proposal such as
 
-Share `data.localUrl` when available. Otherwise report `data.localUrlUnavailable` with its next step and identify the saved artifact by `data.path`. Use `--format=embed` only when the reviewer explicitly requests an inline chat preview.
+```json
+{ "title": "Sign in", "items": [{ "id": "sms", "title": "Code entry", "proposal": { "image": "filled.png", "prototype": "demo.html", "video": "edit.mp4" } }] }
+```
 
-Use `adg inspect <source> --frame=<name> --json` and targeted `adg render <source> --frame=<name> --theme=system --json` for TSX visual QA. Use `adg scene check <id> --theme=system --json` for runtime scenes. Check both themes when theme-dependent visuals change or when requested. For a configured fixture, `adg compare --out-dir=<dir>` places comparison artifacts in a task directory.
+After selection, use the original report's `data.path` and `data.sha256`. Use an existing scene or local media for the implementation. Keep unrelated choices out of the review.
 
-## Route 1: Design a specific point (Design-first)
+```json
+{
+  "title": "Sign in",
+  "reference": { "review": "<path>", "sha256": "<sha256>" },
+  "items": [
+    { "id": "sms", "title": "Code entry", "approved": "sms", "implemented": { "scene": "login.code", "record": true } },
+    { "id": "switch", "title": "Account switcher", "implemented": { "image": "picker.png" } }
+  ]
+}
+```
 
-Do not redraw unrelated screens. Scope the change to the target feature or component.
+Choose one command appropriate to the scope. In mixed projects select explicit scenes or authored sources for their respective reviews. For concurrent edits, pin a committed comparison with `--head=HEAD` or scope working-tree reviews to affected inputs. Use `adg review <source>#<frame> --json` for a frame without a Git diff and `--max-frames=0` when every frame needs previewing.
 
-1. **Locate existing design owners first:**
+Write notes, labels, capture exemptions and review descriptions in the reviewer's language. Use Simplified Chinese for Chinese-language reviews. Keep frame names in ASCII kebab-case. Return the clickable Hub link in `data.localUrl` so the reviewer can open it directly in IAB and annotate in place. If unavailable, follow `data.localUrlUnavailable` and resolve the cause where possible. Use `--format=embed` only for an explicit inline preview request on a supported review.
 
-   ```sh
-   adg owner --file=<impl-path> --json
-   adg owner --text="<visible label>" --contains --json
-   adg owner --token=--<token-name> --json
-   ```
+Apply IAB annotations to the identified version and state. Recheck the affected flow and share the revised Review. For ADG board comments, read `adg comments list --json` and `adg comments read <n> --json`. Reply or resolve the thread after verifying the fix.
 
-   If the change touches a shared component or token, preview downstream impact with:
+## Maintain project-owned sources
 
-   ```sh
-   adg impact --source=design/components/<name>.tsx --part=<Export> --json
-   ```
+Task evidence stays outside production sources. For a managed area, keep the project's existing track unless migrating it explicitly. Runtime code must never import `design/` or depend on ADG. When moving an area to scenes, retire the production TSX mirror and its bindings in the same migration.
 
-2. **Author the proposal in the right place:**
-   - **Proposing a concrete component/module/surface change:** edit or add the owning file under `design/components/`, `design/modules/`, or `design/surfaces/` following [layers and placement](https://github.com/whzxc/agent-design-gallery/blob/main/docs/asset-rules.md#layers-and-placement), and mark every new or redesigned frame with `proposed="<scope>"` (a short kebab-case review scope name).
-   - Extend existing parts through props with unchanged defaults instead of duplicating markup or inventing surface-local controls.
-   - If proposing an interaction transition, add a `*.motion.json` edge with the same `proposed` scope ([frame transitions](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#frame-transitions)).
-   - Apply [layout review](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#layout-review): group by meaning, keep one dismissal per overlay, paint via tokens only (never literal colors outside `data-brand`), and add frames only for visually distinct states (never duplicate frames for dark theme, locale, or width-only reflow).
+### Scenes
 
-3. **Check impacted sources:**
+Edit the runtime UI. Keep reusable scenario data, actions, readiness and `scene.sources` current. Exercise affected real interactions and run `adg scene check <id> --theme=system --json`. Keep one-off states in the task Review. Use the project's checks at closeout.
 
-   ```sh
-   adg check --impacted --base="$base" --read-only --json
-   ```
+### Authored TSX
 
-   Resolve every error finding before showing the design.
+Use these steps when the project owns a TSX-backed area or requires an authored proposal. Follow [asset rules](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md) and the [toolkit](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md). Run `adg types --json` before typechecking a fresh checkout.
 
-4. Generate and share one full HTML report using the review handoff above.
+1. Locate counterparts with `adg owner --file=<impl-path> --json`, `--text="<visible label>" --contains`, `--token=--<token-name>` or `--part=<source>#<Export>`. For shared changes, query `adg impact --source=<source> --part=<Export> --json`.
+2. For proposed changes, edit the owning component, module or surface. Extend existing parts through props with unchanged defaults. Mark new or redesigned frames and matching `*.motion.json` edges with the same `proposed` scope. Use optional Frame `group` and `variant` for a component's variants. Follow [direction exploration](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#direction-exploration) for studies. Get any required approvals, including applicable `data.expressiveFrames`, before implementation.
+3. Inspect the approved sources and tokens. Use `adg inspect <source> --frame=<name> --json` for layout, typography and paint, `adg inspect --transition=<id> --explain --json` for transitions and `adg motion --css` or `--json` for motion tokens. Reuse runtime components and sync semantic tokens. Keep shared kit views split by section.
+4. Update owning `design/*.tsx` sources and `design/implementation.json` alongside the real code. Graduate implemented proposals by clearing `proposed` and adding exact bindings together. Use whole-source bindings for surfaces and version 2 for transition bindings. Supply required fixtures and captures or reasoned capture exemptions. Retire obsolete counterparts, rejected proposals and completed studies after preserving chosen evidence.
+5. Iterate with `adg check --impacted --base="$base" --read-only --json` and targeted `adg render <source> --frame=<name> --theme=system --json`. Resolve errors before handoff. Check both themes on the [workflow triggers](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#workflow) or explicit request. Use `adg compare` with configured fixtures to investigate text, layout and position differences. Follow repository checks at closeout.
 
-5. **Hard stop:** do **not** implement a new visual direction or redesign in application code until the user approves the proposed frames.
-
-## Route 2: Apply approved design to real code (Design → Code)
-
-1. **Read exact design facts — do not eyeball:**
-   - Read the approved TSX source(s) and any updated tokens in `design/tokens.css`.
-   - Query computed layout, typography, colors, and token bindings when exact measurements matter:
-
-     ```sh
-     adg inspect design/modules/<feature>.tsx --frame=<name> --json
-     ```
-
-   - For every composed ADG component/module used in the frame, look up its existing runtime counterpart so you reuse it instead of rebuilding it:
-
-     ```sh
-     adg owner --part=design/components/<name>.tsx#<Export> --json
-     ```
-
-   - If motion edges or patterns changed, inspect them with `adg inspect --transition=<id> --explain --json` and export tokens/springs via `adg motion --css` or `adg motion --json`.
-
-2. **Sync runtime tokens first:**
-   - Propagate any new or changed declarations from `design/tokens.css` into the application's runtime stylesheet or Tailwind theme so both sides resolve identical semantic roles.
-   - Keep feature styles free of literal paint values outside explicitly documented artwork exceptions.
-
-3. **Implement in the real codebase:**
-   - Build the UI using the project's framework, state/data layer, accessibility semantics, shared runtime components, and runtime tokens.
-   - Keep layer ownership aligned on both sides: a control reused by ≥2 features belongs in the project's shared component layer; a single-feature visual stays inside its feature directory.
-   - If implementation exposes a real gap (a required state or element missing from the design), extend the owning design source rather than silently inventing a mismatched control.
-
-4. **Graduate the design assets in the same change:** For a scene-backed area, register or update the implemented scenario and review it alongside the approved proposal. Retire the completed proposal after acceptance. For a TSX-backed area:
-   - Remove `proposed="..."` from the implemented `<Frame>` elements (and any graduated `*.motion.json` edges).
-   - Delete rejected proposal frames and completed `design/studies/*` files immediately.
-   - Update `design/implementation.json` ([implementation mappings](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#implementation-mappings)) with exact bindings for new or moved files/symbols/styles (whole-source bindings without `part` for surfaces; version 2 transition bindings for motion edges).
-   - For current surface frames under `check.lifecycle: true`, declare `fixture` and `capture` when the project uses `compare`, or add a reasoned `captureExemptions` entry in `design/implementation.json` when faithful capture is unavailable.
-
-5. Run the repository's checks and use the visual QA above for the affected frames or scenes. Treat Compare findings as a review list for text, layout, and position differences. Generate a review at handoff when requested.
-
-## Route 3: Everyday UI change (Code-first)
-
-For routine changes within the current visual direction, use the workflow for the affected area. For TSX-backed areas:
-
-1. Implement the change in real code using existing shared components and runtime tokens.
-2. Locate affected design sources:
-
-   ```sh
-   adg owner --file=<changed-impl-file> --json
-   ```
-
-3. Update the owning `design/*.tsx` sources and `design/implementation.json` in the same task. Delete retired counterparts and unreferenced assets immediately; never leave stale `OWNER_IMPLEMENTATION_MISSING` bindings.
-4. Run `adg check --impacted --base="$base" --read-only --json` during iteration and the repository's required checks at closeout. Use the targeted visual QA above. Keep shared `kit` views split by section.
-
-### Verify a scene-backed area
-
-Implement the runtime change, update scenario data and readiness, then run `adg scene list --file=<project-path> --json` to find IDs explicitly indexed by that path. Exercise affected real interactions and run `adg scene check <id> --theme=system --json` during iteration. At closeout run the required repository checks and use the review handoff above when a Git comparison is needed. Share a TSX proposal and its implemented scene reports together when accepting a new direction.
-
-## Route 4: Iterate on ADG board comments
-
-1. Read open threads:
-
-   ```sh
-   adg comments list --json
-   adg comments read <n> --json
-   ```
-
-2. For scene threads, update the runtime UI and verify the affected IDs with the scene workflow. For TSX threads, apply the requested design edits (and code edits if approved), then verify with `adg check --impacted --base="$base" --read-only --json` and `adg review --base="$base" --json`.
-3. Reply or resolve each addressed thread once verified:
-
-   ```sh
-   adg comments reply <n> --author=<agent-name> --message="<summary>" --json
-   adg comments resolve <n> --author=<agent-name> --message="<summary>" --json
-   ```
-
-## Route 5: Explore and select an art direction
-
-Follow the toolkit's [direction exploration procedure](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#direction-exploration) and [study styling](https://github.com/whzxc/agent-design-gallery/blob/main/docs/design-toolkit.md#study-styling).
-
-1. Write or refresh `design/direction.md`. Build and check the study set. Verify unbound `design/studies/` frames with `adg render --theme=both` and `adg review`, skipping `adg compare`. Send the brief, baseline, and evidence for independent critique.
-2. Share the standalone ADG review and the viewer board for pinned comments. **Hard stop:** wait for the user's selection before translation. Record their choice and preserve the approved exemplar renders.
-3. Translate the selection and follow the toolkit's per-surface loop for extensions. Use `data.expressiveFrames` to identify the proposed signature frames for user approval. Begin Route 2 only after that approval.
-
-## Guardrails
-
-- Always pass `--json` when reading CLI output programmatically and check `ok`, `error.code`, and `error.next`.
-- Never treat a `proposed` frame as implemented or leave an implemented frame marked `proposed`.
-- Keep each change cohesive: do not mix speculative redesigns into structural refactors or unrelated bug fixes.
-- Report verified commands, review artifact paths, bindings updated, and any unverified scope.
+For programmatic CLI output use `--json` and check `ok`, `error.code` and `error.next`. See the [agent interface](https://github.com/w2hq/agent-design-gallery/blob/main/docs/agent-interface.md).

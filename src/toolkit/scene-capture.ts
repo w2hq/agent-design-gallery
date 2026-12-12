@@ -1,5 +1,6 @@
 import { launch, readyResources } from './browser.ts';
 import { sceneTarget } from './scene-provider.ts';
+import { setTimeout as pause } from 'node:timers/promises';
 import type { NormalizedSceneProvider, Scene } from './scene-provider.ts';
 import type { Theme } from './theme.ts';
 import type { Browser, BrowserContext } from 'playwright';
@@ -75,17 +76,17 @@ export function createSceneCapture() {
     pending = new Set<Promise<Buffer>>();
   let closed = false;
   const cleanupFailures: unknown[] = [];
-  function capture(provider: Provider, scene: Scene, theme: Theme) {
+  function capture(provider: Provider, scene: Scene, theme: Theme, recording?: string) {
     if (closed) throw cancelled();
     let batch = batches.get(provider);
     if (!batch) {
       batch = { controller: new AbortController(), jobs: new Map(), acquisitions: [], cleanupFailures: [] };
       batches.set(provider, batch);
     }
-    const key = scene.id + ':' + theme;
+    const key = scene.id + ':' + theme + ':' + (recording ?? '');
     if (batch.jobs.has(key)) return batch.jobs.get(key)!;
     if (pending.size >= 4) throw new Error('Scene capture is busy; refresh to try again.');
-    const work = run(batch, provider, scene, theme).finally(async () => {
+    const work = run(batch, provider, scene, theme, recording).finally(async () => {
       batch.jobs.delete(key);
       try {
         if (!batch.jobs.size && batches.get(provider) === batch) {
@@ -118,7 +119,7 @@ export function createSceneCapture() {
   };
 }
 
-async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme): Promise<Buffer> {
+async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme, recording?: string): Promise<Buffer> {
   const signal = AbortSignal.any([batch.controller.signal, AbortSignal.timeout(timeout)]);
   let stage = 'start',
     context: BrowserContext | undefined;
@@ -154,7 +155,7 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme)
           viewport,
           colorScheme: theme,
           extraHTTPHeaders: headers,
-          reducedMotion: 'reduce',
+          reducedMotion: recording ? 'no-preference' : 'reduce',
           locale: 'en-US',
           timezoneId: 'UTC',
           serviceWorkers: 'block',
@@ -209,15 +210,22 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme)
           ? 'The preview returned HTTP ' + response.status() + ' or left its origin.'
           : 'The preview did not respond.',
       );
+    if (recording) {
+      stage = 'record';
+      await abortable(() => page.screencast.start({ path: recording, size: viewport, fps: 30 }), signal);
+    }
+    // Give hover, press and release distinct frames without spending the scene deadline on long sequences.
+    const interval = Math.min(300, Math.floor(2400 / Math.max(actions.length, 1)));
     stage = 'actions';
     for (const action of actions) {
       const [kind] = Object.keys(action),
         value = (action as Record<string, string | { selector: string; value?: string; key?: string }>)[kind];
       const node = page.locator('css=' + (typeof value === 'string' ? value : value.selector));
+      if (recording && kind !== 'waitFor') await pause(interval, undefined, { signal });
       await abortable(
         () =>
           kind === 'click'
-            ? node.click({ timeout })
+            ? node.click({ timeout, delay: recording ? Math.min(90, interval) : 0 })
             : kind === 'hover'
               ? node.hover({ timeout })
               : kind === 'fill'
@@ -239,6 +247,11 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme)
         signal,
       );
     await abortable(() => page.evaluate(readyResources as () => Promise<void>), signal);
+    if (recording) {
+      stage = 'record';
+      await pause(1000, undefined, { signal });
+      await abortable(() => page.screencast.stop(), signal);
+    }
     stage = 'capture';
     return await abortable(() => page.screenshot({ animations: 'disabled', timeout }), signal);
   } catch (caught) {

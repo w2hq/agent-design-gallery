@@ -2,7 +2,11 @@
 
 Consumer authoring and workflow contract for `@whzxc/agent-design-gallery` (`adg`). Run `adg <command> --help --json` for live CLI flags and [agent-interface.md](agent-interface.md) for JSON envelopes and error codes.
 
-Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX also owns proposals, new directions, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance. See [asset rules](asset-rules.md#source-tracks).
+Follow project approval rules. For managed areas choose one [source track](asset-rules.md#source-tracks). When switching to runtime scenes, retire the TSX mirror and bindings together.
+
+## Task review
+
+Use [task review](agent-interface.md#task-review) for a decision or acceptance across related states. Preserve the chosen report and SHA-256. Match data, focus and actions in the real product. Review adjacent dialogs and recovery, including normal and reduced motion. Reusable [scenes](#scenes) can coexist with one-off evidence in `runs/`.
 
 ## One-time name migration
 
@@ -72,7 +76,7 @@ type SceneProvider = {
 - `open` receives the resolved light/dark theme and pixel viewport. Return the real runtime route with deterministic data. The HTTP(S) URL must be loopback without URL credentials. Assets/APIs must share that origin: capture blocks cross-origin requests and WebSockets, including HMR.
 - `headers` supplies string HTTP values to the fresh context. Keep secrets out of committed fixtures/logs. Host, Cookie, Connection, Content-Length and CR/LF values are rejected. `clock` fixes browser time from a parseable ISO date string; it does not freeze server time.
 - Each action has one operation; up to 64 run in order after navigation. String operands are CSS selectors; `fill` supplies a value, `press` a Playwright key, `waitFor` waits for visibility. Use actual runtime interactions instead of synthetic final-state markup.
-- Fresh contexts use the selected viewport/color scheme, `en-US`, `UTC`, reduced motion and blocked service workers. Capture waits for load, actions, optional `ready.selector` and fonts/resources within a 15-second job deadline. Failures identify scene and stage (`start`, `open`, `browser`, `navigate`, `actions`, `ready`, `capture`).
+- Fresh contexts use the selected viewport/color scheme, `en-US`, `UTC` and blocked service workers. Static capture requests reduced motion. Use `scene render --record` for normal motion. Capture waits for load, actions, optional `ready.selector` and fonts/resources within a 15-second job deadline. Failures identify scene and stage (`start`, `open`, `browser`, `navigate`, `actions`, `ready`, `record`, `capture`).
 - The viewer captures visible scenes on demand; reload for fresh runtime edits. CLI render/review outputs persist explicitly. A screenshot is not a TSX DOM inspection surface.
 
 ```sh
@@ -80,10 +84,11 @@ adg scene list --json
 adg scene list --file=src/home.tsx --json
 adg scene check home.empty home.populated --theme=both --json
 adg scene render home.populated --theme=system --out-dir=output/scenes --json
+adg scene render home.populated --record --out-dir="$run" --json
 adg open . --asset=scenes/home.populated.scene
 ```
 
-`scene list|check|render [id...]` selects all scenes without IDs. `--file=<project-path>` intersects selection with exact `scene.sources` membership. `list` starts no preview; `check` captures without PNG writes; `render` writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Check defaults to `both` and render defaults to `system`; both accept `both|light|dark|system`. `--layer=<category>` intersects the selection with the declared classification. Unknown IDs are errors; failed captures exit 2 with partial results when available. Inspect the envelope for startup and cleanup failures.
+[Scene commands](agent-interface.md#scene) select by ID, exact file or layer. Omit IDs for all scenes. Use `render --record` for normal-speed video alongside the PNG. Include hover and click actions to show feedback.
 
 ### Component-library kits
 
@@ -97,6 +102,8 @@ Mark frames that intentionally opt out of static pixel-capture assertions (for e
 
 ## Styling
 
+For authored production frames, follow these rules. [Studies](#study-styling) have their own styling allowances.
+
 - Use semantic tokens from `design/tokens.css` (Tailwind v4 `@theme inline` `--color-*` mappings in kit mode); avoid literal paint colors or shadows outside approved artwork.
 - Use `style` only for computed geometry. [Signature moments](asset-rules.md#signature-moments) may use a scoped `<style>` and free-form geometry within their frame.
 - Embed local fonts/images offline via `?url` or `design/art/` stylesheets; never depend on external font CDNs during capture.
@@ -104,11 +111,17 @@ Mark frames that intentionally opt out of static pixel-capture assertions (for e
 
 ## Direction exploration
 
+Choose the exploration medium to fit the decision. Where the project permits, compare working prototypes through [task review](#task-review) without first translating them into kit components or static frames. Ask the user to settle unresolved choices. Apply earlier decisions within their stated scope.
+
+### Authored studies
+
+For projects using TSX studies, follow the [study rules](asset-rules.md#studies).
+
 1. Write project-owned `design/direction.md` before drawing: audience/context, three adjectives, one visual concept/metaphor, 3–5 linked references with takeaways, anti-references, 2–3 signature moves, and a short Decisions log (keep third-party images out of Git and local screenshots in `runs/`).
-2. Present distinct options, including study 0 (the current design rendered unchanged). Build the others under `design/studies/` around the same 2–3 key user tasks and real fixture content. Studies may vary information architecture, composition, frame count, frame sizes, and interaction model. Choose the range of exploration to fit the decision, from refinements to new interaction models. Run `adg check --read-only --json` and capture both themes with `adg render --theme=both`. For studies whose value depends on motion or interaction, attach a disposable clickable prototype in the task's runs directory, outside the design sources. Use it only as selection evidence.
+2. Present distinct options, including study 0 (the current design rendered unchanged). Build the others under `design/studies/` around the same 2–3 key user tasks and real fixture content. Studies may vary information architecture, composition, frame count, frame sizes, and interaction model. Choose the range of exploration to fit the decision, from refinements to new interaction models. Run `adg check --read-only --json` and capture both themes with `adg render --theme=both`. For motion or interactions, include a working prototype or recording in the task evidence.
 3. Have a fresh-context reviewer score each study against study 0 on a `0–2` scale per criterion: focal point, hierarchy, spacing rhythm, signature element, adjective fidelity, anti-reference avoidance, primary-task clarity (state and next action readable at a glance), and improvement over study 0. Penalize ornament that conveys no information. Offer a study as a winner only if it beats study 0 on clarity. Have the reviewer list the top three changes per study, each tied to a frame and criterion. Use that list to drive up to two revision rounds by default, with a third if the decision needs more evidence.
 4. Generate `adg review --base=<rev> --max-frames=0 --json` and let the user choose the distance and the look. If renders are insufficient, improve the evidence with actual-size views, both themes, or a clickable prototype. Wait for the user's choice before translation.
-5. Record the decision and keep approved exemplar renders with the task's local screenshots in `runs/`. Translate the selected study into expressive tokens and 2–3 [signature moments](asset-rules.md#signature-moments). Keep selection prototypes disposable and use the kit for routine screens. Mark new or changed production frames `proposed`, delete studies in the same change, and seek production frame approval before implementation.
+5. Record the decision and keep the approved renders and interaction evidence in `runs/`. Translate the selected study into expressive tokens and 2–3 [signature moments](asset-rules.md#signature-moments). Use the kit for routine screens. Mark new or changed production frames `proposed`, delete studies in the same change, and seek production frame approval before implementation.
 
    Repeat the design and review loop for each additional surface. The design owner's short note names the focal point and applicable signature move and links the approved exemplar renders in `runs/`. The implementer builds against those exemplars, and the design owner reviews the result against the exemplars and the brief before approval.
 
@@ -139,7 +152,7 @@ adg review --scenes --layer=surfaces --base=<rev> --head=<rev> --json
 
 Projects that contain both scenes and authored sources require an explicit track for default `render` and `review`. Choose `--scenes` or name design sources. In a scene-only project these commands default to all scenes. Render and review default to the system theme; use `--theme=both` for paired captures. `review --scene=<id>` selects one or more IDs, and `--layer=<category>` can filter either Git endpoint when used in scene mode.
 
-Scene review writes offline HTML, either a current selection or a Git base comparison. Without `--head`, the comparison uses the working tree for the current side. The capture worker installs historical dependencies from the snapshot's lockfile and starts the provider at each endpoint. Set `sceneProvider.buildSnapshot: true` in the active project when historical scenes need generated assets. ADG runs the archived project's `npm run build` inside each Git snapshot after installing its dependencies. Reports include viewport, classification and pixel evidence. Check completion and share `data.path`. For proposal-to-implementation acceptance, open the TSX frame-set review alongside the scene report, or select both on the gallery's All designs tab.
+Scene review writes offline HTML, either a current selection or a Git base comparison. Without `--head`, the comparison uses the working tree for the current side. The capture worker installs historical dependencies from the snapshot's lockfile and starts the provider at each endpoint. Set `sceneProvider.buildSnapshot: true` in the active project when historical scenes need generated assets. ADG runs the archived project's `npm run build` inside each Git snapshot after installing its dependencies. Reports include viewport, classification and pixel evidence. Check completion and follow [review handoff](#review-handoff). For proposal-to-implementation acceptance, bring the selected reference and implemented scene together in a [task review](#task-review).
 
 ### Scene comments and migration
 
@@ -201,6 +214,10 @@ Verify one focal point, clear hierarchy, consistent spacing rhythm, realistic lo
 `adg diff --base=<rev> --json` compares Before/After frames in an isolated historical worktree, pairing added/removed/direct/inherited/moved frames and exported parts across both themes. See [agent-interface.md#diff](agent-interface.md#diff) and [crop/part workflow](asset-rules.md#crop-and-part-frames).
 
 ## Review handoff
+
+Share one HTML review per scope. Use [task review](#task-review) for mixed evidence or the focused scene and frame commands for individual tracks. Share the clickable `data.localUrl` when available. For IAB annotations, return to the marked state and version, then verify the revision before sharing an updated link.
+
+### Authored frame reviews
 
 ```sh
 adg review --base=<rev> --no-difference --json

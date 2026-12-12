@@ -32,7 +32,7 @@ interface WorkerResults {
 }
 interface WorkerFields {
   init: { root: string; timeout: number };
-  capture: { scene: string; theme: Theme };
+  capture: { scene: string; theme: Theme; recording?: string };
   close: Record<string, never>;
 }
 
@@ -115,8 +115,13 @@ export async function managedSceneCapture(provider: NormalizedSceneProvider, tim
   };
   signal?.addEventListener('abort', abort, { once: true });
   return {
-    capture: (scene: Scene, theme: Theme) =>
-      sceneDeadline(() => capture.capture(wrapped, scene, theme), timeout, 'Capture scene ' + scene.id, signal),
+    capture: (scene: Scene, theme: Theme, recording?: string) =>
+      sceneDeadline(
+        () => capture.capture(wrapped, scene, theme, recording),
+        timeout,
+        'Capture scene ' + scene.id,
+        signal,
+      ),
     async close() {
       signal?.removeEventListener('abort', abort);
       try {
@@ -246,7 +251,7 @@ function revisionWorker(root: string, timeout: number, signal?: AbortSignal) {
   });
   let sequence = 0,
     outputBytes = 0,
-    closed = false,
+    closing: Promise<void> | undefined,
     terminal: unknown;
   const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: unknown) => void }>();
   // Why: Provider logs can contain credentials that redaction cannot identify.
@@ -307,34 +312,27 @@ function revisionWorker(root: string, timeout: number, signal?: AbortSignal) {
       )) as WorkerResults[Operation];
     } catch (cause) {
       let error = cause;
-      if (pending.has(id)) {
-        if (operation !== 'close') {
-          try {
-            await request('close');
-          } catch (cleanup) {
-            error = new AggregateError([error, cleanup], (error as Error).message + '. Scene worker cleanup failed');
-          }
+      if (pending.delete(id) && operation !== 'close') {
+        try {
+          await close();
+        } catch (cleanup) {
+          error = new AggregateError([error, cleanup], (error as Error).message + '. Scene worker cleanup failed');
         }
-        fail(error);
-        terminate(child);
-        await exited;
       }
       throw error;
     }
   }
-  return {
-    request,
-    async close() {
-      if (closed) return;
-      closed = true;
-      try {
-        if (!terminal) await request('close');
-      } finally {
-        terminate(child);
-        await exited;
-      }
-    },
-  };
+  async function shutdown() {
+    try {
+      if (!terminal) await request('close');
+    } finally {
+      terminate(child);
+      await exited;
+    }
+  }
+  // Cancellation reaches the command and all in-flight capture requests together.
+  const close = () => (closing ??= shutdown());
+  return { request, close };
 }
 
 export async function openSceneRevision(
@@ -420,8 +418,8 @@ export async function openWorkingScene(
       throw new Error('The working scene catalogue changed. Reload the project configuration and retry.');
     return {
       scenes,
-      capture: async (scene: Pick<Scene, 'id'>, theme: Theme) =>
-        Buffer.from(await worker!.request('capture', { scene: scene.id, theme }), 'base64'),
+      capture: async (scene: Pick<Scene, 'id'>, theme: Theme, recording?: string) =>
+        Buffer.from(await worker!.request('capture', { scene: scene.id, theme, recording }), 'base64'),
       close: () => worker.close(),
     };
   } catch (error) {
