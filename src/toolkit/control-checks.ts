@@ -1,14 +1,16 @@
 import type { Page } from 'playwright';
 import type { Rect } from './task-contract.ts';
 import { measurePixels } from './task-pixels.ts';
+import { inspectArtwork, type ArtworkFinding } from './artwork-checks.ts';
 
-type Kind = 'icon-alignment' | 'select-clearance' | 'tab-alignment' | 'icon-size' | 'field-spacing';
-type Probe = { kind: Kind; boxes: Rect[]; offsetIndicator?: boolean };
-type Finding = { kind: Kind; rect: Rect; deltaY?: number; gap?: number; sizes?: number[] };
+type Kind = 'icon-alignment' | 'select-clearance' | 'tab-alignment' | 'icon-size' | 'field-spacing' | 'glyph-contact';
+type Probe = { kind: Kind; boxes: Rect[]; offsetIndicator?: boolean; slant?: number };
+type Finding = { kind: Kind; rect: Rect; deltaY?: number; gap?: number; sizes?: number[]; joinedRows?: number };
 export type ControlChecks = {
-  tested: Partial<Record<Kind, number>>;
-  unmeasured: Partial<Record<Kind, number>>;
-  findings: Finding[];
+  tested: Partial<Record<Kind | ArtworkFinding['kind'], number>>;
+  unmeasured: Partial<Record<Kind | ArtworkFinding['kind'], number>>;
+  findings: (Finding | ArtworkFinding)[];
+  pageErrors?: number;
   limited?: boolean;
   unavailable?: boolean;
 };
@@ -63,6 +65,81 @@ function locateControls() {
   }
   const elements = document.body?.querySelectorAll('*') ?? [];
   let limited = false;
+  let skipped = 0;
+  let headingPairs = 0;
+  const headings: Probe[] = [];
+  function inspectHeading(el: HTMLElement, css: CSSStyleDeclaration) {
+    const size = parseFloat(css.fontSize);
+    const tracking = parseFloat(css.letterSpacing) || 0;
+    const stroke = parseFloat(css.webkitTextStrokeWidth) || 0;
+    if (
+      size < 24 ||
+      size > 256 ||
+      (tracking >= 0 && !stroke) ||
+      css.writingMode !== 'horizontal-tb' ||
+      css.direction !== 'ltr'
+    )
+      return;
+    let transform: DOMMatrix | undefined;
+    for (const child of el.childNodes) {
+      if (!(child instanceof Text)) continue;
+      if (child.length > 4096) {
+        limited = true;
+        continue;
+      }
+      for (const match of child.data.matchAll(/\p{Script=Han}(?=\p{Script=Han})/gu)) {
+        if (headingPairs++ >= 192) {
+          limited = true;
+          return;
+        }
+        const split = match.index + match[0].length;
+        range.setStart(child, match.index);
+        range.setEnd(child, split);
+        const a = range.getBoundingClientRect();
+        range.setStart(child, split);
+        range.setEnd(child, split + (child.data.codePointAt(split)! > 0xffff ? 2 : 1));
+        const b = range.getBoundingClientRect();
+        if (!inside(a) || !inside(b) || b.left <= a.left) continue;
+        if (!transform) {
+          transform = new DOMMatrix();
+          for (let node: Element | null = el; node; node = node.parentElement) {
+            const value = getComputedStyle(node).transform;
+            if (value !== 'none') transform.preMultiplySelf(new DOMMatrix(value));
+          }
+        }
+        // Adjacent full-width characters advance along the transformed baseline. The
+        // perpendicular strip follows the local vertical, including skew on display type.
+        const dx = b.left - a.left,
+          dy = b.top - a.top;
+        const height = Math.round(a.height - Math.abs(dy));
+        const { a: scale, c, d } = transform;
+        const slant = Math.round((height * c) / d);
+        const radius = Math.ceil(dx * 0.09);
+        const width = radius * 2 + Math.abs(slant);
+        const x = Math.round((a.left + b.right - tracking * scale - width) / 2);
+        const y = Math.round((a.top + b.bottom - height) / 2);
+        if (
+          !transform.is2D ||
+          d <= 0 ||
+          !Number.isFinite(slant) ||
+          Math.abs(dx - (size + tracking) * scale) > 1 ||
+          Math.abs(dy) > dx * 0.4 ||
+          height < 12 ||
+          height > 360 ||
+          width > 240 ||
+          radius < 2 ||
+          x < 0 ||
+          x + width > innerWidth ||
+          y < 0 ||
+          y + height > innerHeight
+        ) {
+          skipped++;
+          continue;
+        }
+        headings.push({ kind: 'glyph-contact', boxes: [[x, y, width, height]], slant });
+      }
+    }
+  }
   for (let i = 0; i < elements.length; i++) {
     if (i >= 4000 || probes.length >= 192) {
       limited = true;
@@ -74,6 +151,7 @@ function locateControls() {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || r.top >= innerHeight || r.bottom < 0 || r.right < 0 || r.left >= innerWidth) continue;
     const css = getComputedStyle(el);
+    inspectHeading(el, css);
     const nativeSelect = el instanceof HTMLSelectElement && !el.multiple && el.size <= 1 && css.appearance !== 'none';
     const dropdown =
       el.matches('[role=combobox],[aria-haspopup]:not([aria-haspopup=false])') &&
@@ -169,14 +247,28 @@ function locateControls() {
       }
     }
   }
-  return { probes, limited };
+  // Keep the original control budget even on text-heavy pages.
+  return { probes: probes.concat(headings), limited, skipped };
 }
 
 export async function checkControls(page: Page, png: Buffer): Promise<ControlChecks> {
-  const { probes, limited } = await page.evaluate(locateControls);
-  const result: ControlChecks = { tested: {}, unmeasured: {}, findings: [], limited: limited || undefined };
+  const { probes, limited, skipped } = await page.evaluate(locateControls);
+  const result: ControlChecks = await page.evaluate(inspectArtwork).catch(() => ({
+    tested: {},
+    unmeasured: {},
+    findings: [],
+    limited: true,
+  }));
+  if (skipped) result.unmeasured['glyph-contact'] = skipped;
+  if (limited) result.limited = true;
+  const errors = await page.pageErrors();
+  if (errors.length) result.pageErrors = errors.length;
   if (!probes.length) return result;
-  const regions = probes.flatMap(p => p.boxes.map(rect => ({ rect, threshold: 64 })));
+  const regions = probes.flatMap(p =>
+    p.boxes.map(rect =>
+      p.kind === 'glyph-contact' ? { rect, threshold: 96, glyphSlant: p.slant } : { rect, threshold: 64 },
+    ),
+  );
   const blank = await page.context().newPage();
   try {
     const measurements = await blank.evaluate(measurePixels, {
@@ -207,6 +299,12 @@ export async function checkControls(page: Page, png: Buffer): Promise<ControlChe
       function count(measured: boolean) {
         const bucket = measured ? result.tested : result.unmeasured;
         bucket[kind] = (bucket[kind] ?? 0) + 1;
+      }
+      if (kind === 'glyph-contact') {
+        const { joinedRows } = parts[0];
+        count(joinedRows !== undefined);
+        if (joinedRows) result.findings.push({ kind, rect, joinedRows });
+        continue;
       }
       if (kind === 'select-clearance') {
         const bands = parts[0].bands,

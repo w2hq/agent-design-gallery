@@ -15,18 +15,24 @@ Choose the stage that answers the user's current question. Skip settled stages. 
 - **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Include only the states needed to judge it. Match data across options when comparing the same action. Inspect the rendered result below. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
 - **Product implementation.** When asked to build the agreed result, save the starting commit and work in the product. Preserve the selected details, including choices combined across options. Cover connected states and verify the actual flow against the choice. Share one focused review for substantial changes. Make small, clear fixes directly and verify the affected path.
 
-For open exploration, pass on the user's intent and actual product constraints. Leave the concept, information hierarchy, composition, copy, controls and medium open wherever the brief does. For parallel experiments, vary only the assistance under study. Avoid common templates, invented content requirements, measurement hooks and hints about suspected defects. Preserve each first render before corrections. Track time to the first visible result separately from refinement time. Compare features that actually appeared. An absent feature is unobserved.
+For open exploration, pass on the user's intent and actual product constraints. Leave the concept, hierarchy, composition, copy, controls and medium open wherever the brief does. Avoid common templates, invented content requirements, measurement hooks and hints about suspected defects.
+
+- **Exploring different ideas.** When the user wants breadth, try distinct interpretations of what the person should notice or do first. Give parallel designers different starting points if helpful. Leave the means of expression to each. Compare the first impression and the structure with the colors and artwork mentally removed. If the options still tell the same story in the same order, count them as variations of one idea.
+- **Comparing techniques.** Keep the brief stable and vary only the assistance under study. Preserve each first render before corrections. Track time to the first visible result separately from refinement and re-render time. Compare features that actually appeared. An absent feature is unobserved.
+
+Choose the medium for the idea and the edits it may need. Live layout and SVG suit text, controls and precise illustration. Generated artwork can be combined with masks. For repeatable changes to lighting, materials or viewpoint, consider a procedural scene in Blender or custom code, rendered offline to transparent assets. Keep useful sources and generation inputs with the sketch. When testing editability, change one property and inspect an area intended to stay fixed. Let the first legible sketch reach the user before doing this work.
 
 For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
 
-## Control geometry from the first sketch
+## Local geometry from the first sketch
 
 Include this guidance in delegated design briefs. Choose the controls freely. For the ones you draw, define their internal geometry numerically in the native medium, including in Scenes and standalone HTML.
 
 - Give functional icons and arrows a sized, centered box and an explicit path or CSS shape. Keep visible marks of adjacent actions optically comparable. Preserve native control semantics and set the arrow inset explicitly. Font symbols and spaces alone leave these details to font or browser defaults.
 - Give neighboring labels a common alignment. Reserve the same space for active and idle states or paint indicators outside the text layout. Use an explicit gap between separate values and statuses.
+- Check the visible edges of tightly spaced titles, small marks next to lettering and decoration near text. Account for stroke, transforms and font fallback. Keep intentional overlaps legible. For data graphics, check the plotted extremes and endpoints against the values and visible plot area.
 
-These are local relationships. Choose the dimensions, type, illustration, composition and visual language for the idea. Add no controls or extra design sources to exercise the checks.
+Choose dimensions, type, illustration, composition and visual language for the idea. Add no controls or extra design sources to exercise the checks.
 
 ## Share a prototype
 
@@ -46,7 +52,7 @@ adg review --read="$link" --out-dir="$run/evidence" --json
 
 ## Inspect the rendered result
 
-Read the capture's `controlChecks` in the creation JSON (for prototypes and tasks, `data.items[].controlChecks[role]`). Share the first look promptly. Keep the original for experiments. Review flagged rectangles at actual size and check what the detector missed. Empty findings alone say nothing about coverage. Inspect `tested`, `unmeasured`, `limited` and `unavailable`. A missing result or unsupported control needs a separate look.
+Read the capture's `controlChecks` in the creation JSON (for prototypes and tasks, `data.items[].controlChecks[role]`). Share the first look promptly. Keep the original for experiments. Review flagged rectangles at actual size and check what the detector missed. Empty findings alone say nothing about coverage. Read `tested`, `unmeasured`, `limited` and `unavailable` for coverage. Check `pageErrors` and missing references for artwork that never appeared. Inspect lettering, layered graphics and chart values directly, including areas outside the measured rectangles.
 
 During refinement and implementation, inspect the full view, correct confirmed defects in source and recapture. Preserve deliberate differences. The commands below read a saved task review or prototype link.
 

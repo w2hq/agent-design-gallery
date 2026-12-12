@@ -182,13 +182,20 @@ For default reports stored next to their original, the Hub review links back to 
 
 #### Check controls during capture
 
-With `--json`, new page and Scene captures report `controlChecks` under `data.items[].controlChecks[role]` for task/prototype reviews, `data.comparisons[]` for working Scene reviews and `data.results[]` for Scene renders. The detector uses visible DOM geometry and the captured PNG. No annotations are required. Saved reads and image inputs skip detection.
+New captures include `controlChecks` with `--json` under `data.items[].controlChecks[role]` (tasks/prototypes), `data.comparisons[]` (working Scenes) or `data.results[]` (Scene renders). Saved reads and imported images skip detection.
 
-`tested` and `unmeasured` count candidate pairs or controls by kind. `limited` signals a scan cap and `unavailable` a failed inspection. Findings give a PNG `rect` (x, y, width, height) and either `deltaY` (second mark center minus first, positive downward), `gap` (field separation or LTR dropdown clearance) or `sizes` (adjacent icon extents), in pixels. Check the image for intent and missed controls. These hints do not change the review or its exit status.
+Check `tested` and `unmeasured` counts by kind, `limited` (partial scan), `unavailable` (failed scan) and `pageErrors` (uncaught error count). Findings give a PNG `rect` (x, y, width, height) and measurements.
+
+- Controls report `deltaY` (second center minus first, positive down), `gap` (fields or LTR dropdown clearance) or `sizes` (adjacent icons) in pixels.
+- `glyph-contact` counts high-contrast `joinedRows` across adjacent Han glyphs in one horizontal HTML text node (24–256 px, negative tracking or stroke).
+- `mark-overlap` samples `overlapPixels` shared by a raised outline and a larger neighbor in compact inline SVG.
+- `missing-reference` groups visible SVG `use` elements by missing local ID with `occurrences` and the first SVG’s rectangle.
+
+Hints leave exit status unchanged. Verify intent, layering, charts and unsupported content visually.
 
 #### Inspect a saved render
 
-These two independent reads work with still PNGs from task reviews, including prototype previews, scene captures and imported screenshots. They preserve the saved report and never execute the original page. Each returns the digest and selected item IDs. Check `items[].warnings` for missing images or measurement limits. A selection without any PNG fails.
+Both reads preserve the report, return its digest and selected IDs and never run page code. They require at least one PNG. Check `items[].warnings` for missing images or measurement limits.
 
 - `--blind --out-dir=images` returns `kind: "task-blind"`. Only the original PNGs appear in a new directory with random file names. Keep the mapping in `items[].files[role].image` private. Give a fresh reviewer just the images, after checking that their contents and metadata are safe to share. ADG adds no labels, sends nothing and leaves any identifying material inside the PNG intact.
 - `--pixels=200,30,80,24` returns `kind: "task-pixels"`. Use integer x, y, width and height in original PNG pixels, measured from the top left. Repeat for related areas. Each edge can span up to 8192 pixels, with four million pixels total per image. `items[].pixels[role]` follows argument order. An out-of-bounds region gets a warning and no measurement. With `--out-dir`, `png` points to the crop. Regions up to 384×256 also include a nearest-neighbor 4× `zoom`.

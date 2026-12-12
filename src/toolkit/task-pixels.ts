@@ -24,7 +24,7 @@ export async function measurePixels({
   exportCrops,
 }: {
   image: string;
-  regions: ReturnType<typeof pixelRegions>;
+  regions: (ReturnType<typeof pixelRegions>[number] & { glyphSlant?: number })[];
   exportCrops: boolean;
 }) {
   const source = new Image();
@@ -32,17 +32,24 @@ export async function measurePixels({
   await source.decode();
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
-  return regions.map(({ rect, threshold }) => {
-    const [x, y, w, h] = rect;
-    if (x + w > source.naturalWidth || y + h > source.naturalHeight)
+  return regions.map(({ rect, threshold, glyphSlant }) => {
+    const [x, y, width, h] = rect;
+    if (x + width > source.naturalWidth || y + h > source.naturalHeight)
       return { rect, threshold, warning: 'Outside the ' + source.naturalWidth + 'x' + source.naturalHeight + ' PNG.' };
+    const glyphSeam = glyphSlant !== undefined;
+    const w = width - Math.abs(glyphSlant ?? 0);
     canvas.width = w;
     canvas.height = h;
-    context.drawImage(source, x, y, w, h, 0, 0, w, h);
+    if (glyphSlant) {
+      context.imageSmoothingEnabled = false;
+      context.setTransform(1, 0, -glyphSlant / h, 1, Math.min(0, glyphSlant), 0);
+    }
+    context.drawImage(source, x, y, width, h, 0, 0, width, h);
     const data = context.getImageData(0, 0, w, h).data;
     const edge: number[] = [];
     for (let i = 0; i < w; i++) edge.push(i * 4, ((h - 1) * w + i) * 4);
-    for (let j = 1; j < h - 1; j++) edge.push(j * w * 4, ((j + 1) * w - 1) * 4);
+    // A character boundary cuts through ink on both sides. Sample the line margins instead.
+    if (!glyphSeam) for (let j = 1; j < h - 1; j++) edge.push(j * w * 4, ((j + 1) * w - 1) * 4);
     const background = [0, 1, 2, 3].map(
       channel => edge.map(offset => data[offset + channel]).sort((a, b) => a - b)[Math.floor(edge.length / 2)],
     );
@@ -76,6 +83,15 @@ export async function measurePixels({
     if (background[3] !== 255 || edge.filter(i => contrast(i) < Math.min(13, threshold)).length < edge.length * 0.6)
       warning = 'Uneven or transparent surround. Check the crop before interpreting bands.';
     else if (!bands.length) warning = 'No pixels reached the contrast threshold.';
+    let joinedRows: number | undefined;
+    if (glyphSeam && !warning) {
+      joinedRows = 0;
+      for (let j = 1; j < h - 1; j++) {
+        let i = 0;
+        while (i < w && contrast((j * w + i) * 4) >= threshold) i++;
+        if (i === w) joinedRows++;
+      }
+    }
     const png = exportCrops ? canvas.toDataURL() : undefined;
     let zoom;
     if (exportCrops && w <= 384 && h <= 256) {
@@ -89,6 +105,7 @@ export async function measurePixels({
       rect,
       background,
       threshold,
+      joinedRows,
       warning,
       png,
       zoom,
