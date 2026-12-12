@@ -149,7 +149,7 @@ function directory(task: Task) {
     .join('');
 }
 
-export async function taskReport(task: Task, theme: string, thumbnail?: string) {
+export async function taskReport(task: Task, theme: string, thumbnail?: string, sibling = false) {
   const tokens = await readFile(new URL('../../public/tokens.css', import.meta.url), 'utf8');
   const mark = await readFile(new URL('../../public/favicon.svg', import.meta.url), 'base64');
   const script = reviewScript(mountTask, taskStage, taskPlayback, taskOptions, taskLoupe, taskImage, recordedMarkers);
@@ -157,7 +157,7 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string) 
   const selected = task.reference?.slice(0, 8);
   const icon = 'data:image/svg+xml;base64,' + mark;
   const attention = task.items.filter(item => item.attention?.length).length;
-  return `<!doctype html><html lang="zh-CN" data-theme="${theme}"><head>
+  return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${taskCatalogTag({ ...task, thumbnail })}
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${scripts(task, script)}; img-src data:; media-src data:; frame-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -177,6 +177,7 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string) 
     <h2>${escape(task.title)}</h2>
     <p>${escape(task.summary)}</p>
     <div>${task.items.length} 项内容${attention ? ' · ' + attention + ' 项需关注' : ''}${selected ? ' · 设计快照 ' + selected : ''}</div>
+    <a class="ref original" hidden>${glyph('Pin')}查看选稿</a>
   </section>
   <section id="preferences" popover aria-label="查看设置">
     <h3>评审外观</h3>
@@ -203,7 +204,7 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string) 
       <nav id="outline" aria-label="评审目录">
         <div class="rail-head"><b>评审目录</b>${attention ? `<button type="button" id="pending" title="跳到下一项需要关注的内容">${glyph('CircleAlert')}${attention} 需关注</button>` : ''}${tool('hide-rail', 'X', '关闭目录')}</div>
         <div id="entries">${directory(task)}</div>
-        <div class="rail-foot">${selected ? `<span class="ref" title="设计快照 ${task.reference}">${glyph('Pin')}设计快照 <code>${selected}</code></span>` : ''}${tool('keys', 'Keyboard', '键盘快捷键', '键盘快捷键 (?)')}</div>
+        <div class="rail-foot">${selected ? `<span class="ref" title="设计快照 ${task.reference}">${glyph('Pin')}设计快照 <code>${selected}</code></span><a class="ref original" hidden>${glyph('Pin')}查看选稿 <code>${selected}</code></a>` : ''}${tool('keys', 'Keyboard', '键盘快捷键', '键盘快捷键 (?)')}</div>
       </nav>
     </aside>
     <main>

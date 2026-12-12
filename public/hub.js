@@ -223,7 +223,19 @@ function projectFolder(name, slug) {
   const folder = element('span', 'project-folder');
   folder.setAttribute('aria-hidden', 'true');
   folder.style.setProperty('--turn', projectTone(slug || name));
-  folder.append(element('span', '', Array.from(name.trim())[0]?.toUpperCase()));
+  const words = name
+    .trim()
+    .split(/[\s._/-]+/u)
+    .filter(Boolean);
+  const letters = words
+    .slice(0, 3)
+    .map(word => Array.from(word)[0])
+    .join('')
+    .toUpperCase();
+  const initials = Array.from(letters)
+    .slice(0, /^[A-Z0-9]+$/.test(letters) ? 3 : 2)
+    .join('');
+  folder.append(element('span', initials.length > 2 ? 'initials' : '', initials));
   return folder;
 }
 function reviewLink(review) {

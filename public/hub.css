@@ -192,6 +192,7 @@ a.hub-title:focus-visible { outline:none; }
   transform-origin:50% 100%;
   pointer-events:none;
 }
+.project-folder>.initials { font-size:10px; letter-spacing:.015em; }
 .hub-name { display:flex; align-items:center; gap:7px; min-width:0; }
 .hub-title,.hub-path,.hub-git>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hub-title { font-weight:610; font-size:var(--text-section); }

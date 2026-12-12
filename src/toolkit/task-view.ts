@@ -39,7 +39,7 @@ export function mountTask(
     b.onclick = action;
     return b;
   };
-  const { items } = JSON.parse(el('adg-task-v1').textContent!) as Task;
+  const { items, reference } = JSON.parse(el('adg-task-v1').textContent!) as Task;
   const links = [...document.querySelectorAll<HTMLAnchorElement>('#entries a')];
   const labels: Record<string, string> = {
     before: '改动前',
@@ -245,6 +245,22 @@ export function mountTask(
     links.forEach((a, i) => (i === index ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
     links[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     el('subject').textContent = row.title;
+    if (reference && root.hasAttribute('data-linked-source')) {
+      const url = cleanUrl();
+      const route = url.searchParams.get('review') ?? url.pathname;
+      const source = row.selectedFrom ?? items.find(entry => entry.selectedFrom)?.selectedFrom;
+      if (source && /^\/(?:p\/[\w-]+\/review|local-review\/[a-f0-9]{20})\/task-[a-f0-9]{64}\.html$/.test(route)) {
+        const target = route.replace(/task-[a-f0-9]{64}\.html$/, 'task-' + reference + '.html');
+        if (url.searchParams.has('review')) url.searchParams.set('review', target);
+        else url.pathname = target;
+        url.hash = source;
+        for (const link of document.querySelectorAll<HTMLAnchorElement>('a.original')) {
+          link.href = url.href;
+          link.title = '查看选稿 · ' + source;
+          link.hidden = false;
+        }
+      }
+    }
     el('count').textContent = index + 1 + ' / ' + items.length;
     btn('prev').disabled = !index;
     btn('next').disabled = index + 1 === items.length;

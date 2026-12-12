@@ -339,9 +339,10 @@ async function generate(config: ProjectConfig, file: string | string[], options:
     await comparison.close();
   }
   signal.throwIfAborted();
-  const html = await taskReport(task, theme, thumbnail);
-  const sha256 = digest(html);
   const directory = options.local ? localReviewDirectory(config.root) : config.output;
+  const sibling = !options.out && reference?.file === path.join(directory, 'task-' + reference?.sha256 + '.html');
+  const html = await taskReport(task, theme, thumbnail, sibling);
+  const sha256 = digest(html);
   const output = path.resolve(config.root, options.out ?? path.join(directory, 'task-' + sha256 + '.html'));
   const reserved = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(output))?.[1];
   if (reserved && !sha256.startsWith(reserved.toLowerCase()))

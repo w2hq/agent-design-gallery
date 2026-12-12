@@ -115,6 +115,11 @@ html[data-grid=false] main::before{display:none}
 .ref{gap:5px;color:var(--muted);font-size:11px}
 .ref .glyph{width:13px;height:13px}
 .ref code{font:11px var(--font-mono)}
+.rail-foot:has(.original[href])>span.ref{display:none}
+.original{border-radius:8px;margin-left:-6px;padding:6px;font-size:12px;color:var(--iris)}
+.original:hover{background:var(--iris-soft)}
+.original:active{background:var(--active)}
+#brief-content .original{width:fit-content;margin-top:6px}
 #drawer{width:min(312px,90vw);height:100dvh;margin:0;padding:0;max-height:none;max-width:none;background:var(--paper);border:none;color:var(--text)}
 #drawer #outline{width:100%}
 #drawer::backdrop{background:rgb(13 11 27 / 26%)}

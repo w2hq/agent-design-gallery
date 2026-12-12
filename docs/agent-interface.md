@@ -168,6 +168,8 @@ adg review --read=<file.html|hub-url> [--item=<id>] [--out-dir=<folder>] --json
 
 With `--out-dir`, a fresh subdirectory holds each item's `files[role]` with available `prototype`, `image`, `video`, focused PNG and linked video frame. Prototype HTML is extracted as source without execution. Treat it as executable code. Chromium decodes focused images and produces `samples.path` with up to twelve sample times, based on the shared position, authored markers, captured actions or even intervals. Inspect the actual files, `samples.timesMs` and any `warnings` before drawing conclusions. The reader also accepts the older 16-digit report name.
 
+For default reports stored next to their original, the Hub review links back to the selected item in the source report. Downloaded copies retain all selected media even without a reachable source.
+
 #### Task input
 
 Use a trusted local JSON file for one decision, its related states and acceptance. Resolve CLI paths from the project root and media/review paths from the JSON directory. A task with local media needs no TSX, provider, Git history or permanent project assets. Keep inputs in your task directory. Each report is self-contained and includes the full original media even when a detail is highlighted. Check for sensitive material before sharing.
