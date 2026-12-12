@@ -1,6 +1,6 @@
 ---
 name: adg-design
-description: Use Agent Design Gallery for style exploration, design refinement, product implementation and UI review (风格探索、方案深化、产品实现、UI 改版、评审、批注、验收). Project setup and asset governance are separate.
+description: Use Agent Design Gallery for style exploration, design refinement, product implementation, blind visual review and rendered pixel inspection (风格探索、方案深化、产品实现、UI 改版、视觉盲评、像素检查、批注、验收). Project setup and asset governance are separate.
 ---
 
 # ADG design and implementation workflow
@@ -11,9 +11,11 @@ Use ADG to help people choose a direction, inspect the actual result and continu
 
 Choose the stage that answers the user's current question. Skip settled stages. Follow explicit requests to choose and implement independently, subject to project approvals.
 
-- **Style exploration.** Would the user like this look? Feedback such as “too generic” or “try something more playful” reopens the visual direction, even during implementation. Aim to show one representative view in the first minute or two. Use sample content and a static sketch or a small standalone HTML page in scratch. Show the visual itself inline when possible, or link directly to it. Leave other screens, interactions, themes, responsive polish and product code for later. End the turn here for feedback.
-- **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Include only the states needed to judge it. Keep the task and sample data comparable across alternatives. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
+- **Style exploration.** Would the user like this look? Feedback such as “too generic” or “try something more playful” reopens the visual direction, even during implementation. Aim to show the first visual within a minute or two. Shrink to one expressive section if a full screen would take longer. A still or a small standalone HTML sketch in scratch is enough. Show it inline or link directly as soon as it is legible, ahead of other options, interaction work, measurements and independent review. End the turn for feedback when the user is choosing a look.
+- **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Include only the states needed to judge it. Match data across options when comparing the same action. Inspect the rendered result below. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
 - **Product implementation.** When asked to build the agreed result, save the starting commit and work in the product. Preserve the selected details, including choices combined across options. Cover connected states and verify the actual flow against the choice. Share one focused review for substantial changes. Make small, clear fixes directly and verify the affected path.
+
+For open exploration, pass on the user's intent and actual product constraints. Leave the concept, information hierarchy, composition, copy, controls and medium open wherever the brief does. For parallel experiments, vary only the assistance under study. Avoid common templates, invented content requirements, measurement hooks and hints about suspected defects. Preserve each first render before corrections. Track time to the first visible result separately from refinement time. Compare features that actually appeared. An absent feature is unobserved.
 
 For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
 
@@ -32,6 +34,24 @@ For feedback on a review, read the actual shared report. A link with a position 
 ```sh
 adg review --read="$link" --out-dir="$run/evidence" --json
 ```
+
+## Inspect the rendered result
+
+During refinement and implementation, inspect the full view and the details most likely to suffer at actual size. Work from the running UI or its saved image. Use numeric spacing, type scales and explicit internal geometry where helpful. A Scene or a screenshot can supply the evidence without a second design source. The commands below read a saved task review or prototype link.
+
+**Independent view.** For a substantial visual change or a requested experiment, use a fresh reviewer when available and authorized. Check that the images are safe to share. Give them only the original, unmarked PNGs from the new directory. Withhold the task link, filenames from the project, CLI output, source, design rationale, prompts, annotations and measurements. Ask “What do you understand at first glance? Where, if anywhere, does the image look wrong? Describe the visible effect.” Collect findings before revealing the context. Keep self-review distinct and proceed if independent review is unavailable.
+
+```sh
+adg review --read="$link" --blind --out-dir="$run/images" --json
+```
+
+**Rendered pixels.** Choose regions from what the design actually contains, including details the reviewer did not flag. Measure uncertain spacing, alignment and adjacent icon sizes on the original PNG. Repeat `--pixels=x,y,width,height` for related areas. Leave some flat background around the marks and exclude unrelated lines. To measure clearance to a border, include the nearby edge in a narrow strip through the marks.
+
+```sh
+adg review --read="$link" --pixels=200,30,80,24 --out-dir="$run/details" --json
+```
+
+Inspect `items[].pixels[role]`, warnings and crops. Compare `gapBefore`, size and centers of visible bands. For a faint edge, repeat the same region with a lower contrast threshold as a fifth value, e.g. `--pixels=200,30,80,24,32`. One band can contain several overlapping marks. Inspect the unsmoothed close-up for decoration crossing text or blurred artwork. DOM boxes describe layout and can miss both. Reconcile measurements and independent observations with the intended effect. Correct confirmed problems within scope and recheck the same state. Neither check grants approval.
 
 ## Look for what was lost
 

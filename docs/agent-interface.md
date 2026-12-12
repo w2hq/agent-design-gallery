@@ -156,6 +156,8 @@ adg review --prototype=<file.html>... [--label=<name>...] [--title=<title>] [--v
 adg review --task=<file.json> [--local | --out=<name.html>] [--theme=system|light|dark] --json
 adg review --recent [--local] --json
 adg review --read=<file.html|hub-url> [--item=<id>] [--out-dir=<folder>] --json
+adg review --read=<file.html|hub-url> [--item=<id>] --blind --out-dir=<folder> --json
+adg review --read=<file.html|hub-url> [--item=<id>] --pixels=<x,y,width,height[,threshold]>... [--out-dir=<folder>] --json
 ```
 
 **Prototype shortcut.** Pass one or more trusted standalone HTML files. ADG runs them in isolated Chromium for previews at 1440×900 or the chosen viewport. Each becomes a proposal with its PNG and original HTML, in argument order (`option-01`, `option-02`, …). Give each page a descriptive `<title>` or pass one `--label` per prototype in the same order. Use `data.localUrl` for the review or `data.items[i].prototypeUrls.proposal` to try one option immediately. Switching options keeps each page alive until the reviewer exits. Sharing the prototype link reopens its initial state.
@@ -177,6 +179,15 @@ Choose **查看设置 → 下载离线评审** to keep the original self-contain
 With `--out-dir`, a fresh subdirectory holds each item's `files[role]` with available `prototype`, `image`, `video`, focused PNG and linked video frame. Prototype HTML is extracted as source without execution. Treat it as executable code. Chromium decodes focused images and produces `samples.path` with up to twelve sample times, based on the shared position, authored markers, captured actions or even intervals. Inspect the actual files, `samples.timesMs` and any `warnings` before drawing conclusions. The reader also accepts the older 16-digit report name.
 
 For default reports stored next to their original, the Hub review links back to the selected item in the source report. Downloaded copies retain all selected media even without a reachable source.
+
+#### Inspect a saved render
+
+These two independent reads work with still PNGs from task reviews, including prototype previews, scene captures and imported screenshots. They preserve the saved report and never execute the original page. Each returns the digest and selected item IDs. Check `items[].warnings` for missing images or measurement limits. A selection without any PNG fails.
+
+- `--blind --out-dir=images` returns `kind: "task-blind"`. Only the original PNGs appear in a new directory with random file names. Keep the mapping in `items[].files[role].image` private. Give a fresh reviewer just the images, after checking that their contents and metadata are safe to share. ADG adds no labels, sends nothing and leaves any identifying material inside the PNG intact.
+- `--pixels=200,30,80,24` returns `kind: "task-pixels"`. Use integer x, y, width and height in original PNG pixels, measured from the top left. Repeat for related areas. Each edge can span up to 8192 pixels, with four million pixels total per image. `items[].pixels[role]` follows argument order. An out-of-bounds region gets a warning and no measurement. With `--out-dir`, `png` points to the crop. Regions up to 384×256 also include a nearest-neighbor 4× `zoom`.
+
+Use a flat margin around the marks of interest. Each region reports the median perimeter RGBA as `background`. Pixels differing by at least `threshold` (default 64) in any channel count as foreground. For faint edges append an integer from 1 to 255, as in `--pixels=200,30,80,24,32`. Consecutive occupied columns form `bands` with absolute bounds and centers. `gapBefore` counts empty columns since the preceding band or the left edge of the region. For instance, a mark spanning columns 30–39 and a border at 41 leave one empty column. Check the crop for faint edges, overlap, textured backgrounds and intentional differences. These values describe visible contrast, without identifying elements or grading the design.
 
 #### Task input
 

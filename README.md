@@ -30,6 +30,8 @@ adg review --read="$link" --out-dir=./evidence --json
 
 When a direction has been chosen, keep the selected version and inspect the real flow. [Task reviews](docs/agent-interface.md#task-review) can put the original, the selected design and the implementation together with connected states, open issues and gaps. A small change may only need a focused scene or frame review.
 
+For [a second look](docs/agent-interface.md#inspect-a-saved-render), add `--blind` to the read command above to export just the original PNGs under neutral names. To measure a detail, use `--pixels=x,y,width,height` in a separate read. This works on saved renders without adding anything to the prototype.
+
 ## Agent skills
 
 ADG ships agent-first skills for Codex, Claude Code, Antigravity, Cursor and other coding agents:

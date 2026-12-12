@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { mkdir, mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import {
 import type { Media, Task, TaskItem } from './task-contract.ts';
 import { cropImage, sampleVideos, type SampleVideo } from './task-samples.ts';
 import { taskLink } from './task-link.ts';
+import { measurePixels, pixelRegions } from './task-pixels.ts';
 
 const kinds = ['image', 'video', 'prototype'] as const;
 const metadata = ['id', 'title', 'group', 'note', 'gap', 'issue', 'selectedFrom', 'focus', 'markers', 'attention'];
@@ -218,7 +219,52 @@ async function extract(
   return { files, samples, warnings };
 }
 
-export async function taskEvidence(input: string, options: { item?: string; outDir?: string }) {
+async function inspectImages(
+  item: TaskItem,
+  page: () => Promise<Page>,
+  outDir?: string,
+  regions?: ReturnType<typeof pixelRegions>,
+) {
+  const warnings: string[] = [];
+  const files: Record<string, { image: string }> = {};
+  const pixels: Record<string, Awaited<ReturnType<typeof measurePixels>>> = {};
+  async function save(uri: string, suffix = '') {
+    if (!outDir) invalid('Specify --out-dir to export images.');
+    const file = path.join(outDir, randomUUID() + suffix + '.png');
+    await writeFile(file, bytes(uri), { flag: 'wx' });
+    return file;
+  }
+  for (const [role, { image }] of Object.entries(item.sides)) {
+    if (!image) {
+      warnings.push(role + ': no saved PNG.');
+      continue;
+    }
+    if (!regions) {
+      files[role] = { image: await save(image) };
+      continue;
+    }
+    const results = await (await page()).evaluate(measurePixels, { image, regions, exportCrops: !!outDir });
+    for (const result of results) {
+      if (result.warning) warnings.push(role + ' ' + result.rect.join(',') + ': ' + result.warning);
+      if (result.png) result.png = await save(result.png);
+      if (result.zoom) result.zoom = await save(result.zoom, '-4x');
+    }
+    pixels[role] = results;
+  }
+  if (!Object.keys(item.sides).length) warnings.push('No saved PNG.');
+  return { id: item.id, warnings, ...(regions ? { pixels } : { files }) };
+}
+
+export async function taskEvidence(
+  input: string,
+  options: {
+    item?: string;
+    outDir?: string;
+    blind?: boolean;
+    pixels?: string[];
+  },
+) {
+  const regions = options.pixels && pixelRegions(options.pixels);
   const { file, position } = await taskLink(input);
   if (position && options.item && position.item !== options.item)
     invalid('The linked item differs from --item. Remove the link fragment to select another item.');
@@ -228,6 +274,8 @@ export async function taskEvidence(input: string, options: { item?: string; outD
   if (!selected.length) invalid('Unknown task review item. Omit --item to list available IDs.');
   if (position?.prototype && !selected[0].sides[position.prototype as keyof TaskItem['sides']]?.prototype)
     invalid('This item does not contain the linked prototype.');
+  if ((options.blind || regions) && !selected.some(item => Object.values(item.sides).some(side => side.image)))
+    invalid('No saved PNG in the selection. Choose an item with a still image.');
   let browser: Browser | undefined, page: Page | undefined;
   async function offlinePage() {
     browser ??= await (await import('playwright')).chromium.launch();
@@ -236,11 +284,15 @@ export async function taskEvidence(input: string, options: { item?: string; outD
   let outDir;
   if (options.outDir) {
     await mkdir(options.outDir, { recursive: true });
-    outDir = await mkdtemp(path.join(options.outDir, 'task-' + sha256.slice(0, 12) + '-'));
+    outDir = await mkdtemp(path.join(options.outDir, options.blind ? 'blind-' : 'task-' + sha256.slice(0, 12) + '-'));
   }
   const items = [];
   try {
     for (const [index, item] of selected.entries()) {
+      if (options.blind || regions) {
+        items.push(await inspectImages(item, offlinePage, outDir, regions));
+        continue;
+      }
       const { sides: media, difference: _difference, ...summary } = item;
       const sides = Object.entries(media);
       const evidence = Object.fromEntries(sides.map(([role, media]) => [role, kinds.filter(kind => media[kind])]));
@@ -257,6 +309,7 @@ export async function taskEvidence(input: string, options: { item?: string; outD
         ...output,
       });
     }
+    if (options.blind || regions) return { kind: options.blind ? 'task-blind' : 'task-pixels', sha256, outDir, items };
     return {
       kind: 'task-evidence',
       path: file,

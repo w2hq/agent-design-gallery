@@ -8,9 +8,11 @@ Product code owns the shipped UI. Use [source tracks](asset-rules.md#source-trac
 
 Start with the [decision at hand](../skills/adg-design/SKILL.md#start-from-the-decision). Skip stages the user has already settled.
 
-- **Style exploration.** Show a representative sketch or a single screen as soon as the look is clear. Pause for the user's reaction before refining it.
+- **Style exploration.** Leave the structure and controls open within the brief. Show the defining section as soon as the look is clear. Pause for feedback.
 - **Design refinement.** Let the reviewer try the key action in a focused prototype. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
 - **Product implementation.** Implement the requested change and verify the real flow. Share one focused review for a substantial visible change. Make small, clear fixes directly.
+
+After the first look, use [independent review and pixel inspection](../skills/adg-design/SKILL.md#inspect-the-rendered-result) where useful. Choose measurements from the rendered design.
 
 For acceptance across related states, use [task review](agent-interface.md#task-review). Recover the chosen report with `adg review --read="$link" --json`. Match data, focus and actions in the product. Check the primary action, secondary controls, adjacent dialogs and recovery. Use recordings only for questions that depend on timing. Keep one-off evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
 
