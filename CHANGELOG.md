@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+
+- Try one or more standalone HTML prototypes in a single review, with local-only sharing for unregistered folders. Reopen the selected proposal and compare its original evidence with the working product.
+- Recover a review from a link with `adg review --read`, or find it with `--recent`. Share a focused view, clean PNG, or optional interaction recording. Separate outstanding issues from unverified states.
+- Redesign the Hub, viewer and review pages for desktop and narrow screens. Encode protected Recent reviews links so reverse proxies receive a valid query. Keep access keys out of shared links.
+- Update the bundled agent skills to support product-first UI work and scoped reviews without setting up a permanent library. Keep authored TSX, scenes and Compare available for explicit use.
+
 ## 0.18.0
 
 - Support coexisting TSX and real application scene source tracks (`sceneProvider`, `adg scene`, `adg review --scenes` / `--scene=<id>`) with layer/board classification and scene comment migration.
