@@ -6,6 +6,7 @@ import { taskImage } from './task-image.ts';
 import { taskStage } from './task-stage.ts';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { uiAsset } from '../ui-assets.ts';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import type { Task } from './task-contract.ts';
 import { controlStyles, escape, exportStatus, pngButtons, reviewScript, zoomDialog } from './review-controls.ts';
@@ -150,8 +151,8 @@ function directory(task: Task) {
 }
 
 export async function taskReport(task: Task, theme: string, thumbnail?: string, sibling = false) {
-  const tokens = await readFile(new URL('../../public/tokens.css', import.meta.url), 'utf8');
-  const mark = await readFile(new URL('../../public/favicon.svg', import.meta.url), 'base64');
+  const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
+  const mark = await readFile(uiAsset('favicon.svg'), 'base64');
   const script = reviewScript(mountTask, taskStage, taskPlayback, taskOptions, taskLoupe, taskImage, recordedMarkers);
   const payload = JSON.stringify(task).replaceAll('<', '\\u003c');
   const selected = task.reference?.slice(0, 8);

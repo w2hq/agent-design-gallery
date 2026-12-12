@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { uiAsset } from '../ui-assets.ts';
 import { cardActionStyles, controlStyles } from './review-controls.ts';
 import { parseTokens } from './tokens.ts';
 
-const tokens = readFileSync(new URL('../../public/tokens.css', import.meta.url), 'utf8');
+const tokens = readFileSync(uiAsset('tokens.css'), 'utf8');
 const { light, dark } = parseTokens(tokens);
-const mark = readFileSync(new URL('../../public/favicon.svg', import.meta.url), 'base64');
+const mark = readFileSync(uiAsset('favicon.svg'), 'base64');
 export const reportMark = `<img class="report-mark" src="data:image/svg+xml;base64,${mark}" alt="ADG" width="30" height="30">`;
 
 export const reportStyles = `

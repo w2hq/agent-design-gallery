@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { designAssets } from '../src/ui-assets.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { errorCatalog } from '../src/cli-output.ts';
@@ -47,10 +48,9 @@ function getSlugs(absPath: string) {
   return cached;
 }
 
-for (const [source, target] of [
-  ['design/tokens.css', 'public/tokens.css'],
-  ['design/art/adg-mark.svg', 'public/favicon.svg'],
-]) {
+for (const [file, asset] of Object.entries(designAssets)) {
+  const source = 'design/' + asset;
+  const target = 'public/' + file;
   const srcBuf = readFileSync(path.join(root, source));
   const dstPath = path.join(root, target);
   if (existsSync(dstPath) && !srcBuf.equals(readFileSync(dstPath))) {

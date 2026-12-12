@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { uiAsset } from './ui-assets.ts';
 import { isViewPath } from '../public/view-route.js';
 
 export function directLocal(request: Pick<IncomingMessage, 'headers'>) {
@@ -71,10 +72,6 @@ const hubFiles: Record<string, string | undefined> = {
   '/instance-actions.js': 'instance-actions.js',
 };
 export const hubFile = (pathname: string) => hubFiles[pathname];
-const designFiles: Record<string, string | undefined> = {
-  'tokens.css': 'tokens.css',
-  'favicon.svg': 'art/adg-mark.svg',
-};
 const shellTypes: Record<string, string | undefined> = {
   '.html': 'text/html',
   '.css': 'text/css',
@@ -85,11 +82,7 @@ export function json(response: ServerResponse, code: number, data: unknown) {
   response.end(JSON.stringify(data));
 }
 export async function shell(request: IncomingMessage, response: ServerResponse, file: string, base = '/') {
-  const packaged = new URL(`../public/${file}`, import.meta.url);
-  const source = designFiles[file];
-  let content: string | Buffer = source
-    ? await readFile(new URL(`../design/${source}`, import.meta.url)).catch(() => readFile(packaged))
-    : await readFile(packaged);
+  let content: string | Buffer = await readFile(uiAsset(file));
   if (file === 'index.html' && /^\/(?:p|i)\/[A-Za-z0-9_-]+\/$/.test(base)) {
     content = content.toString('utf8').replace('<base href="/">', `<base href="${base}">`);
   }
