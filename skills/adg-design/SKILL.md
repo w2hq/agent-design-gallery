@@ -1,6 +1,6 @@
 ---
 name: adg-design
-description: Use Agent Design Gallery for UI decisions, visible product changes, reviews, annotations and implementation acceptance (设计与决策、UI 改版、评审、批注、验收). Choose a lightweight path for the task. Project setup and asset governance are separate.
+description: Use Agent Design Gallery for style exploration, design refinement, product implementation and UI review (风格探索、方案深化、产品实现、UI 改版、评审、批注、验收). Project setup and asset governance are separate.
 ---
 
 # ADG design and implementation workflow
@@ -9,15 +9,15 @@ Use ADG to help people choose a direction, inspect the actual result and continu
 
 ## Start from the decision
 
-Recover the goal, the open question, what the user already chose and any project approvals. Save the starting commit before editing a Git checkout. Choose the shortest applicable path.
+Choose the stage that answers the user's current question. Skip settled stages. Follow explicit requests to choose and implement independently, subject to project approvals.
 
-- **Small, clear fix.** Edit and verify the affected path directly. Use a review only if requested or if there is a visual decision left. Skip ADG for unrelated changes.
-- **Visible change within an established direction.** Work in the product and verify the real flow. Return one focused review of the change and the states that matter. No proposal or waiting step is needed.
-- **Direction open.** Put the smallest useful choice in the reviewer's hands. Use the real product or a standalone prototype where allowed. Let layout, visual language and interaction follow the task. Keep the scenario and sample data comparable. Show genuinely different alternatives only when useful. Show one review link before costly implementation. Wait for a decision only when the user needs to make one or the project requires approval.
-- **Choice made.** Recover the precise version. Keep the chosen details even when they come from different options. Pin only what the user picked. Design connected states in the same language, including those the prototype omitted.
-- **Continuation.** Prefer the URL in the user's message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and actual conversation. Recency alone says nothing about a choice.
+- **Style exploration.** Would the user like this look? Feedback such as “too generic” or “try something more playful” reopens the visual direction, even during implementation. Aim to show one representative view in the first minute or two. Use sample content and a static sketch or a small standalone HTML page in scratch. Show the visual itself inline when possible, or link directly to it. Leave other screens, interactions, themes, responsive polish and product code for later. End the turn here for feedback.
+- **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Include only the states needed to judge it. Keep the task and sample data comparable across alternatives. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
+- **Product implementation.** When asked to build the agreed result, save the starting commit and work in the product. Preserve the selected details, including choices combined across options. Cover connected states and verify the actual flow against the choice. Share one focused review for substantial changes. Make small, clear fixes directly and verify the affected path.
 
-## Share a runnable direction
+For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
+
+## Share a prototype
 
 For one or more trusted, self-contained HTML prototypes, skip setup, task JSON and TSX conversion. Use a short, distinctive HTML title for each. For existing pages with the same title, supply one `--label` per prototype, in the same order. Remove external dependencies and use synthetic data. Run from a scratch folder with absolute paths if needed.
 
@@ -27,7 +27,7 @@ adg review --prototype="$run/a.html" --prototype="$run/b.html" --title="Chart co
 
 Use `--local` for a loopback-only link without registration. Omit it in a registered project to make the review discoverable there. Default preview size is 1440×900. Set `--viewport=1200x768` when relevant. Give the reviewer one clickable link. Use `data.items[i].prototypeUrls.proposal` to start directly in an interactive option or `data.localUrl` for the overview. Briefly name the action to try and the decision at stake. Never include credentials in a shared link.
 
-After feedback, read the actual shared report. A link with a position selects the corresponding item. Inspect the returned PNGs and trusted prototype source. Recreate the reported state and fix the relevant path. Reuse the same item IDs and title for the revision. Share its new link and keep the old version intact.
+For feedback on a review, read the actual shared report. A link with a position selects the corresponding item. Inspect the returned PNGs and trusted prototype source. Recreate the reported state and fix the relevant path. Reuse the same item IDs and title for the revision. Share its new link and keep the old version intact.
 
 ```sh
 adg review --read="$link" --out-dir="$run/evidence" --json
@@ -35,7 +35,7 @@ adg review --read="$link" --out-dir="$run/evidence" --json
 
 ## Look for what was lost
 
-Scale inspection to likely harm. Check the changed interaction for a small fix. For a redesigned flow, inspect a complete path and the places that could still feel like the previous product.
+During product implementation, scale inspection to likely harm. Check the changed interaction for a small fix. For a redesigned flow, inspect a complete path and the places that could still feel like the previous product.
 
 1. Trace from entry to outcome, including the next screen, alternate state, related dialogs, interruption and recovery. Check shared consumers. Use `adg scene list --file=<path> --json` for known scenarios or `adg owner` / `adg impact` for bound sources, then inspect actual callers.
 2. Compare matching input, viewport, theme, locale, data and focus. For formatted inputs, type, paste, edit in the middle and check selection, caret, visual grouping and the value received by the application. Use synthetic data. Test keys and rapid retries where a late update could move a target or change what gets submitted.

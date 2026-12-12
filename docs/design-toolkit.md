@@ -6,7 +6,11 @@ Product code owns the shipped UI. Use [source tracks](asset-rules.md#source-trac
 
 ## Task review
 
-For a small fix, edit and verify directly. For a substantial visible change, share one focused review of the real flow. For an open question, share the smallest runnable experience that helps the reviewer choose. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
+Start with the [decision at hand](../skills/adg-design/SKILL.md#start-from-the-decision). Skip stages the user has already settled.
+
+- **Style exploration.** Show a representative sketch or a single screen as soon as the look is clear. Pause for the user's reaction before refining it.
+- **Design refinement.** Let the reviewer try the key action in a focused prototype. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
+- **Product implementation.** Implement the requested change and verify the real flow. Share one focused review for a substantial visible change. Make small, clear fixes directly.
 
 For acceptance across related states, use [task review](agent-interface.md#task-review). Recover the chosen report with `adg review --read="$link" --json`. Match data, focus and actions in the product. Check the primary action, secondary controls, adjacent dialogs and recovery. Use recordings only for questions that depend on timing. Keep one-off evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
 
@@ -113,7 +117,7 @@ For authored production frames, follow these rules. [Studies](#study-styling) ha
 
 ## Direction exploration
 
-Choose the exploration medium to fit the decision. Where the project permits, compare working prototypes through [task review](#task-review) without first translating them into kit components or static frames. Ask the user to settle unresolved choices. Apply earlier decisions within their stated scope.
+Use the lightest [task review](#task-review) that answers the question. A visual sketch can stand alone. Use the authored study process below only for projects that request or require TSX studies.
 
 ### Authored studies
 
