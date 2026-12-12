@@ -2,6 +2,7 @@ import type { Browser, BrowserContext, Page } from 'playwright';
 import type { ProjectConfig } from './config.ts';
 import type { Scene } from './scene-provider.ts';
 import type { Theme } from './theme.ts';
+import type { ControlChecks } from './control-checks.ts';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -40,6 +41,7 @@ interface SceneSummary {
   themes: { theme: Theme; status: SceneStatus }[];
 }
 export interface SceneComparison {
+  controlChecks?: ControlChecks;
   id: string;
   title: string;
   classification: Classification;
@@ -344,7 +346,11 @@ export async function sceneReview(config: ProjectConfig, ids: string[] = [], opt
         ] as const) {
           if (!scene || !view) continue;
           try {
-            row.images[side] = await saveImage(id, theme, side, await view.capture(scene, theme));
+            if ('render' in view) {
+              const frame = await view.render(scene, theme, undefined, true);
+              row.controlChecks = frame.controlChecks;
+              row.images[side] = await saveImage(id, theme, side, frame.png);
+            } else row.images[side] = await saveImage(id, theme, side, await view.capture(scene, theme));
           } catch (error) {
             captureFailed = true;
             failure(side, 'capture', error, { id, theme });

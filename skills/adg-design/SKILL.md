@@ -19,6 +19,15 @@ For open exploration, pass on the user's intent and actual product constraints. 
 
 For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
 
+## Control geometry from the first sketch
+
+Include this guidance in delegated design briefs. Choose the controls freely. For the ones you draw, define their internal geometry numerically in the native medium, including in Scenes and standalone HTML.
+
+- Give functional icons and arrows a sized, centered box and an explicit path or CSS shape. Keep visible marks of adjacent actions optically comparable. Preserve native control semantics and set the arrow inset explicitly. Font symbols and spaces alone leave these details to font or browser defaults.
+- Give neighboring labels a common alignment. Reserve the same space for active and idle states or paint indicators outside the text layout. Use an explicit gap between separate values and statuses.
+
+These are local relationships. Choose the dimensions, type, illustration, composition and visual language for the idea. Add no controls or extra design sources to exercise the checks.
+
 ## Share a prototype
 
 For one or more trusted, self-contained HTML prototypes, skip setup, task JSON and TSX conversion. Use a short, distinctive HTML title for each. For existing pages with the same title, supply one `--label` per prototype, in the same order. Remove external dependencies and use synthetic data. Run from a scratch folder with absolute paths if needed.
@@ -37,7 +46,9 @@ adg review --read="$link" --out-dir="$run/evidence" --json
 
 ## Inspect the rendered result
 
-During refinement and implementation, inspect the full view and the details most likely to suffer at actual size. Work from the running UI or its saved image. Use numeric spacing, type scales and explicit internal geometry where helpful. A Scene or a screenshot can supply the evidence without a second design source. The commands below read a saved task review or prototype link.
+Read the capture's `controlChecks` in the creation JSON (for prototypes and tasks, `data.items[].controlChecks[role]`). Share the first look promptly. Keep the original for experiments. Review flagged rectangles at actual size and check what the detector missed. Empty findings alone say nothing about coverage. Inspect `tested`, `unmeasured`, `limited` and `unavailable`. A missing result or unsupported control needs a separate look.
+
+During refinement and implementation, inspect the full view, correct confirmed defects in source and recapture. Preserve deliberate differences. The commands below read a saved task review or prototype link.
 
 **Independent view.** For a substantial visual change or a requested experiment, use a fresh reviewer when available and authorized. Check that the images are safe to share. Give them only the original, unmarked PNGs from the new directory. Withhold the task link, filenames from the project, CLI output, source, design rationale, prompts, annotations and measurements. Ask “What do you understand at first glance? Where, if anywhere, does the image look wrong? Describe the visible effect.” Collect findings before revealing the context. Keep self-review distinct and proceed if independent review is unavailable.
 

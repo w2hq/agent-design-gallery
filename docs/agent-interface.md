@@ -180,6 +180,12 @@ With `--out-dir`, a fresh subdirectory holds each item's `files[role]` with avai
 
 For default reports stored next to their original, the Hub review links back to the selected item in the source report. Downloaded copies retain all selected media even without a reachable source.
 
+#### Check controls during capture
+
+With `--json`, new page and Scene captures report `controlChecks` under `data.items[].controlChecks[role]` for task/prototype reviews, `data.comparisons[]` for working Scene reviews and `data.results[]` for Scene renders. The detector uses visible DOM geometry and the captured PNG. No annotations are required. Saved reads and image inputs skip detection.
+
+`tested` and `unmeasured` count candidate pairs or controls by kind. `limited` signals a scan cap and `unavailable` a failed inspection. Findings give a PNG `rect` (x, y, width, height) and either `deltaY` (second mark center minus first, positive downward), `gap` (field separation or LTR dropdown clearance) or `sizes` (adjacent icon extents), in pixels. Check the image for intent and missed controls. These hints do not change the review or its exit status.
+
 #### Inspect a saved render
 
 These two independent reads work with still PNGs from task reviews, including prototype previews, scene captures and imported screenshots. They preserve the saved report and never execute the original page. Each returns the digest and selected item IDs. Check `items[].warnings` for missing images or measurement limits. A selection without any PNG fails.

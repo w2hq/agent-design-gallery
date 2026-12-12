@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CliError } from '../cli-output.ts';
 import { hubReviewLocation, localReviewDirectory } from '../hub/project-link.ts';
+import type { ControlChecks } from './control-checks.ts';
 import type { ProjectConfig } from './config.ts';
 import { captureScenes } from './scene-commands.ts';
 import { pixelComparison } from './scene-review.ts';
@@ -174,7 +175,16 @@ async function loadTask(file: string) {
     task.items.push(row);
   }
   if (reference && !task.items.some(row => row.sides.approved)) invalid('Select an approved item from the reference.');
-  return { task, previews: new Map<string, string>(), jobs, reference, files, pages, dir };
+  return {
+    task,
+    previews: new Map<string, string>(),
+    checks: new Map<Media, ControlChecks>(),
+    jobs,
+    reference,
+    files,
+    pages,
+    dir,
+  };
 }
 
 function relatedScenes(config: ProjectConfig, jobs: Job[], files: string[]) {
@@ -197,7 +207,13 @@ function pngSize(uri: string) {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 }
 
-async function collect(config: ProjectConfig, jobs: Job[], theme: Theme, signal: AbortSignal) {
+async function collect(
+  config: ProjectConfig,
+  jobs: Job[],
+  theme: Theme,
+  signal: AbortSignal,
+  checks: Map<Media, ControlChecks>,
+) {
   if (!jobs.length) return;
   const dir = await mkdtemp(path.join(tmpdir(), 'adg-task-'));
   try {
@@ -218,6 +234,7 @@ async function collect(config: ProjectConfig, jobs: Job[], theme: Theme, signal:
           throw new CliError('RENDER_FAILED', 'Missing scene output: ' + job.scene);
         Object.assign(job.media, await localMedia(dir, { image: row.path, video: row.videoPath }, job.scene));
         if (row.capture) job.media.capture = row.capture;
+        if (row.controlChecks) checks.set(job.media, row.controlChecks);
       }
     }
   } finally {
@@ -248,14 +265,14 @@ export async function taskReview(config: ProjectConfig, file: string | string[],
 
 async function generate(config: ProjectConfig, file: string | string[], options: TaskOptions, signal: AbortSignal) {
   const [theme] = resolveThemes(options.theme ?? 'system');
-  const { task, previews, jobs, reference, files, pages, dir } = Array.isArray(file)
+  const { task, previews, checks, jobs, reference, files, pages, dir } = Array.isArray(file)
     ? await prototypeTask(file, config.root, options, theme, signal)
     : await loadTask(path.resolve(config.root, file));
-  await collect(config, jobs, theme, signal);
+  await collect(config, jobs, theme, signal, checks);
   for (const { row, capture, record, media, field } of pages) {
     try {
       const eligible = !record && !row.focus && !media.video && Object.keys(row.sides).length === 1;
-      const { preview, ...result } = await captureTaskPage(capture, {
+      const { preview, controlChecks, ...result } = await captureTaskPage(capture, {
         dir,
         theme,
         record,
@@ -264,6 +281,7 @@ async function generate(config: ProjectConfig, file: string | string[], options:
       });
       if (preview) previews.set(row.id, preview);
       Object.assign(media, result);
+      if (controlChecks) checks.set(media, controlChecks);
     } catch (error) {
       throw new CliError(
         error instanceof CliError ? error.code : 'RENDER_FAILED',
@@ -332,6 +350,11 @@ async function generate(config: ProjectConfig, file: string | string[], options:
         attention,
         evidence: Object.fromEntries(
           Object.entries(row.sides).map(([role, media]) => [role, Object.keys(media).filter(key => key !== 'capture')]),
+        ),
+        controlChecks: Object.fromEntries(
+          Object.entries(row.sides)
+            .filter(([, m]) => checks.has(m))
+            .map(([role, m]) => [role, checks.get(m)!]),
         ),
         captures: Object.fromEntries(
           Object.entries(row.sides)

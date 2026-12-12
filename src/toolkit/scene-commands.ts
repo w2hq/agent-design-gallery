@@ -4,6 +4,7 @@ import { CliError } from '../cli-output.ts';
 import { openWorkingScene, sceneError } from './scene-revision.ts';
 import { resolveThemes } from './theme.ts';
 import type { Theme } from './theme.ts';
+import type { ControlChecks } from './control-checks.ts';
 import type { TaskCapture } from './scene-timing.ts';
 import type { ProjectConfig } from './config.ts';
 
@@ -19,7 +20,15 @@ interface SceneCaptureOptions extends SceneSelectionOptions {
   record?: boolean;
 }
 type CaptureResult = { id: string; layer: string; board: string; theme: Theme } & (
-  | { status: 'passed'; width: number; height: number; path?: string; videoPath?: string; capture?: TaskCapture }
+  | {
+      status: 'passed';
+      width: number;
+      height: number;
+      path?: string;
+      videoPath?: string;
+      capture?: TaskCapture;
+      controlChecks?: ControlChecks;
+    }
   | { status: 'failed'; error: string; failure: ReturnType<typeof sceneError> }
 );
 
@@ -97,7 +106,11 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
           try {
             const name = scene.id + '-' + theme;
             const recording = recordings && path.join(recordings, name + '.webm');
-            const { png, capture: metadata } = await capture!.render(scene, theme, recording);
+            const {
+              png,
+              capture: metadata,
+              controlChecks,
+            } = await capture!.render(scene, theme, recording, !!options.render);
             controller.signal.throwIfAborted();
             const file = options.render ? path.join(output, name + '.png') : undefined;
             const videoPath = path.join(output, name + '.webm');
@@ -113,6 +126,7 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
               status: 'passed',
               width: scene.width,
               height: scene.height,
+              controlChecks,
               ...(file ? { path: file } : {}),
               ...(recording ? { videoPath, capture: metadata } : {}),
             };

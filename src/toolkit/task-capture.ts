@@ -6,7 +6,8 @@ import { CliError } from '../cli-output.ts';
 import { captureLocalPage } from './scene-capture.ts';
 import { sceneTarget, sceneViewport } from './scene-provider.ts';
 import type { Theme } from './theme.ts';
-import type { Task } from './task-contract.ts';
+import type { ControlChecks } from './control-checks.ts';
+import type { Task, Media } from './task-contract.ts';
 import type { TaskCapture } from './scene-timing.ts';
 export type { TaskCapture } from './scene-timing.ts';
 
@@ -74,6 +75,7 @@ export async function prototypeTask(
   const viewport = sceneViewport(options.viewport);
   if (!viewport) invalid('Use WIDTHxHEIGHT with 1–4096 pixels per side.');
   const previews = new Map<string, string>();
+  const checks = new Map<Media, ControlChecks>();
   const items: Task['items'] = [];
   for (const [i, input] of files.entries()) {
     const file = path.resolve(root, input);
@@ -91,7 +93,7 @@ export async function prototypeTask(
         .trim();
     const title = options.labels?.[i]?.trim() || label || path.parse(file).name;
     const target = sceneTarget({ url: 'http://127.0.0.1/' });
-    const { png, capture, preview } = await captureLocalPage(
+    const { png, capture, preview, controlChecks } = await captureLocalPage(
       { target, viewport, html, signal, locale: 'en-US', preview: true },
       theme,
     );
@@ -103,16 +105,17 @@ export async function prototypeTask(
     const index = String(i + 1).padStart(2, '0');
     const id = 'option-' + index;
     if (preview) previews.set(id, preview);
+    if (controlChecks) checks.set(proposal, controlChecks);
     items.push({ id, title: files.length > 1 ? index + ' · ' + title : title, sides: { proposal } });
   }
   const task: Task = { title: options.title ?? (items.length === 1 ? items[0].title : '方案对比'), items };
-  return { task, previews, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
+  return { task, previews, checks, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
 }
 
 export async function captureTaskPage(
   input: unknown,
   { dir, theme, record, signal, prototypeUri }: CaptureOptions,
-): Promise<{ image: string; preview?: string; video?: string; capture: TaskCapture }> {
+): Promise<{ image: string; preview?: string; video?: string; capture: TaskCapture; controlChecks?: ControlChecks }> {
   const source = parse(input);
   const { viewport, locale, target } = source;
   let temporary: string | undefined;
@@ -127,14 +130,15 @@ export async function captureTaskPage(
       png,
       capture,
       preview: snapshot,
+      controlChecks,
     } = await captureLocalPage({ target, viewport, locale, html, signal, preview }, theme, recording);
     signal?.throwIfAborted();
     const image = 'data:image/png;base64,' + png.toString('base64');
-    if (!recording) return { image, capture, preview: snapshot };
+    if (!recording) return { image, capture, preview: snapshot, controlChecks };
     const video = await readFile(recording, { signal });
     if (video.subarray(0, 4).toString('hex') !== '1a45dfa3')
       throw new CliError('RENDER_FAILED', 'Task capture: missing WebM recording.');
-    return { image, video: 'data:video/webm;base64,' + video.toString('base64'), capture };
+    return { image, video: 'data:video/webm;base64,' + video.toString('base64'), capture, controlChecks };
   } catch (error) {
     if (signal?.aborted) throw new DOMException('Task capture cancelled.', 'AbortError');
     if (error instanceof CliError) throw error;

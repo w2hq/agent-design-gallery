@@ -1,6 +1,7 @@
 import type { ProjectConfig } from './config.ts';
 import type { ChildProcess } from 'node:child_process';
 import type { Theme } from './theme.ts';
+import type { ControlChecks } from './control-checks.ts';
 import type { TaskCapture } from './scene-timing.ts';
 import type { NormalizedSceneProvider, Scene, SceneProvider } from './scene-provider.ts';
 import { spawn } from 'node:child_process';
@@ -28,12 +29,12 @@ interface RevisionOptions {
 }
 interface WorkerResults {
   init: Scene[];
-  capture: string | { png: string; capture: TaskCapture };
+  capture: string | { png: string; capture: TaskCapture; controlChecks?: ControlChecks };
   close: void;
 }
 interface WorkerFields {
   init: { root: string; timeout: number };
-  capture: { scene: string; theme: Theme; recording?: string };
+  capture: { scene: string; theme: Theme; recording?: string; inspect?: boolean };
   close: Record<string, never>;
 }
 
@@ -115,8 +116,13 @@ export async function managedSceneCapture(provider: NormalizedSceneProvider, tim
     void capture.close().catch(error => failures.push(error));
   };
   signal?.addEventListener('abort', abort, { once: true });
-  const render = (scene: Scene, theme: Theme, recording?: string) =>
-    sceneDeadline(() => capture.render(wrapped, scene, theme, recording), timeout, 'Capture scene ' + scene.id, signal);
+  const render = (scene: Scene, theme: Theme, recording?: string, inspect = false) =>
+    sceneDeadline(
+      () => capture.render(wrapped, scene, theme, recording, inspect),
+      timeout,
+      'Capture scene ' + scene.id,
+      signal,
+    );
   return {
     capture: async (...args: Parameters<typeof render>) => (await render(...args)).png,
     render,
@@ -330,11 +336,11 @@ function revisionWorker(root: string, timeout: number, signal?: AbortSignal) {
   }
   // Cancellation reaches the command and all in-flight capture requests together.
   const close = () => (closing ??= shutdown());
-  async function render(scene: Pick<Scene, 'id'>, theme: Theme, recording?: string) {
-    const response = await request('capture', { scene: scene.id, theme, recording });
+  async function render(scene: Pick<Scene, 'id'>, theme: Theme, recording?: string, inspect = false) {
+    const response = await request('capture', { scene: scene.id, theme, recording, inspect });
     return typeof response === 'string'
       ? { png: Buffer.from(response, 'base64') }
-      : { png: Buffer.from(response.png, 'base64'), capture: response.capture };
+      : { png: Buffer.from(response.png, 'base64'), capture: response.capture, controlChecks: response.controlChecks };
   }
   return { request, close, render, capture: async (...args: Parameters<typeof render>) => (await render(...args)).png };
 }

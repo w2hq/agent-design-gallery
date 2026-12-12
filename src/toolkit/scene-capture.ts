@@ -1,5 +1,6 @@
 import { CliError } from '../cli-output.ts';
 import { launch, readyResources } from './browser.ts';
+import { checkControls, type ControlChecks } from './control-checks.ts';
 import { staticPreview } from './task-preview.ts';
 import { sceneTarget } from './scene-provider.ts';
 import { observeInputs, type TaskCapture } from './scene-timing.ts';
@@ -12,6 +13,7 @@ type Provider = NormalizedSceneProvider & Required<Pick<NormalizedSceneProvider,
 type Session = Awaited<ReturnType<Provider['start']>>;
 interface CapturedPage {
   png: Buffer;
+  controlChecks?: ControlChecks;
   preview?: string;
   capture: TaskCapture;
 }
@@ -88,17 +90,17 @@ export function createSceneCapture() {
     pending = new Set<Promise<CapturedPage>>();
   let closed = false;
   const cleanupFailures: unknown[] = [];
-  function render(provider: Provider, scene: Scene, theme: Theme, recording?: string) {
+  function render(provider: Provider, scene: Scene, theme: Theme, recording?: string, inspect = false) {
     if (closed) throw cancelled();
     let batch = batches.get(provider);
     if (!batch) {
       batch = newBatch();
       batches.set(provider, batch);
     }
-    const key = scene.id + ':' + theme + ':' + (recording ?? '');
+    const key = scene.id + ':' + theme + ':' + inspect + ':' + (recording ?? '');
     if (batch.jobs.has(key)) return batch.jobs.get(key)!;
     if (pending.size >= 4) throw new Error('Scene capture is busy; refresh to try again.');
-    const work = run(batch, { provider, scene }, theme, recording).finally(async () => {
+    const work = run(batch, { provider, scene }, theme, recording, inspect).finally(async () => {
       batch.jobs.delete(key);
       try {
         if (!batch.jobs.size && batches.get(provider) === batch) {
@@ -144,7 +146,7 @@ interface LocalPage {
 export async function captureLocalPage(source: LocalPage, theme: Theme, recording?: string) {
   const batch = newBatch();
   try {
-    return await run(batch, source, theme, recording);
+    return await run(batch, source, theme, recording, true);
   } finally {
     batch.controller.abort(cancelled());
     await release(batch);
@@ -176,7 +178,8 @@ async function run(
   batch: Batch,
   source: { provider: Provider; scene: Scene } | LocalPage,
   theme: Theme,
-  recording?: string,
+  recording: string | undefined,
+  inspect: boolean,
 ): Promise<CapturedPage> {
   const local = 'target' in source ? source : undefined;
   const signal = AbortSignal.any([
@@ -344,8 +347,13 @@ async function run(
       local?.html && local.preview
         ? await abortable(() => staticPreview(page, png), signal).catch(() => undefined)
         : undefined;
+    const controlChecks = inspect
+      ? await abortable(() => checkControls(page, png), AbortSignal.any([signal, AbortSignal.timeout(1500)])).catch(
+          () => ({ tested: {}, unmeasured: {}, findings: [], unavailable: true }),
+        )
+      : undefined;
     signal.throwIfAborted();
-    return { png, capture, preview };
+    return { png, capture, preview, controlChecks };
   } catch (caught) {
     const error = caught as Error;
     if (batch.controller.signal.aborted) throw batch.controller.signal.reason;

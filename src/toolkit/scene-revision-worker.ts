@@ -5,7 +5,7 @@ import { managedSceneCapture, sceneError } from './scene-revision.ts';
 
 type Request = { id: number } & (
   | { operation: 'init'; root: string; timeout: number }
-  | { operation: 'capture'; scene: string; theme: Theme; recording?: string }
+  | { operation: 'capture'; scene: string; theme: Theme; recording?: string; inspect?: boolean }
   | { operation: 'close' }
 );
 let provider: NormalizedSceneProvider | undefined;
@@ -29,9 +29,12 @@ process.on('message', async (request: Request) => {
       if (!capture || !provider) throw new Error('The scene worker has not been initialized.');
       const scene = provider.scenes.find(scene => scene.id === request.scene);
       if (!scene) throw new Error('Scene missing from the project snapshot: ' + request.scene);
-      const frame = await capture.render(scene, request.theme, request.recording);
+      const frame = await capture.render(scene, request.theme, request.recording, request.inspect);
       const png = frame.png.toString('base64');
-      value = request.recording ? { png, capture: frame.capture } : png;
+      value =
+        request.recording || request.inspect
+          ? { png, capture: frame.capture, controlChecks: frame.controlChecks }
+          : png;
     } else if (request.operation === 'close') await capture?.close();
     else throw new Error('Unknown scene worker operation.');
     process.send?.({ id, value });
