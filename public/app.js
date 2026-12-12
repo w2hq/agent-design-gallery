@@ -7,6 +7,7 @@ import {
   scopedUI,
   scopeLabel,
   renderNavigation,
+  renderScopeTabs,
   renderRelationships,
 } from './view-navigation.js';
 import { recordVisit, createHistoryFilter } from './recent-updates.js';
@@ -139,11 +140,13 @@ let raf = 0,
   moving = false,
   palette = {};
 const zoomValue = $('#zoom-value'),
+  zoomSlider = $('#zoom-slider'),
   zoomOutput = $('output');
 const pointers = new Map();
 let gesture = {};
 let sidebar = false,
   inspector = false,
+  fittedView,
   selectedId = null,
   selectedForm = null,
   selectedElement = null,
@@ -307,8 +310,12 @@ function setTokenList(next) {
 }
 function toggleSidebar(value = !sidebar) {
   sidebar = value;
+  if (value && width < 960) {
+    inspector = false;
+    commentUI?.closePanel?.();
+  }
   updateChrome();
-  requestDraw(true, false);
+  adjustFittedView();
 }
 function updateChrome() {
   updateSwitcherLabels();
@@ -322,14 +329,15 @@ function updateChrome() {
   const showTokens = !!tokenManifest && tokenList;
   $('#token-list-toggle').hidden = !tokenManifest;
   $('#token-list-toggle').disabled = !tokenManifest?.tokenBoard;
-  $('#token-list-toggle').textContent = tokenList ? 'Board view' : 'List view';
+
   const tokenToggle = $('#token-view-toggle');
   tokenToggle.hidden = !tokenManifest || !!fixtureState;
   tokenToggle.disabled = !tokenManifest?.tokenBoard;
   const tokenMode = tokenList ? 'board' : 'list';
   if (tokenToggle.dataset.mode !== tokenMode) {
     tokenToggle.dataset.mode = tokenMode;
-    tokenToggle.innerHTML = `${icon(tokenList ? 'layout-grid' : 'list', 14)}<span>${tokenList ? 'Board view' : 'List view'}</span>`;
+    tokenToggle.innerHTML = `${icon(tokenList ? 'layout-grid' : 'list', 15)}<span>${tokenList ? 'Board view' : 'List view'}</span>`;
+    $('#token-list-toggle').innerHTML = tokenToggle.innerHTML;
   }
   $('#token-board-button').hidden = !tokenManifest?.tokenBoard || !!fixtureState;
   const isolation = $('#scope-isolation');
@@ -349,7 +357,8 @@ function updateChrome() {
       isolation.dataset.tooltip = 'Show full layer';
     }
   }
-  const canInspect = opened && !showTokens && !derived && !!selected;
+  const canInspect = opened && !tokenManifest && !derived && !!selected;
+  if (width < 960 && ((canInspect && inspector) || !$('#comments-panel').hidden)) sidebar = false;
   $('.gallery').classList.toggle('tokens-mode', showTokens);
   $('#token-catalog').hidden = !showTokens;
   viewport.inert = showTokens || derived;
@@ -378,6 +387,8 @@ function updateChrome() {
   $('#inspect').hidden = derived;
   $('.zoom').hidden = !opened || showTokens || derived;
   $('#source').hidden = !canInspect || !inspector;
+  $('#selection-tools').hidden = !canInspect;
+  $('#selection-details').setAttribute('aria-expanded', String(canInspect && inspector));
   $('#inspect').disabled = !canInspect;
   $('#inspect').setAttribute('aria-expanded', String(canInspect && inspector));
   $('#arrange').hidden = !!tokenManifest || derived;
@@ -396,12 +407,20 @@ new ResizeObserver(() => {
 }).observe($('#app-bar'));
 function positionZoomMenu() {
   const r = $('#zoom-options').getBoundingClientRect();
-  $('#zoom-menu').style.left = `${r.x + r.width / 2}px`;
+  $('#zoom-menu').style.left = `${Math.max(108, Math.min(width - 108, r.x + r.width / 2))}px`;
   $('#zoom-menu').style.bottom = `${height - $('.zoom').getBoundingClientRect().top + 8}px`;
 }
 
+let viewerReady = false;
 window.__adg = {
-  ready: false,
+  get ready() {
+    return viewerReady;
+  },
+  set ready(value) {
+    if (viewerReady === value) return;
+    viewerReady = value;
+    viewport.setAttribute('aria-busy', String(!value));
+  },
   get metadataComplete() {
     return !!tokenManifest || (!!manifest && !manifest.loading && !derivedLanding);
   },
@@ -445,7 +464,9 @@ window.__adg = {
     }));
   },
 };
-const clamp = s => Math.max(0.025, Math.min(32, s));
+const minZoom = 0.025,
+  maxZoom = 32;
+const clamp = s => Math.max(minZoom, Math.min(maxZoom, s));
 function error(message) {
   if (isUnauthorized()) return;
   if (fixtureState && message) document.documentElement.dataset.fixtureError = message;
@@ -473,8 +494,10 @@ async function api(url, data, keepalive = false, signal) {
 }
 function preferences() {
   if (tokenManifest || onlyFrame) return { theme };
+  const { x, y, scale } = view;
+  const fitAll = fittedView?.view === view && fittedView.box === world;
   return {
-    view,
+    view: fitAll ? { x, y, scale, fit: 'all' } : { x, y, scale },
     scope: initializedScope,
     selection: selectionTarget(),
     theme,
@@ -552,6 +575,7 @@ const layoutData = data =>
       }
     : data;
 function layout(data, preserve = false, options = {}) {
+  const keepFit = preserve && fittedView?.view === view && fittedView.box === world;
   const endArrangement = globalThis.__adgTiming?.span('arrangement', undefined, {
     sources: data.assets.length,
     provisional: !!options.provisional,
@@ -567,6 +591,7 @@ function layout(data, preserve = false, options = {}) {
   assets = result.items;
   hoveredPlay = null;
   world = result.world;
+  fittedView = keepFit ? { view, box: world, padding: 0 } : null;
   if (data.scope === 'all' && data.tokenBoard && tokenHeight) {
     const offset = tokenHeight + 480;
     for (const group of groups) group.y += offset;
@@ -593,7 +618,7 @@ function layout(data, preserve = false, options = {}) {
           x: view.x - (nextSelection.x - previousSelection.x) * view.scale,
           y: view.y - (nextSelection.y - previousSelection.y) * view.scale,
         });
-      } else if (firstMeasurement && !preserve && !data.view) frame(world);
+      } else if (firstMeasurement && !preserve && (!data.view || data.view.fit === 'all')) frame(world);
       requestDraw();
     }
   });
@@ -633,11 +658,7 @@ function renderNav() {
             const box = slug && boardLayer.tokenSection(slug);
             if (box)
               commit(
-                fitView(
-                  slug === 'motion' ? { ...box, height: Math.min(box.height, 650) } : box,
-                  fitArea(width, height, sidebar, false),
-                  24,
-                ),
+                fitView(slug === 'motion' ? { ...box, height: Math.min(box.height, 650) } : box, cameraArea(), 24),
               );
             else setTokenList(true);
           }
@@ -777,6 +798,7 @@ function renderFrameView() {
   deferredView = false;
   const title = frameViews[frameFilter];
   $('#filter-label').textContent = title ?? 'Filter frames';
+  $('#filter-toggle').dataset.tooltip = title ? `Filter frames: ${title}` : 'Filter frames';
   $('#filter-toggle').classList.toggle('active', !!title);
   $('#view-board-title').textContent = title ?? '';
   cards.reset();
@@ -888,15 +910,31 @@ $('#filter-toggle').onclick = () => {
   for (const b of menu.children) b.setAttribute('aria-pressed', String(b.dataset.filter === frameFilter));
 };
 $('#filter-options').onclick = e => {
-  if (e.target.dataset.filter) setFrameFilter(e.target.dataset.filter);
+  const option = e.target.closest('[data-filter]');
+  if (option) setFrameFilter(option.dataset.filter);
 };
 $('#all-frames').onclick = () => setFrameFilter('all');
 $('#frame-filter').addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || $('#filter-options').hidden) return;
+  const menu = $('#filter-options');
+  if (e.key === 'Escape' && menu.hidden) return;
+  if (!['Escape', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   e.stopPropagation();
   e.preventDefault();
-  closeFilterMenu();
-  $('#filter-toggle').focus();
+  if (e.key === 'Escape') {
+    closeFilterMenu();
+    $('#filter-toggle').focus();
+    return;
+  }
+  if (menu.hidden) $('#filter-toggle').click();
+  const buttons = [...menu.children];
+  const index = buttons.indexOf(document.activeElement);
+  if (e.key === 'Home') buttons[0].focus();
+  else if (e.key === 'End') buttons.at(-1).focus();
+  else if (index < 0) menu.querySelector('[aria-pressed="true"]').focus();
+  else buttons[(index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length].focus();
+});
+$('#frame-filter').addEventListener('focusout', event => {
+  if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeFilterMenu();
 });
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#frame-filter')) closeFilterMenu();
@@ -957,7 +995,7 @@ function updateFramePlay() {
   const next = new Map();
   let toolbars;
   const visibleToolbars = () =>
-    (toolbars ??= [...document.querySelectorAll('.floating[role="toolbar"]:not([hidden])')]
+    (toolbars ??= [...document.querySelectorAll('.floating:not([hidden])')]
       .map(element => element.getBoundingClientRect())
       .filter(rect => rect.width && rect.height));
   function add(asset, part) {
@@ -1031,6 +1069,12 @@ function selection() {
     $('#frame-name').textContent = part?.name ?? '';
     const size = selectedElement ?? part;
     $('#frame-size').textContent = size ? `${Math.round(size.width)} × ${Math.round(size.height)}` : '';
+    const name = [$('#source-name').textContent, part?.name].filter(Boolean).join(' / ');
+    $('#selection-name').textContent = name;
+    $('#selection-size').textContent = $('#frame-size').textContent;
+    $('#selection-details').setAttribute('aria-label', `Inspect ${name}`);
+    $('#selection-details').title = name;
+    $('#frame-steps').hidden = !part || host.parts.length < 2;
     $('#forms-heading').textContent = hasExport ? 'Frames using this export' : isComponent ? 'Forms' : 'Frames';
     const forms = hasExport ? exportFrames(a, owner) : a.parts;
     $('#forms').replaceChildren(
@@ -1301,21 +1345,19 @@ commentUI = createComments({
   boardPlace: commentBoardPlace,
   request: api,
   onPanelToggle: open => {
-    if (open && inspector) {
+    if (open && (inspector || (sidebar && width < 960))) {
       inspector = false;
       updateChrome();
-      requestDraw(true, false);
     }
+    adjustFittedView();
   },
 });
-document.addEventListener('keydown', event => commentUI.key(event));
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && searchReturn && event.target.closest('.search-field, #modules')) return;
+  commentUI.key(event);
+});
 $('#comments-toggle').addEventListener('click', () => {
   if (!commentCatalogLoaded) void refreshCommentCatalog();
-  if (!$('#comments-panel').hidden && inspector) {
-    inspector = false;
-    updateChrome();
-    requestDraw(true, false);
-  }
 });
 function updateOutlines() {
   viewport.dataset.hoverHit = String(!!hoveredElement && !commentUI.active());
@@ -1331,7 +1373,7 @@ function updateOutlines() {
     ['hover-outline', hoverBox],
   ]) {
     const el = $('#' + id);
-    el.hidden = !box || moving;
+    el.hidden = !box || (moving && id === 'hover-outline');
     if (box)
       Object.assign(el.style, {
         left: `${view.x + box.x * view.scale}px`,
@@ -1343,7 +1385,19 @@ function updateOutlines() {
 }
 
 function cameraArea() {
-  return fitArea(width, height, false, false);
+  const right = !$('#source').hidden || !$('#comments-panel').hidden;
+  const sideBySide = width >= 720 || (width >= 540 && height < 520);
+  const area = fitArea(width, height, sideBySide && sidebar, sideBySide && right);
+  if (sideBySide && !$('#comments-panel').hidden) area.width = Math.max(1, area.width - 20);
+  const stacked = !sideBySide && (right || sidebar);
+  const offset = (width <= 1080 ? 24 : 0) + (stacked ? height * 0.32 + 8 : 0);
+  area.y += offset;
+  area.height = Math.max(1, area.height - offset);
+  return area;
+}
+function adjustFittedView() {
+  if (fittedView?.view === view) frame(fittedView.box, fittedView.padding);
+  else requestDraw(true, false);
 }
 function fitWorld(area, data) {
   if (scopeKind(data?.scope) !== 'asset' || !assets.length) return fitView(world, area);
@@ -1368,6 +1422,7 @@ function frame(box, padding = 0) {
   moving = false;
   window.__adg.ready = false;
   view = box === world ? fitWorld(cameraArea(), manifest) : fitView(box, cameraArea(), padding);
+  fittedView = { view, box, padding };
   requestDraw();
   save();
 }
@@ -1405,8 +1460,23 @@ function inspectForm(a, p, minScale = 0) {
   frame(frameBox(item, p), 24);
   if (minScale && view.scale < minScale) zoom(minScale);
 }
+function stepFrame(direction) {
+  const item = currentItem();
+  if (catalog || tokenManifest || frameFilter !== 'all' || !item || item.parts.length < 2) return false;
+  const index = item.parts.findIndex(part => part.id === selectedForm);
+  if (index < 0) return false;
+  inspectForm(item, item.parts[(index + direction + item.parts.length) % item.parts.length]);
+  return true;
+}
+$('#previous-frame').onclick = () => stepFrame(-1);
+$('#next-frame').onclick = () => stepFrame(1);
 
-function zoom(scale, x = cameraArea().x + cameraArea().width / 2, y = cameraArea().y + cameraArea().height / 2) {
+function zoom(scale, x, y) {
+  if (x == null || y == null) {
+    const area = cameraArea();
+    x = area.x + area.width / 2;
+    y = area.y + area.height / 2;
+  }
   const next = clamp(scale);
   commit({
     scale: next,
@@ -1414,7 +1484,30 @@ function zoom(scale, x = cameraArea().x + cameraArea().width / 2, y = cameraArea
     y: y - ((y - view.y) * next) / view.scale,
   });
 }
+function updateZoom() {
+  const percentage = `${Math.round(view.scale * 100)}%`;
+  const stop = Math.round((100 * Math.log(view.scale)) / Math.log(view.scale < 1 ? 1 / minZoom : maxZoom));
+  if (zoomSlider.valueAsNumber !== stop) zoomSlider.valueAsNumber = stop;
+  const progress = (stop + 100) / 2 + '%';
+  if (zoomSlider.style.getPropertyValue('--progress') !== progress)
+    zoomSlider.style.setProperty('--progress', progress);
+  if (zoomValue.textContent !== percentage) {
+    zoomValue.textContent = percentage;
+    zoomOutput.value = percentage;
+    zoomSlider.setAttribute('aria-valuetext', percentage);
+  }
+}
+zoomSlider.oninput = () => {
+  const stop = zoomSlider.valueAsNumber;
+  zoom((stop < 0 ? 1 / minZoom : maxZoom) ** (stop / 100));
+};
+zoomSlider.ondblclick = () => zoom(1);
 function commit(next) {
+  if (fittedView) {
+    fittedView = null;
+    for (const button of $('#zoom-menu').querySelectorAll('[aria-current="true"]'))
+      button.removeAttribute('aria-current');
+  }
   window.__adg.ready = false;
   view = next;
   moving = true;
@@ -1520,9 +1613,7 @@ function draw() {
   }
   if (tokenManifest) {
     boardLayer.camera(view, false);
-    const percentage = `${Math.round(view.scale * 100)}%`;
-    zoomValue.textContent = percentage;
-    zoomOutput.value = percentage;
+    updateZoom();
     window.__adg.ready = tokenHeight > 0;
     window.__adg.revision = tokenManifest.revision;
     if (fixtureState && window.__adg.ready) document.documentElement.dataset.fixtureReady = fixtureState.name;
@@ -1548,9 +1639,7 @@ function draw() {
   });
   updateOutlines();
   boardLayer.camera(view, !!inspection || !!tokenManifest);
-  const percentage = `${Math.round(view.scale * 100)}%`;
-  if (zoomValue.textContent !== percentage) zoomValue.textContent = percentage;
-  if (zoomOutput.value !== percentage) zoomOutput.value = percentage;
+  updateZoom();
   window.__adg.ready =
     !!manifest &&
     !manifest.loading &&
@@ -1594,6 +1683,7 @@ function drawMap() {
     : manifest?.scope === 'all' && manifest.tokenBoard && tokenHeight
       ? [{ x: 0, y: 0, width: manifest.tokenBoard.width, height: tokenHeight }, ...groups]
       : groups;
+  c.lineWidth = 1;
   for (const g of boxes) {
     c.fillStyle = palette['surface-section'];
     c.strokeStyle = palette.border;
@@ -1601,16 +1691,37 @@ function drawMap() {
     c.roundRect(x + g.x * s, y + g.y * s, g.width * s, g.height * s, 4);
     c.fill();
     c.stroke();
+    if (g.width * s < 14) continue;
+    for (const block of g.blocks ?? []) {
+      for (const frame of block.frames) {
+        const well = frame.well;
+        c.fillStyle =
+          selected === block.asset && (!selectedForm || selectedForm === frame.id)
+            ? palette.iris
+            : palette['text-tertiary'];
+        c.fillRect(
+          x + (g.x + block.x + well.x) * s,
+          y + (g.y + block.y + well.y) * s,
+          Math.max(1, well.w * s),
+          Math.max(1, well.h * s),
+        );
+      }
+    }
   }
-  c.strokeStyle = palette.accent;
-  c.lineWidth = 1;
   const area = cameraArea();
-  c.strokeRect(
-    x + ((area.x - view.x) / view.scale) * s,
-    y + ((area.y - view.y) / view.scale) * s,
-    Math.max(6, (area.width / view.scale) * s),
-    Math.max(6, (area.height / view.scale) * s),
-  );
+  const left = x + ((area.x - view.x) / view.scale) * s;
+  const top = y + ((area.y - view.y) / view.scale) * s;
+  const right = Math.min(196, left + Math.max(6, (area.width / view.scale) * s));
+  const bottom = Math.min(128, top + Math.max(6, (area.height / view.scale) * s));
+  if (right <= Math.max(4, left) || bottom <= Math.max(4, top)) return;
+  c.strokeStyle = c.fillStyle = palette.iris;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.roundRect(Math.max(4, left), Math.max(4, top), right - Math.max(4, left), bottom - Math.max(4, top), 3);
+  c.globalAlpha = 0.08;
+  c.fill();
+  c.globalAlpha = 1;
+  c.stroke();
 }
 
 function applyTheme() {
@@ -1630,6 +1741,7 @@ function applyTheme() {
       'text-secondary',
       'text-tertiary',
       'accent',
+      'iris',
       'border',
       'dot',
       'font-ui',
@@ -1650,6 +1762,7 @@ function applyTheme() {
     for (const rule of rules ?? []) {
       if (rule.selectorText === ':root' && rule.style.getPropertyValue('--canvas')) {
         backgroundColors.light = rule.style.getPropertyValue('--canvas').trim();
+        $('#more-menu').style.setProperty('--sample-paper', rule.style.getPropertyValue('--surface').trim());
       }
       if (rule.selectorText === ':root[data-theme="dark"]' && rule.style.getPropertyValue('--canvas')) {
         backgroundColors.dark = rule.style.getPropertyValue('--canvas').trim();
@@ -1657,6 +1770,9 @@ function applyTheme() {
     }
   }
   backgroundColors.neutral = `color-mix(in srgb, ${backgroundColors.light} 50%, ${backgroundColors.dark})`;
+  for (const [key, color] of Object.entries(backgroundColors)) {
+    $('#more-menu').style.setProperty('--sample-' + key, color);
+  }
   updateChoices();
   requestDraw();
 }
@@ -1713,7 +1829,7 @@ viewport.addEventListener('pointerdown', e => {
   viewport.setPointerCapture(e.pointerId);
 });
 viewport.addEventListener('pointermove', e => {
-  const old = pointers.get(e.pointerId);
+  let old = pointers.get(e.pointerId);
   if (!old) {
     if (commentUI.active()) {
       hoveredElement = hoveredPlay = null;
@@ -1734,12 +1850,16 @@ viewport.addEventListener('pointermove', e => {
     updateOutlines();
     return;
   }
+  if (!gesture.moved) {
+    if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) <= 4) return;
+    gesture.moved = true;
+    old = gesture;
+  }
   hoveredElement = hoveredPlay = null;
   commentUI.hover();
   updateOutlines();
   const before = [...pointers.values()];
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) > 4) gesture.moved = true;
   if (pointers.size === 1)
     commit({
       ...view,
@@ -1929,11 +2049,17 @@ document.addEventListener('keydown', e => {
     e.ctrlKey ||
     e.altKey ||
     (tokenManifest && tokenList) ||
-    e.target.matches('input,textarea,select,[contenteditable]') ||
+    (e.target === zoomSlider
+      ? e.key.startsWith('Arrow')
+      : e.target.matches('input,textarea,select,[contenteditable]')) ||
     document.querySelector('dialog[open], :popover-open')
   )
     return;
   if (frameFilter !== 'all') return;
+  if (e.key === '[' || e.key === ']') {
+    if (stepFrame(e.key === '[' ? -1 : 1)) e.preventDefault();
+    return;
+  }
   if (!tokenManifest && !e.repeat && e.key.toLowerCase() === 'p') {
     const item = currentItem(),
       part = item?.parts.find(p => p.id === selectedForm);
@@ -2001,8 +2127,9 @@ $('#inspect').onclick = () => {
   inspector = !inspector;
   if (inspector) commentUI?.closePanel?.();
   updateChrome();
-  requestDraw(true, false);
+  adjustFittedView();
 };
+$('#selection-details').onclick = () => $('#inspect').click();
 $('#copy-path').onclick = () =>
   navigator.clipboard.writeText($('#source-path').textContent).then(
     () => flashCopied($('#copy-path')),
@@ -2019,7 +2146,7 @@ $('#fullscreen').onclick = () => {
   p.catch(e => error(e.message));
 };
 document.addEventListener('fullscreenchange', () => {
-  $('#fullscreen').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+  $('#fullscreen-label').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
 $('#fit-current').onclick = () =>
   frame(selectedBox() || currentItem() || (active !== null ? groups[active] : world), currentItem() ? 24 : 0);
@@ -2033,11 +2160,13 @@ function scrubMinimap(e) {
   const map = $('#minimap');
   const { scale: s, x, y } = mapGeometry(),
     r = map.getBoundingClientRect(),
+    pointX = ((e.clientX - r.left) * map.width) / (r.width * dpr),
+    pointY = ((e.clientY - r.top) * map.height) / (r.height * dpr),
     area = cameraArea();
   commit({
     ...view,
-    x: area.x + area.width / 2 - ((e.clientX - r.left - x) / s) * view.scale,
-    y: area.y + area.height / 2 - ((e.clientY - r.top - y) / s) * view.scale,
+    x: area.x + area.width / 2 - ((pointX - x) / s) * view.scale,
+    y: area.y + area.height / 2 - ((pointY - y) / s) * view.scale,
   });
 }
 $('#minimap').addEventListener('pointerdown', e => {
@@ -2108,7 +2237,10 @@ $('#search').oninput = () => {
     searchReturn ??= {
       scope: initializedScope,
       view: { ...view },
+      fit: fittedView?.view === view ? fittedView : null,
       sidebar,
+      inspector,
+      commentsOpen: !$('#comments-panel').hidden,
       active,
       selected,
       selectedId,
@@ -2116,7 +2248,7 @@ $('#search').oninput = () => {
       selectedElement,
       inspection,
     };
-    toggleSidebar(true);
+    if (!sidebar) toggleSidebar(true);
   } else if (searchReturn) {
     toggleSidebar(searchReturn.sidebar);
     searchReturn = null;
@@ -2178,13 +2310,14 @@ function resizeViewport() {
   height = viewport.clientHeight;
   dpr = devicePixelRatio;
 
-  if (oldW)
+  if (oldW && fittedView?.view !== view)
     view = {
       ...view,
       x: view.x + (width - oldW) / 2,
       y: view.y + (height - oldH) / 2,
     };
   updateChrome();
+  if (fittedView?.view === view) adjustFittedView();
   requestDraw();
 }
 new ResizeObserver(resizeViewport).observe(viewport);
@@ -2218,8 +2351,7 @@ function applyTokenManifest(data) {
       const query = new URLSearchParams(location.search);
       const section = data.fixture?.section ?? (query.has('pattern') ? 'motion' : query.get('section'));
       const box = section === 'motion' && boardLayer.tokenSection(section);
-      if (box)
-        commit(fitView({ ...box, height: Math.min(box.height, 650) }, fitArea(width, height, sidebar, false), 24));
+      if (box) commit(fitView({ ...box, height: Math.min(box.height, 650) }, cameraArea(), 24));
       else frame(world);
     }
     firstMeasurement = false;
@@ -2288,7 +2420,7 @@ async function applyManifest(data, force = false) {
     $('#app-directory').title = data.directory;
     document.title = `${data.label} — Agent Design Gallery`;
     updateChrome();
-    renderScopeTabs(data);
+    renderScopeTabs(data, changeScope);
     if (frameFilter !== 'recent' || !openRecentHistory(data)) renderFrameView();
     requestDraw();
     return;
@@ -2394,7 +2526,7 @@ async function applyManifest(data, force = false) {
     }
     layout(manifest, false, { provisional: true, placed });
     if (streaming && !streamMoved) {
-      view = entry?.view ?? data.view ?? fitWorld(cameraArea(), data);
+      view = entry?.view ?? (data.view?.fit === 'all' ? null : data.view) ?? fitWorld(cameraArea(), data);
       streamView = view;
     }
     requestDraw();
@@ -2506,7 +2638,7 @@ async function applyManifest(data, force = false) {
     )
       view = previous.view;
     else if (!streamMoved) {
-      if (data.view) view = data.view;
+      if (data.view && data.view.fit !== 'all') view = data.view;
       else frame(world);
     }
   } else if (groupTitle) {
@@ -2576,7 +2708,7 @@ function updateChoices() {
       : button.dataset.background === backgroundChoice;
     button.setAttribute('aria-pressed', String(selected));
     button.querySelector('svg')?.remove();
-    if (selected) button.insertAdjacentHTML('afterbegin', icon('check', 14));
+    if (selected && button.dataset.background) button.insertAdjacentHTML('beforeend', icon('check', 14));
   }
 }
 for (const button of $('#backgrounds').children)
@@ -2922,15 +3054,20 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (searchReturn) {
+    e.preventDefault();
     const old = searchReturn;
     searchReturn = null;
     $('#search').value = '';
-    toggleSidebar(old.sidebar);
     if (old.scope === initializedScope) {
-      ({ active, selected, selectedId, selectedForm, selectedElement = null, inspection } = old);
+      ({ active, selected, selectedId, selectedForm, selectedElement = null, inspection, sidebar, inspector } = old);
+      if (old.commentsOpen) {
+        if ($('#comments-panel').hidden) $('#comments-toggle').click();
+      } else commentUI.closePanel();
       selection();
-      commit(old.view);
+      if (old.fit) frame(old.fit.box, old.fit.padding);
+      else commit(old.view);
     } else {
+      toggleSidebar(old.sidebar);
       renderNav();
     }
   } else if ($('#search').value) {

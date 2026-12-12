@@ -1,6 +1,6 @@
 # Agent Design Gallery
 
-Build, check and browse TSX design frames and real application scenes in a local viewer or resident multi-project hub. Review changes against Git and pin comments to frames or scenes.
+Review a product change with your coding agent in one link. Try a working prototype, compare the selected design with the actual UI and share the exact state that needs attention. Use the Hub to resume recent work and the viewer to explore real application scenes or TSX frames.
 
 ```sh
 npm install -g @whzxc/agent-design-gallery
@@ -11,12 +11,31 @@ Requires Node.js 22 or newer. Installation starts without a build step. TSX buil
 
 `adg` opens a loopback server in your default browser. Use `--no-open` to print its URL, `--port 5200` to select a port, or omit the directory to use the current project. Stop the server with Ctrl+C.
 
+## Try a design
+
+With a running Hub (`adg serve`), run this in a folder containing a trusted, self-contained HTML prototype. Nothing needs to be added to the product repository.
+
+```sh
+adg review --prototype=demo.html --local
+```
+
+Open the printed link. Add another `--prototype=alternative.html` to switch between working options without losing in-progress input. The link inside a prototype opens that option from its initial state. Return to the review to copy a clean PNG or comment using your browser's annotation tool. The reviewer controls the choice.
+
+For a registered project, omit `--local` to include the review on its Hub. A fresh agent can recover the exact report from a link or find it in recent work.
+
+```sh
+adg review --recent --json
+adg review --read="$link" --out-dir=./evidence --json
+```
+
+When a direction has been chosen, keep the selected version and inspect the real flow. [Task reviews](docs/agent-interface.md#task-review) can put the original, the selected design and the implementation together with connected states, open issues and gaps. A small change may only need a focused scene or frame review.
+
 ## Agent skills
 
 ADG ships agent-first skills for Codex, Claude Code, Antigravity, Cursor and other coding agents:
 
 - `adg-setup` ([skills/adg-setup/SKILL.md](skills/adg-setup/SKILL.md)): install ADG, initialize a greenfield or existing UI codebase without `design/`, split UI into ADG layers, audit/govern an existing library, and adopt motion coverage.
-- `adg-design` ([skills/adg-design/SKILL.md](skills/adg-design/SKILL.md)): design targeted UI changes and proposals, iterate on board comments, apply approved designs to real code, and keep `design/` and `implementation.json` synchronized during everyday edits.
+- `adg-design` ([skills/adg-design/SKILL.md](skills/adg-design/SKILL.md)): explore directions, hand off one review, recover the selected version, verify product behavior and maintain project-owned sources.
 
 To have a local agent onboard a repository before installing skills:
 
@@ -59,13 +78,15 @@ The stored key prefix changes to `adg_`; update browser access with the new key 
 
 Drag or scroll to pan. Pinch, or hold Control/Command while scrolling, to zoom around the pointer. Click a frame to select its variant; double-click or press Enter to focus it. Hover an exported component inside a frame to outline its root, then click to inspect its source and export. Arrow keys pan; +/− zoom; 0 fits all; 1 sets the canvas to 100% around the usable canvas center. Escape clears the selection (or closes the current search, dialog or menu). Back returns to the previous selection and camera.
 
-The left toolbar holds Contents, the project picker, scope tabs, and search. **Tokens** appears first when the project provides a token file. A clean project URL opens the first nonempty design layer, normally **Components**. Use the tabs to switch layers or choose **All designs**. Contents starts closed and opens over the canvas. Asset search opens Contents with matches from the current scope and offers **Search All designs** when a scoped search has no matches. Click a group or asset name to focus it, or use its trailing **Render only** action to open it independently; an isolated-scope pill in the top bar exits back to the layer in one click. An isolated asset lists its frames in Contents. Search and Fit all work within the current scope. Back restores the previous scope, selection and camera.
+The top toolbar groups the project picker and Contents, scope tabs, then search and review tools. Use the lower zoom slider for precise adjustments and `[` or `]` for adjacent frames of the selected source. **Tokens** appears first when the project provides a token file. A clean project URL opens the first nonempty design layer, normally **Components**. Use the tabs to switch layers or choose **All designs**. Contents starts closed and opens over the canvas. Asset search opens Contents with matches from the current scope and offers **Search All designs** when a scoped search has no matches. Click a group or asset name to focus it, or use its trailing **Render only** action to open it independently; an isolated-scope pill in the top bar exits back to the layer in one click. An isolated asset lists its frames in Contents. Search and Fit all work within the current scope. Back restores the previous scope, selection and camera.
 
 Path links locate a selection within its design hierarchy. Query links open an independent layer, group, source, or frame. Copy the viewer URL to share its current view, or use `adg link` to generate either form for a specific target.
 
 ## Share a design update
 
-For an open design question or a focused acceptance pass, collect the relevant screens, recordings and self-contained prototypes in [one task review](docs/agent-interface.md#task-review). Use `adg review --task=task.json --json` and open `data.localUrl`. Keep the chosen report and its SHA-256 to compare with a real implementation later. A scene provider can record the interaction itself with `adg scene render <id> --record --json`.
+Use `adg review --task=task.json --json` for a focused acceptance pass and open `data.localUrl`. Use the directory to jump to a finding. Drag the divider on matching screenshots or press Z to inspect a detail across views. Press F for focus mode and ? for more keys. Copy the displayed comparison from the toolbar, or use the individual PNG controls for original screenshots. Hold Option or Alt when copying the current view to download it.
+
+To share a review of changes in Git, choose a comparison below.
 
 ```sh
 adg review --base=<rev> --json
@@ -90,7 +111,7 @@ The bottom zoom bar holds Back, zoom out, the zoom menu, zoom in, Fit, and Minim
 
 ## Sources and layout
 
-Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX also owns proposals, new directions, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+Each shipped UI area has exactly one long-term design source of truth: TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
 
 Register scenes in [`sceneProvider`](docs/design-toolkit.md#scenes). Each scene appears as `scenes/<id>.scene` in the Scenes tab and can also be classified under Components, Modules or Surfaces. The viewer captures the real UI on demand through an isolated worker.
 

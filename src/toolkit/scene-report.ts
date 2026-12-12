@@ -1,21 +1,10 @@
 import type { SceneComparison, SceneReportData, SceneSide, SceneSize, SceneStatus } from './scene-review.ts';
 import type { ReviewControls, ZoomView } from './review-controls.ts';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { reportMark, reportStyles } from './report-styles.ts';
 import { previewURL } from '../link.ts';
 import { scenePath } from './scene-provider.ts';
-import {
-  cardActionStyles,
-  controlStyles,
-  escape,
-  exportStatus,
-  icons,
-  pngButtons,
-  reviewScript,
-  themeButton,
-  zoomDialog,
-} from './review-controls.ts';
-import { parseTokens } from './tokens.ts';
+import { escape, exportStatus, icons, pngButtons, reviewScript, themeButton, zoomDialog } from './review-controls.ts';
 
 const labels = {
   added: 'Added',
@@ -36,27 +25,40 @@ const captureSize = (row: SceneComparison, side: SceneSide) =>
         height: Math.max(row.beforeSize!.height, row.afterSize!.height),
       }
     : row[`${side}Size`]!;
-const revision = (value: { rev?: string; kind?: string; sha?: string | null } | null) =>
-  value
-    ? escape(value.rev ?? value.kind) + (value.sha ? ' · ' + escape(value.sha.slice(0, 12)) : '')
-    : 'Selection review';
+const revision = (value: NonNullable<SceneReportData['base']> | SceneReportData['current']) =>
+  `<code title="${escape(value.sha ?? value.rev)}">${escape(value.rev ?? 'Working tree')}${value.sha && value.rev !== value.sha ? ' · ' + escape(value.sha.slice(0, 12)) : ''}</code>`;
 
-function rowHtml(row: SceneComparison, images: ReadonlyMap<string, string | null>, visible: boolean) {
+function category({ before, after }: SceneComparison['classification']) {
+  const name = (item: typeof before) => (item ? escape(item.layer) + ' / ' + escape(item.board) : '');
+  const old = name(before);
+  const current = name(after);
+  return old && current && old !== current ? old + ' → ' + current : current || old;
+}
+
+function rowHtml(row: SceneComparison, images: ReadonlyMap<string, string | null>, visible: boolean, first: boolean) {
   const sides = (Object.keys(sideNames) as SceneSide[]).filter(side => row.images[side]);
+  const multiple = sides.length > 1;
+  const sizes =
+    row.beforeSize && row.afterSize && viewport(row.beforeSize) !== viewport(row.afterSize)
+      ? viewport(row.beforeSize) + ' → ' + viewport(row.afterSize)
+      : viewport(row.afterSize ?? row.beforeSize);
   const figures = sides
     .map(side => {
       const { width, height } = captureSize(row, side);
-      return `<figure data-side="${side}"><figcaption>${sideNames[side]}</figcaption>
+      return `<figure data-side="${side}">${multiple ? `<figcaption>${sideNames[side]}<div class="pane-actions">${pngButtons()}</div></figcaption>` : ''}
     <div class="stage">
-      <img src="${escape(images.get(row.images[side]!))}" alt="${sideNames[side]}" width="${width}" height="${height}" loading="lazy">
-      <button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${sideNames[side]}">${icons.expand}</button>
-      <div class="pane-actions">${pngButtons()}</div>
+      <img src="${escape(images.get(row.images[side]!))}" alt="${escape(row.title)} · ${sideNames[side]}" width="${width}" height="${height}" loading="${visible && first ? 'eager' : 'lazy'}">
+      <button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${sideNames[side]} · ${escape(row.title)}"></button>
     </div></figure>`;
     })
     .join('');
   return `<div class="scene-capture" data-capture-theme="${row.theme}" ${visible ? '' : 'hidden'}>
-    <p>${labels[row.status!]} · Before ${viewport(row.beforeSize)} → After ${viewport(row.afterSize)}
-      ${row.pixels ? ' · Pixels changed ' + row.pixels.differentPixels + ' / ' + row.pixels.areaPixels : ''}</p>
+    <div class="capture-meta">
+      <span class="classification">${category(row.classification)}</span>
+      <span data-status="${row.status}">${labels[row.status!]}</span>
+      ${row.beforeSize || row.afterSize ? `<span>${sizes}</span>` : ''}
+      ${row.pixels ? `<span>${row.pixels.differentPixels.toLocaleString('en-US')} / ${row.pixels.areaPixels.toLocaleString('en-US')} px changed</span>` : ''}
+    </div>
     ${figures ? `<div class="images" style="--panes:${sides.length}">${figures}</div>` : '<p>No capture available</p>'}
     ${row.reason ? `<p>${escape(row.reason)}</p>` : ''}</div>`;
 }
@@ -66,9 +68,6 @@ export async function sceneReport(
   images: ReadonlyMap<string, string | null>,
   viewer: string | null,
 ) {
-  const tokens = await readFile(new URL('../../public/tokens.css', import.meta.url), 'utf8');
-  const { light, dark } = parseTokens(tokens);
-  const wells = `:root{--light-well:${light.get('--review-well')};--dark-well:${dark.get('--review-well')}}`;
   const initialTheme = data.themes[0];
   const script = reviewScript(mountScenes);
   const hash = createHash('sha256').update(script).digest('base64');
@@ -78,7 +77,7 @@ export async function sceneReport(
     captures.get(row.id)!.push(row);
   }
   const rows = data.scenes
-    .map(({ id, title, classification, status }) => {
+    .map(({ id, title, status }, index) => {
       const views = captures.get(id);
       if (!views?.length) return '';
       const url =
@@ -94,40 +93,55 @@ export async function sceneReport(
       const hasImage = views.some(row => Object.values(row.images).some(Boolean));
       return `<article class="scene-card" data-scene="${escape(id)}">
       <header class="card-head">
-        <h2 data-scene-title>${heading} <small>${escape(id)}</small></h2>
+        <h2 data-scene-title>${heading}${title === id ? '' : ` <small>${escape(id)}</small>`}</h2>
         <div class="card-actions">
           ${views.length > 1 ? themeButton(initialTheme) : ''}
           ${hasImage ? pngButtons() + `<button type="button" class="enlarge" data-enlarge="compare" aria-label="Enlarge scene">${icons.expand}</button>` : ''}
         </div>
       </header>
-      <p class="classification">Category: ${escape(classification?.before?.layer ?? 'None')} / ${escape(classification?.before?.board ?? '')} → ${escape(classification?.after?.layer ?? 'None')} / ${escape(classification?.after?.board ?? '')}</p>
-      ${views.map(row => rowHtml(row, images, row.theme === initialTheme)).join('')}
+      ${views.map(row => rowHtml(row, images, row.theme === initialTheme, index === 0)).join('')}
     </article>`;
     })
     .join('');
   return `<!doctype html><html lang="en" data-theme="${initialTheme}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-    <title>Scene review · ${escape(data.projectName)}</title><style>${tokens}${wells}${controlStyles}${cardActionStyles}${styles}</style></head>
-    <body><main><header class="masthead"><div class="masthead-title"><h1>Scene review · ${escape(data.projectName)}</h1>
-    ${
-      data.themes.length > 1
-        ? `<div class="theme-choices" role="group" aria-label="Review theme">${data.themes
-            .map(
-              (theme: string) =>
-                `<button type="button" class="review-choice" data-theme-choice="${theme}" aria-pressed="${theme === initialTheme}">${theme === 'light' ? 'Light' : 'Dark'}</button>`,
-            )
-            .join('')}</div>`
-        : ''
-    }
-    </div><p>${data.complete ? 'Review complete' : 'Review incomplete'} · ${escape(data.generatedAt)}</p>
-    <p>Base: ${revision(data.base)}<br>Current: ${revision(data.current)}</p>
-    <p>${Object.entries(data.counts)
-      .filter(([, count]) => count)
-      .map(([status, count]) => labels[status as SceneStatus] + ' ' + count)
-      .join(' · ')}</p></header>
-    ${rows || '<p>No scenes to display.</p>'}
-    ${data.failures.length ? `<section><h2>Errors</h2><pre>${escape(JSON.stringify(data.failures, null, 2))}</pre></section>` : ''}
+    <title>Scene review · ${escape(data.projectName)}</title><style>${reportStyles}${styles}</style></head>
+    <body><header class="masthead"><div class="shell masthead-inner">
+      <div class="identity">${reportMark}<h1 title="${escape(data.projectName)}">${escape(data.projectName)}</h1><span>Scene review</span></div>
+      <div class="revisions" aria-label="Compared revisions">${data.base ? revision(data.base) + '<span class="revision-arrow" aria-hidden="true">→</span>' : ''}${revision(data.current)}</div>
+      ${
+        data.themes.length > 1
+          ? `<div class="theme-choices review-segmented" role="group" aria-label="Review theme">${data.themes
+              .map(
+                theme =>
+                  `<button type="button" class="review-choice" data-theme-choice="${theme}" aria-pressed="${theme === initialTheme}">${theme === 'light' ? icons.sun + 'Light' : icons.moon + 'Dark'}</button>`,
+              )
+              .join('')}</div>`
+          : `<span class="single-theme">${initialTheme === 'light' ? icons.sun + 'Light' : icons.moon + 'Dark'}</span>`
+      }
+    </div></header>
+    <main class="shell layout">
+      <div class="scene-summary">
+        <h2>${data.scenes.length} ${data.scenes.length === 1 ? 'scene' : 'scenes'}</h2>
+        ${Object.entries(data.counts)
+          .filter(([status, count]) => count && status !== 'selected')
+          .map(
+            ([status, count]) =>
+              `<span data-status="${escape(status)}">${labels[status as SceneStatus]} ${count}</span>`,
+          )
+          .join('')}
+        <span class="completion" data-complete="${data.complete}">${data.complete ? 'Review complete' : 'Review incomplete'}</span>
+        <time datetime="${escape(data.generatedAt)}" title="${escape(data.generatedAt)}">${escape(data.generatedAt.slice(0, 16).replace('T', ' '))} UTC</time>
+      </div>
+      ${rows || '<p>No scenes to display.</p>'}
+      ${
+        data.failures.length
+          ? `<section class="failures" role="alert"><h2>Errors</h2>
+        ${data.failures.map(({ id, theme, side, stage, error }) => `<p><strong>${escape([id, theme, side, stage].filter(Boolean).join(' · '))}</strong> ${escape(error.message)}</p>`).join('')}
+        <details><summary>Technical details</summary><pre>${escape(JSON.stringify(data.failures, null, 2))}</pre></details></section>`
+          : ''
+      }
     </main>${zoomDialog(initialTheme, data.themes.length > 1)}${exportStatus}<script>${script}</script></body></html>`;
 }
 
@@ -235,33 +249,39 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
 }
 
 const styles = `
-  :root{--top:var(--surface);--panel:var(--surface);--ink:var(--text);--line:var(--border);--muted:var(--text-secondary);
-    --nav-tint:var(--surface-sunken);--well:var(--review-well);color-scheme:light}
-  :root[data-theme="dark"]{color-scheme:dark}
-  *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;padding:24px clamp(16px,3vw,42px) 56px;background:var(--canvas);color:var(--text);font:var(--text-body)/1.5 var(--font-ui)}
-  main{max-width:1440px;margin:auto;display:grid;gap:16px}
-  h1,h2,p,figure{margin:0}
-  h1{font-size:21px}
-  h2{font-size:var(--text-title)}
-  small,.classification,.scene-capture>p,.masthead>p{color:var(--text-secondary);font-size:var(--text-meta)}
-  a{color:inherit;text-decoration:none}
-  a:hover{color:var(--accent)}
-  a svg{vertical-align:-2px;margin-inline:4px}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-  .masthead{display:grid;gap:5px;margin-bottom:6px}
-  .masthead-title,.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .theme-choices{display:flex;gap:5px}
-  .scene-card{min-width:0;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-panel)}
-  .card-head{margin-bottom:6px}
-  .scene-capture{display:grid;gap:8px;margin-top:4px}
-  .images{display:grid;grid-template-columns:repeat(var(--panes),minmax(0,1fr));gap:10px}
-  figure{min-width:0}
-  figcaption{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:0 1px 6px;color:var(--muted);font-size:11px;font-weight:630}
-  .stage{position:relative;display:grid;place-items:center;min-height:48px;overflow:hidden;border-radius:7px;background:var(--well)}
-  .stage>img{display:block;max-width:100%;height:auto;max-height:480px;object-fit:contain}
-  .plane{width:var(--plane-width);height:var(--plane-height)}
-  .plane img{display:block;width:100%;height:100%;object-fit:contain;object-position:top left}
-  pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:var(--surface-sunken);font-family:var(--font-mono)}
-  @media(max-width:600px){.images{grid-template-columns:1fr}.masthead-title,.card-head{flex-wrap:wrap}}
+  main{gap:var(--report-gap)}
+  .scene-summary,.capture-meta,.single-theme,.completion{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+  .single-theme,.completion{gap:7px}
+  .scene-summary h2{font-size:21px;font-weight:640;line-height:1.35;color:var(--ink);letter-spacing:-.025em}
+  .completion{margin-left:auto}
+  .completion::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--positive)}
+  [data-status="added"]{color:var(--positive)}
+  [data-status="changed"],[data-status="viewport-changed"]{color:var(--warning)}
+  [data-status="failed"],[data-status="not-comparable"],[data-status="removed"],[data-complete="false"]{color:var(--danger)}
+  [data-complete="false"]::before{background:currentColor}
+  .card-head{padding-bottom:0}
+  [data-scene-title]{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+  [data-scene-title] a{display:inline-flex;align-items:center;min-width:0;max-width:100%}
+  [data-scene-title] svg{flex:none}
+  [data-scene-title] small{font:11px/1.4 var(--font-mono);color:var(--muted);letter-spacing:normal}
+  .scene-capture>p,.capture-meta{padding:0 calc(var(--card-gutter) + 2px) var(--card-gutter);font-variant-numeric:tabular-nums}
+  .classification{margin-right:auto}
+  .classification:empty{display:none}
+  .scene-capture>p{color:var(--muted)}
+  .scene-capture figure{display:flex;flex-direction:column}
+  .stage{min-height:48px;flex:1;padding:10px}
+  .stage>img{display:block;max-width:100%;height:auto;max-height:clamp(360px,69dvh,850px);object-fit:contain}
+  .failures p{margin-bottom:5px}
+  .failures p strong{margin-right:6px}
+  .failures summary{cursor:pointer;color:var(--muted);font-size:12px;width:fit-content;margin-top:9px}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-family:var(--font-mono)}
+  @media(max-width:680px){
+    .theme-choices svg{display:none}
+    .completion{margin-left:0}
+    .scene-summary time,.classification{flex-basis:100%}
+    .card-head{padding-block:12px 6px}
+    .card-head h2{font-size:14px}
+    .card-head h2 a svg{width:13px;height:13px}
+    .stage{padding:5px}
+  }
 `;

@@ -1,9 +1,22 @@
 import { readFile, realpath, rename, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { CliError } from '../cli-output.ts';
 import { defaultStateDirectory, registeredProject } from './registry.ts';
 
 const hubFile = (stateDirectory: string) => path.join(stateDirectory, 'hub.json');
+
+export function localReviewDirectory(root: string, stateDirectory = defaultStateDirectory) {
+  const folder = createHash('sha256').update(path.resolve(root)).digest('hex').slice(0, 20);
+  return path.join(stateDirectory, 'local-reviews', folder);
+}
+
+export async function localReviewBase(root: string, stateDirectory = defaultStateDirectory) {
+  const hub = await liveHub(stateDirectory);
+  if (!hub) return null;
+  return new URL('/local-review/' + path.basename(localReviewDirectory(root, stateDirectory)) + '/', hub.localOrigin)
+    .href;
+}
 
 export function hubPublicOrigin(value: string | URL | undefined, setting = 'ADG_PUBLIC_ORIGIN') {
   if (value === undefined) return null;
@@ -32,7 +45,7 @@ export async function publishHubAddress(
   await rename(temporary, file);
 }
 
-async function liveHub(stateDirectory: string) {
+export async function hubAddress(stateDirectory = defaultStateDirectory) {
   let hub;
   try {
     hub = JSON.parse(await readFile(hubFile(stateDirectory), 'utf8'));
@@ -43,13 +56,20 @@ async function liveHub(stateDirectory: string) {
   if (!hub || !Number.isInteger(hub.port) || hub.port < 1 || hub.port > 65535 || typeof hub.id !== 'string')
     return null;
   const localOrigin = `http://127.0.0.1:${hub.port}`;
+  return { id: hub.id as string, localOrigin, publicOrigin: (hub.publicOrigin ?? localOrigin) as string };
+}
+
+async function liveHub(stateDirectory: string) {
+  const hub = await hubAddress(stateDirectory);
+  if (!hub) return null;
+  const { localOrigin } = hub;
   try {
     const response = await fetch(localOrigin + '/api/health', { signal: AbortSignal.timeout(750), redirect: 'error' });
     if (!response.ok || (await response.json()).id !== hub.id) return null;
   } catch {
     return null;
   }
-  return { localOrigin, publicOrigin: hub.publicOrigin ?? localOrigin };
+  return hub;
 }
 
 function projectLocation(slug: string, hub: { localOrigin: string; publicOrigin: string }) {
@@ -110,14 +130,20 @@ async function sceneReviewDirectoryIsLocal(output: string) {
 export async function hubReviewLocation(
   config: { root: string; output: string },
   filePath: string,
-  { stateDirectory = defaultStateDirectory, scenes = false } = {},
+  { stateDirectory = defaultStateDirectory, scenes = false, local = false } = {},
 ) {
   const unavailable = (code: string, message: string, argv: string[], viewer: string | null = null) => {
     const detail = { code, message, next: [{ argv, reason: message }] };
     return { viewer, data: { localUrlUnavailable: detail }, warnings: [detail] };
   };
+  const offline = () => unavailable('HUB_NOT_RUNNING', 'No running ADG Hub was found.', ['adg', 'serve']);
+  if (local) {
+    const base = await localReviewBase(config.root, stateDirectory);
+    if (!base) return offline();
+    return { viewer: null, data: { localUrl: new URL(path.basename(filePath), base).href }, warnings: [] };
+  }
   const hub = await liveHub(stateDirectory);
-  if (!hub) return unavailable('HUB_NOT_RUNNING', 'No running ADG Hub was found.', ['adg', 'serve']);
+  if (!hub) return offline();
   const project = await registeredProject(config.root, stateDirectory);
   if (!project?.slug)
     return unavailable('PROJECT_NOT_REGISTERED', 'The project is not registered with the ADG Hub.', [

@@ -1,6 +1,7 @@
 import type { ProjectConfig } from './config.ts';
 import type { ChildProcess } from 'node:child_process';
 import type { Theme } from './theme.ts';
+import type { TaskCapture } from './scene-timing.ts';
 import type { NormalizedSceneProvider, Scene, SceneProvider } from './scene-provider.ts';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, readdir, readlink, realpath, rm, stat } from 'node:fs/promises';
@@ -27,7 +28,7 @@ interface RevisionOptions {
 }
 interface WorkerResults {
   init: Scene[];
-  capture: string;
+  capture: string | { png: string; capture: TaskCapture };
   close: void;
 }
 interface WorkerFields {
@@ -114,14 +115,11 @@ export async function managedSceneCapture(provider: NormalizedSceneProvider, tim
     void capture.close().catch(error => failures.push(error));
   };
   signal?.addEventListener('abort', abort, { once: true });
+  const render = (scene: Scene, theme: Theme, recording?: string) =>
+    sceneDeadline(() => capture.render(wrapped, scene, theme, recording), timeout, 'Capture scene ' + scene.id, signal);
   return {
-    capture: (scene: Scene, theme: Theme, recording?: string) =>
-      sceneDeadline(
-        () => capture.capture(wrapped, scene, theme, recording),
-        timeout,
-        'Capture scene ' + scene.id,
-        signal,
-      ),
+    capture: async (...args: Parameters<typeof render>) => (await render(...args)).png,
+    render,
     async close() {
       signal?.removeEventListener('abort', abort);
       try {
@@ -332,7 +330,13 @@ function revisionWorker(root: string, timeout: number, signal?: AbortSignal) {
   }
   // Cancellation reaches the command and all in-flight capture requests together.
   const close = () => (closing ??= shutdown());
-  return { request, close };
+  async function render(scene: Pick<Scene, 'id'>, theme: Theme, recording?: string) {
+    const response = await request('capture', { scene: scene.id, theme, recording });
+    return typeof response === 'string'
+      ? { png: Buffer.from(response, 'base64') }
+      : { png: Buffer.from(response.png, 'base64'), capture: response.capture };
+  }
+  return { request, close, render, capture: async (...args: Parameters<typeof render>) => (await render(...args)).png };
 }
 
 export async function openSceneRevision(
@@ -381,8 +385,7 @@ export async function openSceneRevision(
       sha,
       scenes,
       dependencies: 'isolated',
-      capture: async (scene: Pick<Scene, 'id'>, theme: Theme) =>
-        Buffer.from(await worker!.request('capture', { scene: scene.id, theme }), 'base64'),
+      capture: worker.capture,
       async close() {
         try {
           await worker!.close();
@@ -418,8 +421,8 @@ export async function openWorkingScene(
       throw new Error('The working scene catalogue changed. Reload the project configuration and retry.');
     return {
       scenes,
-      capture: async (scene: Pick<Scene, 'id'>, theme: Theme, recording?: string) =>
-        Buffer.from(await worker!.request('capture', { scene: scene.id, theme, recording }), 'base64'),
+      capture: worker.capture,
+      render: worker.render,
       close: () => worker.close(),
     };
   } catch (error) {

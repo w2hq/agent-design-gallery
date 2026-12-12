@@ -38,7 +38,7 @@ export function requireMigration(directory: string) {
   }
 }
 
-function discoverRoot(cwd = process.cwd()) {
+export function discoverRoot(cwd = process.cwd()) {
   let directory = path.resolve(cwd),
     packageRoot;
   while (true) {

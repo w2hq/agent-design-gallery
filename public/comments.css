@@ -399,3 +399,32 @@ button.icon-button:has(.adg-comment-count:not([hidden])) { width: auto; gap: 4px
 @media (max-width: 680px) {
   .adg-comments-layer:has(.adg-comment-thread, .adg-comment-composer) { z-index: 4; }
 }
+
+.gallery #comments-panel {
+  max-height:var(--panel-height);
+  padding:12px;
+  gap:10px;
+  border:0;
+  background:var(--glass);
+  box-shadow:var(--panel-edge),var(--shadow-float);
+  backdrop-filter:blur(20px) saturate(150%);
+}
+.gallery :is(.adg-comments-panel, .adg-comments-layer) {
+  --accent:var(--iris);
+  --border:var(--hairline);
+}
+.gallery .adg-comment-panel-header { padding-left:4px; }
+.gallery .adg-comment-filters button { min-height:28px; }
+.gallery .adg-comment-filters button[aria-pressed="true"] { color:var(--iris); box-shadow:var(--shadow-lift); }
+.gallery .adg-comment-count { background:var(--iris-soft); color:var(--iris); }
+.gallery .adg-comment-row { gap:6px; padding:9px 8px; }
+.gallery .adg-comment-number { color:var(--coral); font-weight:650; }
+.gallery .adg-comment-group { margin:6px 8px 2px; color:var(--text-secondary); }
+.gallery .adg-comment-message-meta { color:var(--text-secondary); }
+.gallery .adg-comment-card { padding:15px; }
+.gallery .adg-comment-card-header h2 { letter-spacing:-.01em; }
+.gallery .adg-comment-primary { font-weight:600; }
+.gallery #comment-tool[aria-pressed="true"] { background:var(--iris); color:var(--on-accent); }
+@media (max-width:719px) and (min-height:520px), (max-width:539px) {
+  .gallery #comments-panel { width:calc(100vw - 24px); }
+}

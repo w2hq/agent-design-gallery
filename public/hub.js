@@ -1,8 +1,17 @@
-import { dataFetch, isUnauthorized } from './auth.js';
+import { dataFetch, isUnauthorized, keyURL } from './auth.js';
 import { icon, hydrateIcons } from './icons.js';
 import { instanceCloseButton } from './instance-actions.js';
 
+const reviews = document.querySelector('#reviews');
+const reviewSection = document.querySelector('.review-section');
+const reviewToggle = document.querySelector('#reviews-toggle');
+const recentLimit = 3;
+const taskPath = /^\/p\/[\w-]+\/review\/task-([a-f0-9]{64})\.html$/;
+const reviewPhases = { proposal: 'Proposal', implementation: 'Implementation', comparison: 'Comparison' };
 const projects = document.querySelector('#projects');
+const projectSection = document.querySelector('.project-section');
+const projectCount = document.querySelector('#project-count');
+const instanceCount = document.querySelector('#instance-count');
 const instances = document.querySelector('#instances');
 const liveSection = document.querySelector('.live-section');
 const error = document.querySelector('#error');
@@ -20,6 +29,8 @@ const themeMeta = {
   dark: { icon: 'moon', label: 'Dark' },
 };
 
+let reviewData = [];
+let reviewRequest;
 let projectData = [];
 let instanceData = [];
 let rootData = [];
@@ -53,7 +64,9 @@ function applyTheme(nextPreference = readStoredTheme()) {
   }
   if (themeMenu) {
     for (const choice of themeMenu.querySelectorAll('[data-theme-choice]')) {
-      choice.setAttribute('aria-checked', String(choice.dataset.themeChoice === themePreference));
+      const selected = choice.dataset.themeChoice === themePreference;
+      choice.setAttribute('aria-checked', String(selected));
+      choice.tabIndex = selected ? 0 : -1;
     }
   }
 }
@@ -81,30 +94,37 @@ if (themeMenu && themeButton) {
     themeButton.focus({ preventScroll: true });
   });
   themeMenu.addEventListener('keydown', event => {
+    if (event.key === 'Tab') {
+      themeMenu.hidePopover();
+      themeButton.focus({ preventScroll: true });
+      return;
+    }
     const index = choices.indexOf(document.activeElement);
-    const next =
-      event.key === 'ArrowDown'
-        ? choices[index < 0 ? 0 : (index + 1) % choices.length]
-        : event.key === 'ArrowUp'
-          ? choices[index <= 0 ? choices.length - 1 : index - 1]
-          : event.key === 'Home'
-            ? choices[0]
-            : event.key === 'End'
-              ? choices.at(-1)
-              : null;
-    if (!next) return;
+    const direction = {
+      ArrowDown: index + 1,
+      ArrowRight: index + 1,
+      ArrowUp: index - 1,
+      ArrowLeft: index - 1,
+      Home: 0,
+      End: choices.length - 1,
+    }[event.key];
+    if (direction === undefined) return;
     event.preventDefault();
+    const next = choices.at(direction % choices.length);
+    for (const choice of choices) choice.tabIndex = choice === next ? 0 : -1;
     next.focus();
   });
   themeButton.addEventListener('keydown', event => {
-    if (!themeMenu.matches(':popover-open')) return;
-    if (event.key === 'ArrowDown' || event.key === 'Home') {
-      event.preventDefault();
-      choices[0]?.focus();
-    } else if (event.key === 'ArrowUp' || event.key === 'End') {
-      event.preventDefault();
-      choices.at(-1)?.focus();
-    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    if (!themeMenu.matches(':popover-open')) themeButton.click();
+    const next =
+      event.key === 'ArrowDown' || event.key === 'Home'
+        ? choices[0]
+        : event.key === 'ArrowUp' || event.key === 'End'
+          ? choices.at(-1)
+          : themeMenu.querySelector('[aria-checked="true"]');
+    next.focus();
   });
 }
 
@@ -126,8 +146,9 @@ function glyph(name, size = 16) {
   return node.firstElementChild;
 }
 function relativeTime(value) {
-  if (!value) return '—';
-  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 1000));
+  const date = new Date(value);
+  if (!value || !Number.isFinite(date.getTime())) return '—';
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
   if (seconds < 60) return 'just now';
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
   if (seconds < 86400) {
@@ -135,7 +156,12 @@ function relativeTime(value) {
     return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
   }
   const days = Math.floor(seconds / 86400);
-  return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  if (days < 7) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+  });
 }
 function proxyReason(reason) {
   if (reason === 'proxy-auth-unsupported') return 'Update ADG to proxy';
@@ -177,30 +203,122 @@ function destination(name, url, kind) {
   const node = element('div', 'hub-name');
   const title = element(url ? 'a' : 'span', 'hub-title', name);
   if (url) title.href = url;
-  node.append(glyph(kind), title);
+  if (kind) node.append(glyph(kind, 17));
+  node.append(title);
+  title.title = name;
   if (url) {
-    const arrow = glyph('arrow-up-right', 12);
+    const arrow = glyph('arrow-up-right', 14);
     arrow.classList.add('hub-external');
     node.append(arrow);
   }
   return node;
+}
+function projectTone(slug) {
+  const tones = [-40, 30, 108, 0, -105];
+  let index = 0;
+  for (const c of slug) index = (index * 31 + c.codePointAt(0)) % tones.length;
+  return String(tones[index]);
+}
+function projectFolder(name, slug) {
+  const folder = element('span', 'project-folder');
+  folder.setAttribute('aria-hidden', 'true');
+  folder.style.setProperty('--turn', projectTone(slug || name));
+  folder.append(element('span', '', Array.from(name.trim())[0]?.toUpperCase()));
+  return folder;
+}
+function reviewLink(review) {
+  const link = element('a', 'review-link');
+  link.href = new URL(keyURL(review.url)).searchParams.has('key') ? '/?review=' + review.url : review.url;
+  link.title = [review.title, review.summary].filter(Boolean).join(' — ');
+  const cover = element('span', 'review-cover');
+  cover.setAttribute('aria-hidden', 'true');
+  cover.style.setProperty('--turn', projectTone(review.slug || review.project));
+  if (/^data:image\/(png|jpe?g|webp|avif|gif);base64,/i.test(review.thumbnail)) {
+    const image = element('img');
+    image.alt = '';
+    image.addEventListener('error', () => cover.replaceChildren(projectFolder(review.project, review.slug)));
+    image.src = review.thumbnail;
+    cover.append(image);
+  } else {
+    cover.append(projectFolder(review.project, review.slug));
+  }
+  const body = element('span', 'review-body');
+  const byline = element('span', 'review-byline');
+  const time = element('time', '', relativeTime(review.updatedAt));
+  time.dateTime = time.title = review.updatedAt;
+  byline.append(element('span', '', review.project), time);
+  const detail = element('span', 'review-detail');
+  detail.append(
+    element('span', 'review-phase', reviewPhases[review.phase]),
+    element('span', '', `${review.items} ${review.items === 1 ? 'item' : 'items'}`),
+  );
+  if (review.attention > 0) {
+    const attention = element('span', 'review-attention', String(review.attention));
+    attention.prepend(glyph('circle-alert', 13));
+    attention.title = `${review.attention} ${review.attention === 1 ? 'item needs' : 'items need'} attention`;
+    attention.setAttribute('role', 'img');
+    attention.setAttribute('aria-label', attention.title);
+    detail.append(attention);
+  }
+  body.append(byline, element('strong', '', review.title), detail);
+  link.append(cover, body);
+  return link;
+}
+function renderReviews(query) {
+  const matches = reviewData.filter(review =>
+    matchesQuery([review.title, review.project, review.slug, review.summary, review.phase], query),
+  );
+  const expanded = reviewToggle.getAttribute('aria-expanded') === 'true';
+  reviewSection.hidden = matches.length === 0;
+  reviewToggle.hidden = Boolean(query) || matches.length <= recentLimit;
+  reviewToggle.firstElementChild.textContent = expanded ? 'Show less' : `Show all ${matches.length}`;
+  const visible = expanded || query ? matches : matches.slice(0, recentLimit);
+  reviews.replaceChildren(...visible.map(reviewLink));
+}
+async function refreshReviews() {
+  reviewRequest?.abort();
+  const request = new AbortController();
+  reviewRequest = request;
+  let rows;
+  try {
+    const response = await dataFetch('/api/reviews', { signal: request.signal });
+    if (response.ok) rows = await response.json();
+  } catch {
+    rows = [];
+  }
+  if (request.signal.aborted || isUnauthorized()) return;
+  reviewData = Array.isArray(rows)
+    ? rows.filter(row => {
+        return (
+          typeof row?.url === 'string' &&
+          taskPath.test(row.url) &&
+          typeof row.title === 'string' &&
+          typeof row.project === 'string' &&
+          typeof row.slug === 'string' &&
+          Object.hasOwn(reviewPhases, row.phase)
+        );
+      })
+    : [];
+  updateSearch();
+  renderReviews(searchInput.value.trim().toLowerCase());
+  updateSectionVisibility();
 }
 function projectRow(project) {
   const incompatible = project.compatibility?.compatible === false;
   const row = element('div', 'project-row');
   const columns = element('div', 'project-columns');
   const identity = element('div', 'project-identity');
-  const name = destination(project.name, incompatible || project.error ? null : project.url, 'folder');
+  const name = destination(project.name, incompatible || project.error ? null : project.url);
   name.append(change(project, true));
   const path = project.design || project.path;
   const pathNode = element('div', 'hub-path', path);
   pathNode.title = path;
-  identity.append(name, pathNode);
+  identity.append(projectFolder(project.name, project.slug), name, pathNode);
   columns.append(
     identity,
-    change(project),
     git(project.branch, project.head),
     element('div', 'hub-counts', formatCounts(project)),
+    change(project),
   );
   row.append(columns);
   if (incompatible || project.error) {
@@ -234,6 +352,7 @@ function instanceRow(instance) {
   if (instance.branch) {
     const branchLabel = element('span', '', instance.branch);
     branchLabel.title = instance.branch;
+    branchLabel.className = 'instance-branch';
     meta.append(glyph('git-branch', 13), branchLabel);
   }
   if (instance.port != null) meta.append(element('code', '', `:${instance.port}`));
@@ -242,14 +361,9 @@ function instanceRow(instance) {
     dir.title = instance.directory;
     meta.append(dir);
   }
-  const started = element(
-    'span',
-    'instance-start',
-    `${meta.childElementCount ? '· ' : ''}Started ${relativeTime(instance.startedAt)}`,
-  );
+  const started = element('span', 'instance-start', `Started ${relativeTime(instance.startedAt)}`);
   started.title = instance.startedAt || '';
-  meta.append(started);
-  identity.append(meta);
+  identity.append(meta, started);
   row.append(identity);
   if (!instance.proxyable) {
     const warning = element('span', 'instance-warning', proxyReason(instance.reason));
@@ -263,6 +377,7 @@ function instanceRow(instance) {
         instance,
         'instance-close',
         () => {
+          error.hidden = true;
           instanceData = instanceData.filter(item => item !== instance);
           renderLists();
           (
@@ -278,7 +393,7 @@ function instanceRow(instance) {
 function empty(title, detail) {
   const node = element('div', 'hub-list hub-empty');
   const copy = element('div');
-  copy.append(element('h2', '', title), element('p', '', detail));
+  copy.append(element('h3', '', title), element('p', '', detail));
   node.append(glyph('folders', 24), copy);
   return node;
 }
@@ -295,16 +410,24 @@ function updateRescanState() {
     element('span', '', rescanning ? 'Rescanning…' : 'Rescan'),
   );
 }
+function updateSearch() {
+  searchBox.hidden = !projectData.length && !instanceData.length && !reviewData.length && !searchInput.value;
+  searchInput.placeholder = reviewData.length ? 'Search the Hub…' : 'Find project or instance…';
+  searchInput.setAttribute(
+    'aria-label',
+    reviewData.length ? 'Search reviews, projects or instances' : 'Find project or instance',
+  );
+}
+function updateSectionVisibility() {
+  projectSection.hidden =
+    Boolean(searchInput.value.trim()) &&
+    !projects.querySelector('.project-row') &&
+    (!liveSection.hidden || !reviewSection.hidden);
+}
 function renderLists() {
-  const total = projectData.length + instanceData.length;
-  const showSearch = total >= 5;
-  searchBox.hidden = !showSearch;
-  if (!showSearch && searchInput.value) {
-    searchInput.value = '';
-    searchClear.hidden = true;
-    searchKey.hidden = false;
-  }
-  const query = showSearch ? searchInput.value.trim().toLowerCase() : '';
+  updateSearch();
+  const query = searchInput.value.trim().toLowerCase();
+  renderReviews(query);
   const filteredProjects = projectData.filter(project =>
     matchesQuery([project.name, project.design, project.path, project.branch, project.head], query),
   );
@@ -322,23 +445,17 @@ function renderLists() {
     ),
   );
 
+  projectCount.textContent = filteredProjects.length || '';
+  instanceCount.textContent = filteredInstances.length || '';
   if (filteredProjects.length) {
-    projects.hidden = false;
     projects.className = 'hub-list';
     const header = element('div', 'project-columns project-header');
-    header.append(...['Projects', 'Design changed', 'Git', 'Designs'].map(label => element('span', '', label)));
+    header.append(...['Name', 'Branch', 'Designs', 'Last change'].map(label => element('span', '', label)));
     projects.replaceChildren(header, ...filteredProjects.map(projectRow));
   } else if (query) {
-    if (filteredInstances.length) {
-      projects.hidden = true;
-      projects.replaceChildren();
-    } else {
-      projects.hidden = false;
-      projects.className = '';
-      projects.replaceChildren(empty('No matches', `Nothing matched “${searchInput.value.trim()}”.`));
-    }
+    projects.className = '';
+    projects.replaceChildren(empty('No matches', `Nothing matched “${searchInput.value.trim()}”.`));
   } else {
-    projects.hidden = false;
     projects.className = '';
     projects.replaceChildren(
       empty(
@@ -353,6 +470,7 @@ function renderLists() {
   instances.className = 'hub-list';
   instances.replaceChildren(...filteredInstances.map(instanceRow));
   liveSection.hidden = !filteredInstances.length;
+  updateSectionVisibility();
 }
 async function refresh() {
   [projectData, instanceData, rootData] = await Promise.all([
@@ -362,6 +480,7 @@ async function refresh() {
   ]);
   updateRescanState();
   renderLists();
+  void refreshReviews();
 }
 function report(failure) {
   if (isUnauthorized()) return;
@@ -373,7 +492,12 @@ function pending(value) {
   updateRescanState();
 }
 
+reviewToggle.addEventListener('click', () => {
+  reviewToggle.setAttribute('aria-expanded', String(reviewToggle.getAttribute('aria-expanded') !== 'true'));
+  renderReviews('');
+});
 searchInput.addEventListener('input', () => {
+  if (window.scrollY) window.scrollTo(0, 0);
   const hasValue = Boolean(searchInput.value);
   searchClear.hidden = !hasValue;
   searchKey.hidden = hasValue;
@@ -393,14 +517,16 @@ searchInput.addEventListener('keydown', event => {
   }
 });
 document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && !searchBox.hidden) {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f' && !searchBox.hidden && !isUnauthorized()) {
     event.preventDefault();
+    if (themeMenu.matches(':popover-open')) themeMenu.hidePopover();
     searchInput.focus();
     searchInput.select();
   }
 });
 
 rescan.addEventListener('click', async () => {
+  const restoreFocus = document.activeElement === rescan;
   pending(true);
   error.hidden = true;
   try {
@@ -410,10 +536,31 @@ rescan.addEventListener('click', async () => {
     report(failure);
   } finally {
     pending(false);
+    if (restoreFocus && document.activeElement === document.body) rescan.focus({ preventScroll: true });
   }
 });
+// Key-protected reports need an Authorization header. Keep the shared address and
+// the report's own hash navigation in the top-level document without exposing the key.
+async function openReview(path) {
+  projectSection.hidden = true;
+  const digest = taskPath.exec(path)?.[1];
+  if (!digest) throw new Error('Invalid review link.');
+  const response = await dataFetch(path);
+  if (!response.ok) throw new Error(`Cannot open this review (HTTP ${response.status}).`);
+  if (!crypto.subtle) throw new Error('Open the Hub over HTTPS to verify this review.');
+  const bytes = await response.arrayBuffer();
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') !== digest)
+    throw new Error('The review has changed. Open the latest version from the Hub.');
+  document.open();
+  document.write(new TextDecoder().decode(bytes));
+  document.close();
+}
+const reviewPath = new URLSearchParams(location.search).get('review');
 try {
-  await refresh();
+  if (reviewPath) await openReview(reviewPath);
+  else await refresh();
 } catch (failure) {
   report(failure);
+  if (reviewPath) error.append(' ', Object.assign(element('a', '', 'Back to Hub'), { href: '/' }));
 }

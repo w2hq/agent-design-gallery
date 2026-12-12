@@ -4,7 +4,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { realpathSync } from 'node:fs';
 import { archFiles, listSources } from './toolkit/project.ts';
-import { VERSION, loadConfig } from './toolkit/config.ts';
+import { VERSION, loadConfig, discoverRoot } from './toolkit/config.ts';
 import { CliError, createOutput, withHumanOutput, type ArgumentValues } from './cli-output.ts';
 
 const commands = [
@@ -55,7 +55,7 @@ const usage: Record<string, string> = {
     '<source> --frame=<name>... [--fixture=<name>] [--region=<name> | --selector=<css> | --page] [--origin="<x> <y>"] [--click=<name>...] [--viewport=<w>x<h>] [--out-dir=<dir>] [--no-screenshots] | [source...] --all [--out-dir=<dir>] [--no-screenshots] | [source...] --impacted --base=<rev> [--frame=<name>...] [--out-dir=<dir>] [--no-screenshots] [--state-dir=<path>] [--explain]',
   diff: '[source...] --base=<rev> [--frame=<name>] [--theme=both|light|dark|system] [--scale=2] [--out-dir=<path>] [--json] [--impacted [--state-dir=<path>] [--explain]]',
   review:
-    '--task=<file.json> [--out=<file.html>] [--theme=light|dark|system] [--json] | [--scene=<id>... | --scenes] [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|png|embed] [--target=codex|antigravity] [--theme=both|system|light|dark] [--out=<file>] [--viewer-url=<project-url>] [--no-difference] [--max-frames=<n>] [--scale=<n>] [--exact] [--json]',
+    '--prototype=<file.html>... [--label=<name>...] [--title=<text>] [--viewport=<w>x<h>] [--local | --out=<file.html>] [--theme=light|dark|system] [--json] | --recent [--local] [--json] | --read=<report.html|hub-url> [--item=<id>] [--out-dir=<folder>] [--json] | --task=<file.json> [--local | --out=<file.html>] [--theme=light|dark|system] [--json] | [--scene=<id>... | --scenes] [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|png|embed] [--target=codex|antigravity] [--theme=both|system|light|dark] [--out=<file>] [--viewer-url=<project-url>] [--no-difference] [--max-frames=<n>] [--scale=<n>] [--exact] [--json]',
   owner:
     '[--transitions] (--transition=<id> | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --text=<text> [--contains] [--locale=<tag>] | --color=<css> | --token=<name> | --part=<source>[#<Export>]) [--theme=both|light|dark|system] [--state-dir=<path>] [--json]',
   inspect:
@@ -91,7 +91,7 @@ const details: Record<string, string> = {
     'Compare fixture text positions. Flags override Frame fixture and capture. --all writes a summary for every fixture frame.',
   diff: 'Compare the Git base and working-tree source/frame union. Existing frames require exact pixels and CSS/device size; added Frame parent declarations enable structural part evidence under diff.thresholds. Defaults to both themes at 2× and <configured output>/diff, overwriting previous diff artifacts and writing a self-contained index.html review page, before/after/difference PNGs and report.json. --impacted also writes review-sheet.png with up to 12 image cards at 2× plus lists of removed and moved frames. The sheet uses the explicit single theme or system appearance. --theme=system resolves the current macOS appearance, otherwise light. --impacted captures only scheduled rows (both themes when either theme of a frame is impacted); unqualified both-theme runs count fresh proofs toward full coverage. Required parents/support always capture. A structural batch requires all existing frames in both themes; source/frame/theme restrictions report partial coverage. Exit 0 identical/structural, 1 changed, 2 incomplete.',
   review:
-    'Use --task for a single decision or acceptance review with local PNG, video, standalone HTML and live scene captures. Pin a selected design by its review SHA-256. Use --scenes or repeatable --scene=<id> for offline scene HTML. Mixed projects require explicit scene or design selection for the default review. Generate one review of a Git base against the working tree, a target --head=<rev> commit, one or more --commit=<rev> commits (each compared against its first parent and grouped into one review), or a selected frame set without a Git diff (positional source[#frame] targets, --frame, --group, --layer, --kind, --exempt, or --proposed). Defaults to interactive HTML, the system theme and <configured output>/review.html, with a live Light/Dark preview toggle. Use --title=<text> to label a review batch. Use --no-difference with --format=html on Git diffs to omit pixel-difference PNGs and keep only live Before/After code previews. Git diff HTML previews at most 16 prioritized frames and lists the rest by name; selection HTML previews every selected frame by default; --max-frames=<n> changes the limit and 0 previews every frame. Use --format=embed for compact inline review and --target=codex for a chat fragment (review-codex-embed.html) or --target=antigravity for a complete document (review-embed.html). An explicit target overrides ADG_EMBED_TARGET; an undeclared target defaults to antigravity. Use --format=png for a static review.png. --out must match the selected format. Git diff mode uses structural prefiltering with pixel comparison for the remaining frames (live-only hybrid reviews default to 1× ordinary captures; --exact forces pixel comparison for every scheduled frame). Use --scale to override capture scale. A registered hub supplies HTML frame links, or set --viewer-url. Exit 0 when written, including changes, or 2 for incomplete generation.',
+    'Use --prototype once per trusted, self-contained HTML file to create a clickable review with PNG previews at 1440x900 or --viewport. Override page titles with one --label per prototype, in order. Add --local for an unregistered folder. Use --recent to find the latest task reviews in this project, including paths, digests and proposal IDs. Use --read with a saved report or a keyless link from this Hub, including #item and a shared position. Add --out-dir to export local evidence and samples. Use --task for a scoped review of local media, loopback captures, standalone HTML and scenes. Pin a selected design by its review SHA-256. For an unregistered directory, --task with --local stores a loopback-only review under the Hub state directory. Find it with --recent --local. Use --scenes or repeatable --scene=<id> for offline scene HTML. Mixed projects require explicit scene or design selection for the default review. Generate one review of a Git base against the working tree, a target --head=<rev> commit, one or more --commit=<rev> commits (each compared against its first parent and grouped into one review), or a selected frame set without a Git diff (positional source[#frame] targets, --frame, --group, --layer, --kind, --exempt, or --proposed). Defaults to interactive HTML, the system theme and <configured output>/review.html, with a live Light/Dark preview toggle. Use --title=<text> to label a review batch. Use --no-difference with --format=html on Git diffs to omit pixel-difference PNGs and keep only live Before/After code previews. Git diff HTML previews at most 16 prioritized frames and lists the rest by name; selection HTML previews every selected frame by default; --max-frames=<n> changes the limit and 0 previews every frame. Use --format=embed for compact inline review and --target=codex for a chat fragment (review-codex-embed.html) or --target=antigravity for a complete document (review-embed.html). An explicit target overrides ADG_EMBED_TARGET; an undeclared target defaults to antigravity. Use --format=png for a static review.png. --out must match the selected format. Git diff mode uses structural prefiltering with pixel comparison for the remaining frames (live-only hybrid reviews default to 1× ordinary captures; --exact forces pixel comparison for every scheduled frame). Use --scale to override capture scale. A registered hub supplies HTML frame links, or set --viewer-url. Exit 0 when written, including changes, or 2 for incomplete generation.',
   owner:
     'Find owning design sources, parts, frames and tokens from an implementation path, rendered text, absolute CSS color or token name. Paths resolve from the project root; quote globs. --part reverses the lookup from a design source or source#Export to implementation bindings with resolved files and symbol regions. --line returns the containing export/anchor region, including unmapped exports; non-exported helpers belong to the preceding export. Text is NFC/whitespace normalized and exact unless --contains; --locale filters exact Frame locale tags without translation. Colors use 8-bit sRGB RGBA equality. Owner evidence is scoped to the query: mappings for files, text runs for text, computed paint for colors and authored references for tokens. Text authoredIn lists literal-search copy candidates; escaped or concatenated strings may be missed. Color evidence may include compact same-element/property references. Defaults to both themes. Broad color/token JSON can be around 100 KB; read owners first and narrow with --theme. Empty, stale and ambiguous results exit 0; invalid/incomplete requests exit 2.',
   inspect:
@@ -110,7 +110,7 @@ const helpExamples: Record<string, string | undefined> = {
     'adg compare --impacted --base=HEAD --json\nadg compare surfaces/demo --all --json\nadg compare surfaces/demo --frame=default --json',
   diff: 'adg diff --base=HEAD --impacted --json',
   review:
-    'adg review --task=task.json --json\nadg review --base=HEAD --json\nadg review --base=HEAD~3 --head=HEAD --no-difference --json\nadg review --commit=HEAD~1 --commit=HEAD --no-difference --json\nadg review --kind=specimen --json\nadg review --kind=host --json\nadg review --exempt --json\nadg review surfaces/app-shell.tsx#shell-windows surfaces/nas-client.tsx#conversation --title="Batch 1" --json\nadg review --group=Plugins --proposed --json\nadg review --base=HEAD --format=embed --target=antigravity --json\nadg review --base=HEAD --format=png --json',
+    'adg review --prototype=a.html --prototype=b.html --local --json\nadg review --recent --json\nadg review --read=report.html --item=code --out-dir=evidence --json\nadg review --task=task.json --json\nadg review --base=HEAD --json\nadg review --base=HEAD~3 --head=HEAD --no-difference --json\nadg review --commit=HEAD~1 --commit=HEAD --no-difference --json\nadg review --kind=specimen --json\nadg review --kind=host --json\nadg review --exempt --json\nadg review surfaces/app-shell.tsx#shell-windows surfaces/nas-client.tsx#conversation --title="Batch 1" --json\nadg review --group=Plugins --proposed --json\nadg review --base=HEAD --format=embed --target=antigravity --json\nadg review --base=HEAD --format=png --json',
 };
 function help(command?: string) {
   if (command)
@@ -137,6 +137,10 @@ const strings = {
 } as const;
 const reviewStrings = [
   'task',
+  'viewport',
+  'read',
+  'item',
+  'out-dir',
   'base',
   'head',
   'format',
@@ -148,7 +152,7 @@ const reviewStrings = [
   'scale',
   'title',
 ] as const;
-const reviewLists = ['scene', 'commit', 'frame', 'group', 'layer', 'kind'] as const;
+const reviewLists = ['prototype', 'label', 'scene', 'commit', 'frame', 'group', 'layer', 'kind'] as const;
 type ReviewList = (typeof reviewLists)[number];
 type MixedString = 'source' | 'token' | 'frame' | 'group' | 'layer';
 type StringOption = (typeof strings)[keyof typeof strings][number] | (typeof reviewStrings)[number];
@@ -198,7 +202,8 @@ function parseCli(args: string[], env = process.env) {
   if (command === 'review') {
     for (const name of reviewStrings) options[name] = { type: 'string' };
     for (const name of reviewLists) options[name] = { type: 'string', multiple: true };
-    for (const name of ['scenes', 'exact', 'no-difference', 'exempt', 'proposed']) options[name] = { type: 'boolean' };
+    for (const name of ['recent', 'local', 'scenes', 'exact', 'no-difference', 'exempt', 'proposed'])
+      options[name] = { type: 'boolean' };
   }
   if (command === 'scene') options.record = { type: 'boolean' };
   if (command === 'render') options.scenes = { type: 'boolean' };
@@ -280,17 +285,49 @@ function parseCli(args: string[], env = process.env) {
         ['frame', 'scale', 'base', 'impacted', 'state-dir', 'explain'].some(key => values[key] !== undefined))
     )
       throw new CliError('USAGE_INVALID', 'Use render --scenes with optional --theme and --out-dir.');
-    if (command === 'review' && values.task !== undefined) {
+    if (command === 'review' && values.local && !(values.recent || values.task || values.prototype))
+      throw new CliError('USAGE_INVALID', 'Use --local with review --prototype, --task or --recent.');
+    if (
+      command === 'review' &&
+      values.label &&
+      (values.label.length !== values.prototype?.length || values.label.some(s => !s.trim()))
+    )
+      throw new CliError('USAGE_INVALID', 'Supply one nonempty --label per --prototype, in order.');
+    if (command === 'review' && values.viewport !== undefined && !values.prototype)
+      throw new CliError('USAGE_INVALID', 'Use review --viewport with --prototype.');
+    if (
+      command === 'review' &&
+      (values.read !== undefined || values.item !== undefined || values['out-dir'] !== undefined)
+    ) {
       if (
-        !values.task.trim() ||
+        !values.read?.trim() ||
         positionals.length ||
-        Object.keys(values).some(key => !['task', 'theme', 'out', 'json'].includes(key)) ||
+        Object.keys(values).some(key => !['read', 'item', 'out-dir', 'json'].includes(key)) ||
+        (values.item !== undefined && !values.item.trim()) ||
+        (values['out-dir'] !== undefined && !values['out-dir'].trim())
+      )
+        throw new CliError(
+          'USAGE_INVALID',
+          'Use review --read=<report.html|hub-url> with optional --item=<id>, --out-dir=<folder> and --json.',
+        );
+    } else if (command === 'review' && values.recent) {
+      if (positionals.length || Object.keys(values).some(key => !['recent', 'json', 'local'].includes(key)))
+        throw new CliError('USAGE_INVALID', 'Use review --recent with optional --local and --json.');
+    } else if (command === 'review' && (values.task !== undefined || values.prototype)) {
+      const allowed = values.prototype ? ['prototype', 'label', 'title', 'viewport'] : ['task'];
+      if (
+        (values.task !== undefined && !values.task.trim()) ||
+        values.prototype?.some(file => !/\.html?$/i.test(file)) ||
+        (values.title !== undefined && !values.title.trim()) ||
+        positionals.length ||
+        Object.keys(values).some(key => ![...allowed, 'theme', 'out', 'local', 'json'].includes(key)) ||
+        (values.local === true && values.out !== undefined) ||
         (values.out !== undefined && !values.out.endsWith('.html')) ||
         (values.theme !== undefined && !['light', 'dark', 'system'].includes(values.theme))
       )
         throw new CliError(
           'USAGE_INVALID',
-          'Use review --task=<file.json> with optional --out=<file.html>, --theme=system|light|dark and --json.',
+          'Use review --task=<file.json> or repeat --prototype=<file.html> with optional --local or --out=<file.html>, --theme=system|light|dark and --json.',
         );
     } else if (command === 'review') {
       const format = values.format ?? 'html';
@@ -705,6 +742,21 @@ async function dispatch(
         : { action: 'rotate-key', stateDirectory, rotated: true },
     };
   }
+  if (command === 'review' && values.read) {
+    const link = /^https?:\/\//i.test(values.read);
+    const root =
+      (link || path.isAbsolute(values.read)) && (!values['out-dir'] || path.isAbsolute(values['out-dir']))
+        ? cwd
+        : discoverRoot(cwd);
+    const data = await (
+      await import('./toolkit/task-evidence.ts')
+    ).taskEvidence(link ? values.read : path.resolve(root, values.read), {
+      item: values.item,
+      outDir: values['out-dir'] ? path.resolve(root, values['out-dir']) : undefined,
+    });
+    if (!values.json) output.log(JSON.stringify(data, null, 2));
+    return { data };
+  }
   const config = await loadConfig(cwd);
   if (command === 'scene') {
     const result = await (
@@ -713,8 +765,22 @@ async function dispatch(
     if (!values.json) output.log(JSON.stringify(result.data, null, 2));
     return result;
   }
-  if (command === 'review' && values.task) {
-    const result = await (await import('./toolkit/task-review.ts')).taskReview(config, values.task, values);
+  if (command === 'review' && values.recent) {
+    const reviews = await (await import('./toolkit/task-catalog.ts')).localTaskReviews(config, !!values.local);
+    if (!values.json) output.log(JSON.stringify(reviews, null, 2));
+    return { data: { reviews } };
+  }
+  if (command === 'review' && (values.task || values.prototype)) {
+    const result = await (
+      await import('./toolkit/task-review.ts')
+    ).taskReview(config, values.prototype ?? values.task!, {
+      title: values.title,
+      labels: values.label,
+      viewport: values.viewport,
+      out: values.out,
+      theme: values.theme,
+      local: !!values.local,
+    });
     if (!values.json) output.log('localUrl' in result.data ? result.data.localUrl : result.data.path);
     return result;
   }

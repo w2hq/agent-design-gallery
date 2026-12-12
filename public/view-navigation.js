@@ -36,37 +36,89 @@ export function scopeLabel(scope) {
   if (scopeKind(scope) === 'asset') return assetTitle(target);
   return target;
 }
-function renderScopeTabs(data, changeScope) {
-  const tabs = $('#scope-tabs');
+const scopeIcons = new Map([
+  ['tokens', 'palette'],
+  ['layer:components', 'component'],
+  ['layer:modules', 'layers'],
+  ['layer:surfaces', 'app-window'],
+  ['layer:scenes', 'play'],
+  ['layer:arch', 'route'],
+  ['layer:studies', 'ruler'],
+  ['all', 'layout-grid'],
+]);
+const scopeTabs = $('#scope-tabs');
+const scopeWindow = $('.scope-window');
+function updateScrollButtons() {
+  $('#scope-before').disabled = scopeTabs.scrollLeft < 1;
+  $('#scope-after').disabled = scopeTabs.scrollLeft + scopeTabs.clientWidth >= scopeTabs.scrollWidth - 1;
+}
+function positionScopeTabs() {
+  const active = scopeTabs.querySelector('[aria-selected="true"]');
+  const last = scopeTabs.lastElementChild;
+  if (!last || !scopeWindow.clientWidth) return;
+  scopeWindow.classList.toggle('overflowing', last.offsetLeft + last.offsetWidth > scopeWindow.clientWidth + 1);
+  scopeTabs.classList.toggle('has-selection', !!active);
+  if (active) {
+    scopeTabs.style.setProperty('--scope-x', active.offsetLeft + 'px');
+    scopeTabs.style.setProperty('--scope-width', active.offsetWidth + 'px');
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  updateScrollButtons();
+}
+new ResizeObserver(positionScopeTabs).observe(scopeWindow);
+scopeTabs.addEventListener('scroll', updateScrollButtons);
+for (const direction of [-1, 1]) {
+  $(direction < 0 ? '#scope-before' : '#scope-after').onclick = () => {
+    const tabs = [...scopeTabs.children];
+    const left = scopeTabs.scrollLeft;
+    const next =
+      direction > 0
+        ? tabs.find(tab => tab.offsetLeft + tab.offsetWidth > left + scopeTabs.clientWidth + 1)
+        : tabs.findLast(tab => tab.offsetLeft < left - 1);
+    next?.scrollIntoView({ block: 'nearest', inline: direction > 0 ? 'start' : 'end' });
+  };
+}
+export function renderScopeTabs(data, changeScope) {
   const choices = [
     ...(data.tokenSource ? ['tokens'] : []),
     ...(data.layers ?? []).map(layer => 'layer:' + layer),
     'all',
   ];
-  const signature = JSON.stringify([data.scope, choices]);
+  const signature = JSON.stringify(choices);
   $('#sidebar').classList.toggle('scoped', scopedUI(data));
-  if (tabs.dataset.signature === signature) return;
-  tabs.dataset.signature = signature;
-  const focused = tabs.contains(document.activeElement) ? document.activeElement.dataset.scope : null;
+  if (scopeTabs.dataset.signature === signature && scopeTabs.dataset.activeScope === data.scope) return;
+  const focused = scopeTabs.contains(document.activeElement) ? document.activeElement.dataset.scope : null;
   const selected = choices.includes(data.scope) ? data.scope : null;
-  tabs.replaceChildren(
-    ...choices.map((choice, index) => {
-      const tab = document.createElement('button');
-      tab.type = 'button';
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-selected', String(choice === selected));
-      tab.tabIndex = (selected ? choice === selected : index === 0) ? 0 : -1;
-      tab.dataset.scope = choice;
-      tab.textContent = scopeLabel(choice);
-      tab.onclick = () => changeScope(choice);
-      return tab;
-    }),
-  );
-  if (focused) [...tabs.children].find(tab => tab.dataset.scope === focused)?.focus({ preventScroll: true });
-  const active = tabs.querySelector('[aria-selected="true"]');
-  active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (scopeTabs.dataset.signature !== signature) {
+    scopeTabs.dataset.signature = signature;
+    scopeTabs.replaceChildren(
+      ...choices.map(choice => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.dataset.scope = choice;
+        const label = scopeLabel(choice);
+        tab.title = label;
+        tab.setAttribute('aria-label', label);
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        tab.append(caption);
+        const symbol = scopeIcons.get(choice);
+        if (symbol) tab.insertAdjacentHTML('afterbegin', icon(symbol, 15));
+        tab.onclick = () => changeScope(choice);
+        return tab;
+      }),
+    );
+  }
+  scopeTabs.dataset.activeScope = data.scope;
+  for (const tab of scopeTabs.children) {
+    tab.setAttribute('aria-selected', String(tab.dataset.scope === selected));
+    tab.tabIndex = tab.dataset.scope === (selected ?? choices[0]) ? 0 : -1;
+    if (tab.dataset.scope === focused) tab.focus({ preventScroll: true });
+  }
+  positionScopeTabs();
 }
-$('#scope-tabs').addEventListener('keydown', event => {
+scopeTabs.addEventListener('keydown', event => {
   const tabs = [...event.currentTarget.children],
     index = tabs.indexOf(event.target);
   if (index < 0) return;
@@ -132,6 +184,8 @@ export function renderNavigation(
   $('#search').placeholder = `${searchLabel}…`;
   $('#search').setAttribute('aria-label', searchLabel);
   $('#modules').setAttribute('aria-label', tokenManifest ? 'Token categories' : 'Design modules');
+  $('#contents-title').textContent =
+    query && !tokenManifest ? 'Search results' : tokenManifest ? 'Token categories' : scopeLabel(data.scope ?? 'all');
   $('.gallery').classList.toggle('searching', !tokenManifest && !!query);
   $('#search-clear').hidden = !query;
   $('#search-key').hidden = !!query;

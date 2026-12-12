@@ -33,7 +33,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/boards/board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -200,7 +201,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -238,7 +240,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/boards/board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -280,7 +283,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -321,7 +325,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -365,7 +370,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -405,7 +411,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -445,7 +452,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -489,7 +497,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -506,7 +515,7 @@
         "camera": "group"
       },
       "actions": [],
-      "ready": "#scope-isolation:not([hidden])",
+      "ready": ".gallery-viewport[aria-busy=\"false\"] ~ #app-bar #scope-isolation:not([hidden])",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
         "design/scene-catalog.json",
@@ -527,7 +536,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -568,7 +578,8 @@
         "public/ui-elements.js",
         "public/view-boards.js",
         "public/view-canvas.js",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -611,7 +622,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -651,7 +663,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-recent.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -701,7 +714,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-recent.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -749,7 +763,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -797,7 +812,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -851,7 +867,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -902,7 +919,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -950,7 +968,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1004,7 +1023,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1058,7 +1078,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1106,7 +1127,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1157,7 +1179,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/comments.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1198,7 +1221,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1303,7 +1327,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1350,7 +1375,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1393,7 +1419,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1440,7 +1467,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1490,7 +1518,8 @@
         "public/view-canvas.js",
         "src/boards/motion-board.ts",
         "src/boards/token-board.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1540,7 +1569,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1593,7 +1623,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1620,7 +1651,7 @@
           "click": "[data-control=\"settings\"]"
         }
       ],
-      "ready": "#play-settings:not([hidden])",
+      "ready": "#play-settings:not([hidden]) [data-speed=\"1\"][aria-pressed=\"true\"]",
       "url": "/?asset=modules%2Fobservation.tsx&frame=ready",
       "sources": [
         "design/scene-catalog.json",
@@ -1646,7 +1677,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "modules"
     },
@@ -1711,7 +1743,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1788,7 +1821,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1847,7 +1881,8 @@
         "public/view-boards.js",
         "public/view-canvas.js",
         "src/server-motion.ts",
-        "src/server.ts"
+        "src/server.ts",
+        "public/view-navigation.js"
       ],
       "layer": "surfaces"
     },
@@ -1907,6 +1942,37 @@
         "public/tokens.css",
         "public/ui-elements.js",
         "src/hub.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
+      "id": "hub.reviews",
+      "title": "Recent task reviews",
+      "board": "Hub and access",
+      "family": "hub",
+      "kind": "recent",
+      "url": "/",
+      "actions": [],
+      "ready": "#reviews .review-link",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/hub-compare.ts",
+        "fixtures/stable-hub.ts",
+        "fixtures/ui-scenes.ts",
+        "public/access.css",
+        "public/auth.js",
+        "public/hub.css",
+        "public/hub.html",
+        "public/hub.js",
+        "public/instance-actions.js",
+        "public/switcher.css",
+        "public/switcher.js",
+        "public/tokens.css",
+        "public/ui-elements.js",
+        "src/hub.ts",
+        "src/toolkit/task-catalog.ts",
+        "fixtures/task-preview.ts"
       ],
       "layer": "surfaces"
     },
@@ -2439,6 +2505,192 @@
       "layer": "surfaces"
     },
     {
+      "id": "review.task",
+      "title": "Selected and default states",
+      "board": "Task reviews",
+      "family": "review",
+      "fixture": "task-review",
+      "actions": [],
+      "ready": "#views .art .ready",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/component-scenes.ts",
+        "fixtures/task-preview.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
+        "public/tokens.css",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/scene-capture.ts",
+        "src/toolkit/pixel-diff.ts",
+        "src/toolkit/task-capture.ts",
+        "src/toolkit/task-catalog.ts",
+        "src/toolkit/task-contract.ts",
+        "src/toolkit/task-image.ts",
+        "src/toolkit/task-loupe.ts",
+        "src/toolkit/task-options.ts",
+        "src/toolkit/task-playback.ts",
+        "src/toolkit/task-report.ts",
+        "src/toolkit/task-review.ts",
+        "src/toolkit/task-stage.ts",
+        "src/toolkit/task-styles.ts",
+        "src/toolkit/task-view.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
+      "id": "review.task-split",
+      "title": "Slide between versions",
+      "board": "Task reviews",
+      "family": "review",
+      "fixture": "task-review",
+      "actions": [
+        {
+          "hover": "[data-mode=split]"
+        },
+        {
+          "click": "[data-mode=split]"
+        }
+      ],
+      "ready": ".wipe",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/component-scenes.ts",
+        "fixtures/task-preview.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
+        "public/tokens.css",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/scene-capture.ts",
+        "src/toolkit/pixel-diff.ts",
+        "src/toolkit/task-capture.ts",
+        "src/toolkit/task-catalog.ts",
+        "src/toolkit/task-contract.ts",
+        "src/toolkit/task-image.ts",
+        "src/toolkit/task-loupe.ts",
+        "src/toolkit/task-options.ts",
+        "src/toolkit/task-playback.ts",
+        "src/toolkit/task-report.ts",
+        "src/toolkit/task-review.ts",
+        "src/toolkit/task-stage.ts",
+        "src/toolkit/task-styles.ts",
+        "src/toolkit/task-view.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
+      "id": "review.task-menu",
+      "title": "Review appearance and playback",
+      "board": "Task reviews",
+      "family": "review",
+      "fixture": "task-review",
+      "actions": [
+        {
+          "click": "#settings"
+        }
+      ],
+      "ready": "#preferences:popover-open",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/component-scenes.ts",
+        "fixtures/task-preview.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
+        "public/tokens.css",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/scene-capture.ts",
+        "src/toolkit/pixel-diff.ts",
+        "src/toolkit/task-capture.ts",
+        "src/toolkit/task-catalog.ts",
+        "src/toolkit/task-contract.ts",
+        "src/toolkit/task-image.ts",
+        "src/toolkit/task-loupe.ts",
+        "src/toolkit/task-options.ts",
+        "src/toolkit/task-playback.ts",
+        "src/toolkit/task-report.ts",
+        "src/toolkit/task-review.ts",
+        "src/toolkit/task-stage.ts",
+        "src/toolkit/task-styles.ts",
+        "src/toolkit/task-view.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
+      "id": "review.task-phone",
+      "title": "Review on a phone",
+      "board": "Task reviews",
+      "family": "review",
+      "fixture": "task-review",
+      "actions": [],
+      "ready": "#views .art .ready",
+      "viewport": "390x844",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/component-scenes.ts",
+        "fixtures/task-preview.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
+        "public/tokens.css",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/scene-capture.ts",
+        "src/toolkit/pixel-diff.ts",
+        "src/toolkit/task-capture.ts",
+        "src/toolkit/task-catalog.ts",
+        "src/toolkit/task-contract.ts",
+        "src/toolkit/task-image.ts",
+        "src/toolkit/task-loupe.ts",
+        "src/toolkit/task-options.ts",
+        "src/toolkit/task-playback.ts",
+        "src/toolkit/task-report.ts",
+        "src/toolkit/task-review.ts",
+        "src/toolkit/task-stage.ts",
+        "src/toolkit/task-styles.ts",
+        "src/toolkit/task-view.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
+      "id": "review.task-details",
+      "title": "Comment entry and return",
+      "board": "Task reviews",
+      "family": "review",
+      "fixture": "task-review",
+      "actions": [
+        {
+          "click": "#entries [href=\"#reply\"]"
+        }
+      ],
+      "ready": "#views .layer .ready",
+      "sources": [
+        "design/scene-catalog.json",
+        "design/tokens.css",
+        "fixtures/component-scenes.ts",
+        "fixtures/task-preview.ts",
+        "fixtures/review-compare.ts",
+        "fixtures/ui-scenes.ts",
+        "public/tokens.css",
+        "src/toolkit/review-controls.ts",
+        "src/toolkit/scene-capture.ts",
+        "src/toolkit/pixel-diff.ts",
+        "src/toolkit/task-capture.ts",
+        "src/toolkit/task-catalog.ts",
+        "src/toolkit/task-contract.ts",
+        "src/toolkit/task-image.ts",
+        "src/toolkit/task-loupe.ts",
+        "src/toolkit/task-options.ts",
+        "src/toolkit/task-playback.ts",
+        "src/toolkit/task-report.ts",
+        "src/toolkit/task-review.ts",
+        "src/toolkit/task-stage.ts",
+        "src/toolkit/task-styles.ts",
+        "src/toolkit/task-view.ts"
+      ],
+      "layer": "surfaces"
+    },
+    {
       "id": "review.report",
       "title": "Standalone review report",
       "board": "Review reports",
@@ -2459,7 +2711,8 @@
         "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
         "src/toolkit/review-specimens.ts",
-        "src/toolkit/review.ts"
+        "src/toolkit/review.ts",
+        "src/toolkit/report-styles.ts"
       ],
       "layer": "surfaces"
     },
@@ -2484,7 +2737,8 @@
         "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
         "src/toolkit/review-specimens.ts",
-        "src/toolkit/review.ts"
+        "src/toolkit/review.ts",
+        "src/toolkit/report-styles.ts"
       ],
       "layer": "surfaces"
     },
@@ -2519,7 +2773,8 @@
         "src/toolkit/review-embed-document.ts",
         "src/toolkit/review-embed.css",
         "src/toolkit/review-specimens.ts",
-        "src/toolkit/review.ts"
+        "src/toolkit/review.ts",
+        "src/toolkit/report-styles.ts"
       ],
       "layer": "surfaces"
     },

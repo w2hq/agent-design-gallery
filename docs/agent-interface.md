@@ -149,7 +149,26 @@ Use separate invocations for scene and TSX frame reviews. A project with both tr
 
 ### Task review
 
-`adg review --task=<file.json> [--out=<name.html>] [--theme=system|light|dark] --json`
+Choose the shortest route for the decision.
+
+```sh
+adg review --prototype=<file.html>... [--label=<name>...] [--title=<title>] [--viewport=<w>x<h>] [--local | --out=<name.html>] [--theme=system|light|dark] --json
+adg review --task=<file.json> [--local | --out=<name.html>] [--theme=system|light|dark] --json
+adg review --recent [--local] --json
+adg review --read=<file.html|hub-url> [--item=<id>] [--out-dir=<folder>] --json
+```
+
+**Prototype shortcut.** Pass one or more trusted standalone HTML files. ADG runs them in isolated Chromium for previews at 1440×900 or the chosen viewport. Each becomes a proposal with its PNG and original HTML, in argument order (`option-01`, `option-02`, …). Give each page a descriptive `<title>` or pass one `--label` per prototype in the same order. Use `data.localUrl` for the review or `data.items[i].prototypeUrls.proposal` to try one option immediately. Switching options keeps each page alive until the reviewer exits. Sharing the prototype link reopens its initial state.
+
+**Location.** The default output is `task-<sha256>.html` under `config.output`. Use `--local` for a folder without Hub registration or when a review should remain on this machine. It saves the report under the Hub state directory, grouped by project root. Only the direct loopback listener serves these URLs. The public endpoint, Hub list and normal project history exclude them. Use the same `ADG_STATE_DIR` for both commands when overriding Hub state. A custom `--out` can be shared as an offline file. Only default content-addressed reports appear in recent work. Keep reports unchanged. Different content requires a new path.
+
+**Resume.** `--recent` returns `data.reviews` with up to 12 recent tasks for this project. It scans the newest 96 default filenames, folds revisions with matching titles and overlapping IDs or a pinned source, and includes proposal IDs, a path, digest, available local URL and pinned reference details. Use `--recent --local` for private reviews from the same root. Confirm selections with the reviewer or the conversation.
+
+**Read back.** `--read` checks the embedded task and returns `kind: "task-evidence"`, digest, title, summary, reference, position and ordered items. It accepts an offline path or a keyless URL from this Hub, resolves it locally and never requests the supplied URL. A link to an item selects it, including the prototype role or the shared view and time. Use the item’s `prototypeUrls` to try that role directly. A conflicting `--item` fails. To request all items, omit the fragment and `--item`.
+
+With `--out-dir`, a fresh subdirectory holds each item's `files[role]` with available `prototype`, `image`, `video`, focused PNG and linked video frame. Prototype HTML is extracted as source without execution. Treat it as executable code. Chromium decodes focused images and produces `samples.path` with up to twelve sample times, based on the shared position, authored markers, captured actions or even intervals. Inspect the actual files, `samples.timesMs` and any `warnings` before drawing conclusions. The reader also accepts the older 16-digit report name.
+
+#### Task input
 
 Use a trusted local JSON file for one decision, its related states and acceptance. Resolve CLI paths from the project root and media/review paths from the JSON directory. A task with local media needs no TSX, provider, Git history or permanent project assets. Keep inputs in your task directory. Each report is self-contained and includes the full original media even when a detail is highlighted. Check for sensitive material before sharing.
 
@@ -163,7 +182,7 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
     {
       "id": "sms",
       "title": "Enter a code",
-      "proposal": { "image": "code.png", "prototype": "demo.html", "video": "press.mp4" }
+      "proposal": { "prototype": "demo.html", "capture": { "html": "demo.html", "viewport": "1200x768" } }
     }
   ]
 }
@@ -182,7 +201,7 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
       "title": "Enter a code",
       "before": { "image": "old.png" },
       "approved": "sms",
-      "implemented": { "scene": "login.code", "record": true },
+      "implemented": { "scene": "login.code" },
       "focus": [120, 82, 200, 90],
       "note": "Compare the grouping and caret while editing."
     },
@@ -193,10 +212,12 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
 ```
 
 - Include optional `files` (project-relative paths) to get `data.scope.candidates` with related registered scenes omitted from explicit captures, plus `unmappedFiles`. The query uses exact `scene.sources` matches. Inspect callers for further impact. Candidates are for agent triage and stay out of the report until selected.
-- Provide a title and a nonempty ordered list of items with unique IDs matching `[a-z0-9][a-z0-9_-]*` and titles. Group adjacent items with `group`. Optional `note` describes the decision. Use `gap` for missing evidence. An item needs evidence or a gap. Append `#<id>` to a review URL to open a particular item.
+- Provide a title and a nonempty ordered list of items with unique IDs matching `[a-z0-9][a-z0-9_-]*` and titles. Group adjacent items with `group`. Optional `labels` can name the sides, e.g. `{"approved":"Selected B","implemented":"Staging"}`. Use a short name for each supplied role. Use `note` for context, `issue` for an observed problem, and `gap` for missing evidence. An item needs evidence or a gap. Append `#<id>` to a review URL to open a particular item.
 - Each of `before`, `proposal` and `implemented` accepts local PNG `image`, MP4/WebM `video`, standalone HTML `prototype`, or a combination. An interactive prototype opens on demand in a sandbox with inline scripts, no Hub origin, external dependencies or form submissions. Use trusted, offline examples with inline script elements. Scene IDs request captures from the current project and supply the PNG. `record: true` adds WebM. Do not supply the same medium twice. A proposal and an approved reference are mutually exclusive on an item.
-- Use optional `focus: [x, y, width, height]` in original media pixels to highlight the same detail across sides. Preserve matching viewports, data and timing. Zoom and PNG export retain the full image. The timeline plays videos together in seconds.
-- The default filename is content-addressed under `config.output`. A different report cannot overwrite an existing path. Keep the HTML unchanged. The response contains `kind: "task-review"`, `path`, `sha256`, optional reference digest, Hub location and `items` with evidence kinds by role. Each `attention` list flags declared `gap`, `missing-implementation` for a pinned design, or `missing-recording` / `missing-image` relative to a design. Paired design and implementation PNGs of equal dimensions include exact full-frame pixel counts and a heatmap weighted by the largest channel delta per pixel. Different dimensions flag `size-mismatch` and skip the diff. Successful generation does not judge quality or grant approval.
+- For a one-off rendered state supply `capture` with a loopback HTTP(S) `url` or a relative `html` file inside the task directory. Use a trusted local app and synthetic inputs. Supply `viewport` (default 1440x900, each side 1–4096), optional `locale` (default en-US), `actions` and `ready.selector`. Actions follow the [scene action format](design-toolkit.md#scenes), for example `[{"hover":"#mode"},{"click":"#mode"},{"waitFor":"#menu"}]`. Captures block cross-origin requests and WebSockets. Standalone HTML must carry its own dependencies. Use `capture` without `scene`, `image` or `video`. Add `prototype` to make the HTML available to try.
+- `focus: [x,y,width,height]` highlights an area of the original media. For moved details, pass separate rectangles, e.g. `"focus":{"approved":[10,10,200,80],"implemented":[20,30,200,80]}`. Compare at the same scale by default. Slide between equal-sized images with the same crop or full view. The original PNG controls keep full resolution.
+- When timing matters, `record: true` on a `capture` or `scene` adds WebM. Captures expose viewport, locale, theme and operation names. Recorded marks carry measured `atMs` and optional click `downMs`. A wait marks completion. Steps without an observed input can lack marks. Optional item `markers` such as `[{"atMs":300,"label":"Press"}]` supply increasing integer milliseconds on the common timeline. Replay keeps the recordings' original time.
+- `data.kind` is `task-review`. Each item lists evidence kinds, captures, available links, selected source ID (`selectedFrom`) and `attention`. Inspect `issue`, `gap`, missing implementation, image or recording, and mismatched size, environment, actions or timing. A paired design and implementation with equal-sized PNGs includes full-frame pixel counts and a heatmap. Automatic differences and successful generation never grant approval.
 
 ### Owner
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { loadConfig } from '../src/toolkit/config.ts';
 import { review } from '../src/toolkit/review.ts';
 import { prepareAtlas } from './hub-compare.ts';
+import { prepareTaskReview } from './task-preview.ts';
 
 const embedFixtures = new Set(['embed-review-codex', 'embed-review-antigravity', 'embed-review-zoom']);
 export const reviewFixtures = new Set([
@@ -17,6 +18,7 @@ export async function startReviewFixture(port: number, directory: string, { them
   const project = await prepareAtlas(directory, undefined, { reviewVariants: true });
   const config = await loadConfig(project);
   const documents = new Map<string, string>();
+  let taskDocument: Promise<string> | undefined;
   async function renderFixture(name: string) {
     const cached = documents.get(name);
     if (cached !== undefined) return cached;
@@ -41,12 +43,15 @@ export async function startReviewFixture(port: number, directory: string, { them
   }
   const server = createServer(async (request, response) => {
     const name = request.url?.replace(/^\//, '').split('?')[0];
-    if (name === undefined || !reviewFixtures.has(name)) {
+    if (name === undefined || (!reviewFixtures.has(name) && name !== 'task-review')) {
       response.writeHead(404).end();
       return;
     }
     try {
-      const document = await renderFixture(name);
+      const document =
+        name === 'task-review'
+          ? await (taskDocument ??= prepareTaskReview(project, theme).then(file => readFile(file, 'utf8')))
+          : await renderFixture(name);
       response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(document);
     } catch (error) {
       response.writeHead(500).end(error instanceof Error ? error.message : String(error));

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="same-origin">
-  <title>Projects — Agent Design Gallery</title>
+  <title>Hub — Agent Design Gallery</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script src="theme-init.js"></script>
   <link rel="stylesheet" href="tokens.css">
@@ -14,36 +14,58 @@
 </head>
 <body>
   <div id="hub">
-    <div class="hub-top">
-      <header class="hub-bar"><svg class="hub-mark" viewBox="4 4 92 92" width="20" height="20" aria-hidden="true"><g class="mark-light"><path d="M56 23 H30 A11 11 0 0 0 19 34 V70 A11 11 0 0 0 30 81 H66 A11 11 0 0 0 77 70 V44" fill="none" stroke="#6D4CF0" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="34" y="38" width="28" height="28" rx="7.5" fill="#B6A0FF"/><circle cx="77" cy="23" r="10" fill="#D97757"/></g><g class="mark-dark"><path d="M56 23 H30 A11 11 0 0 0 19 34 V70 A11 11 0 0 0 30 81 H66 A11 11 0 0 0 77 70 V44" fill="none" stroke="#9A7EFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="34" y="38" width="28" height="28" rx="7.5" fill="#634CCB"/><circle cx="77" cy="23" r="10" fill="#E8865E"/></g></svg><span>ADG</span></header>
-      <div class="hub-actions" role="toolbar" aria-label="Appearance">
-        <button id="hub-theme" type="button" class="hub-icon-button" popovertarget="hub-theme-menu" aria-label="Theme: System" aria-expanded="false" aria-haspopup="menu" title="Theme"><span data-icon="monitor" data-size="16"></span></button>
+    <header class="hub-top">
+      <div class="hub-bar">
+        <h1><img class="hub-mark" src="/favicon.svg" alt="" width="32" height="32">Agent Design Gallery</h1>
+        <div id="hub-search" class="hub-search" role="search" hidden>
+          <span data-icon="search" data-size="16"></span>
+          <input id="hub-search-input" type="search" placeholder="Find project or instance…" aria-label="Find project or instance" aria-keyshortcuts="Meta+F Control+F" autocomplete="off" spellcheck="false">
+          <kbd id="hub-search-key">⌘F</kbd>
+          <button id="hub-search-clear" type="button" aria-label="Clear search" hidden><span data-icon="x" data-size="14"></span></button>
+        </div>
+        <div class="hub-actions" role="toolbar" aria-label="Appearance">
+          <button id="hub-theme" type="button" class="hub-icon-button" popovertarget="hub-theme-menu" aria-label="Theme: System" aria-expanded="false" aria-haspopup="menu" title="Theme">
+            <span data-icon="monitor" data-size="16"></span><span class="hub-chevron" data-icon="chevron-down" data-size="12"></span>
+          </button>
+        </div>
       </div>
-    </div>
-    <div id="hub-theme-menu" class="hub-menu" popover role="menu" aria-label="Theme">
-      <button type="button" role="menuitemradio" data-theme-choice="system" aria-checked="true"><span data-icon="monitor" data-size="14"></span><span>System</span><span class="theme-check" data-icon="check" data-size="14"></span></button>
-      <button type="button" role="menuitemradio" data-theme-choice="light" aria-checked="false"><span data-icon="sun" data-size="14"></span><span>Light</span><span class="theme-check" data-icon="check" data-size="14"></span></button>
-      <button type="button" role="menuitemradio" data-theme-choice="dark" aria-checked="false"><span data-icon="moon" data-size="14"></span><span>Dark</span><span class="theme-check" data-icon="check" data-size="14"></span></button>
+    </header>
+    <div id="hub-theme-menu" class="hub-menu" popover role="menu" aria-label="Theme" aria-orientation="horizontal">
+      <div class="theme-heading" aria-hidden="true">Appearance</div>
+      <button type="button" role="menuitemradio" data-theme-choice="system" aria-checked="true">
+        <span class="theme-preview" aria-hidden="true"></span>System<span class="theme-check" data-icon="check" data-size="11"></span>
+      </button>
+      <button type="button" role="menuitemradio" data-theme-choice="light" aria-checked="false">
+        <span class="theme-preview" aria-hidden="true"></span>Light<span class="theme-check" data-icon="check" data-size="11"></span>
+      </button>
+      <button type="button" role="menuitemradio" data-theme-choice="dark" aria-checked="false">
+        <span class="theme-preview" aria-hidden="true"></span>Dark<span class="theme-check" data-icon="check" data-size="11"></span>
+      </button>
     </div>
     <main>
-      <section aria-labelledby="projects-title">
+      <p id="error" role="alert" hidden></p>
+      <section class="review-section" aria-labelledby="reviews-title" hidden>
         <div class="hub-heading">
-          <h1 id="projects-title">Projects</h1>
-          <div class="hub-controls">
-            <div id="hub-search" class="hub-search" hidden>
-              <span data-icon="search" data-size="14"></span>
-              <input id="hub-search-input" type="search" placeholder="Find project or instance…" aria-label="Find project or instance" autocomplete="off">
-              <kbd id="hub-search-key">⌘F</kbd>
-              <button id="hub-search-clear" type="button" aria-label="Clear search" hidden><span data-icon="x" data-size="14"></span></button>
-            </div>
-            <button id="rescan" type="button"><span data-icon="refresh-cw" data-size="14"></span><span>Rescan</span></button>
-          </div>
+          <h2 id="reviews-title">Recent reviews</h2>
+          <button id="reviews-toggle" type="button" aria-expanded="false" aria-controls="reviews" hidden>
+            <span></span><span class="hub-chevron" data-icon="chevron-down" data-size="13"></span>
+          </button>
         </div>
-        <p id="error" role="alert" hidden></p>
+        <div id="reviews"></div>
+      </section>
+      <section class="project-section" aria-labelledby="projects-title">
+        <div class="hub-heading">
+          <h2 id="projects-title">Projects</h2>
+          <span class="hub-total" id="project-count"></span>
+          <button id="rescan" type="button" disabled><span data-icon="refresh-cw" data-size="14"></span><span>Rescan</span></button>
+        </div>
         <div id="projects"></div>
       </section>
-      <section class="live-section" aria-labelledby="instances-title">
-        <h2 id="instances-title">Live instances</h2>
+      <section class="live-section" aria-labelledby="instances-title" hidden>
+        <div class="hub-heading">
+          <h2 id="instances-title">Live instances</h2>
+          <span class="hub-total" id="instance-count"></span>
+        </div>
         <div id="instances"></div>
       </section>
     </main>

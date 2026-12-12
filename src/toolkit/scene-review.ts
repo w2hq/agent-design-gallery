@@ -95,24 +95,50 @@ export function pixelComparison(timeout: number, signal: AbortSignal) {
     context: BrowserContext | undefined,
     page: Page | undefined,
     closed = false;
+  async function imagePage() {
+    if (!browser) {
+      const { chromium } = await import('playwright');
+      browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
+    }
+    if (closed) {
+      await browser.close();
+      throw new Error('Pixel comparison is closed');
+    }
+    context ??= await browser.newContext();
+    if (closed) {
+      await context.close();
+      throw new Error('Pixel comparison is closed');
+    }
+    page ??= await context.newPage();
+    return page;
+  }
   return {
+    async thumbnail(source: string) {
+      return sceneDeadline(
+        async () =>
+          (await imagePage()).evaluate(async uri => {
+            const image = new Image();
+            image.src = uri;
+            await image.decode();
+            const scale = Math.min(1, 560 / image.width, 350 / image.height);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.width * scale));
+            canvas.height = Math.max(1, Math.round(image.height * scale));
+            const ctx = canvas.getContext('2d')!;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const full = canvas.toDataURL('image/webp', 0.84);
+            return full.length <= 32768 ? full : canvas.toDataURL('image/webp', 0.58);
+          }, source),
+        timeout,
+        'Create task cover',
+        signal,
+      );
+    },
     async compare(before: string | null, after: string | null, intensity = false) {
       return sceneDeadline(
         async () => {
-          if (!browser) {
-            const { chromium } = await import('playwright');
-            browser = await chromium.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false });
-          }
-          if (closed) {
-            await browser.close();
-            throw new Error('Pixel comparison is closed');
-          }
-          context ??= await browser.newContext();
-          if (closed) {
-            await context.close();
-            throw new Error('Pixel comparison is closed');
-          }
-          page ??= await context.newPage();
+          const page = await imagePage();
           const compare = await page.evaluateHandle(pixelComparator);
           try {
             return await page.evaluate(imageDifference, { before, after, compare, intensity });

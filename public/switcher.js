@@ -42,7 +42,7 @@ function position() {
   if (!opener) return;
   const rect = opener.getBoundingClientRect();
   const phone = innerWidth <= 600;
-  const bottom = opener.closest('#app-bar')?.getBoundingClientRect().bottom ?? rect.bottom;
+  const bottom = opener.parentElement.getBoundingClientRect().bottom;
   menu.style.left = `${phone ? 12 : Math.min(rect.left, Math.max(12, innerWidth - 372))}px`;
   menu.style.top = `${bottom + 6}px`;
   menu.style.maxHeight = `${Math.max(80, innerHeight - bottom - 18)}px`;
@@ -251,7 +251,7 @@ export async function initSwitcher() {
     for (const trigger of triggers) {
       trigger.setAttribute('aria-expanded', 'false');
       trigger.setAttribute('aria-controls', menu.id);
-      trigger.querySelector('[data-icon]').innerHTML = icon(kind === 'i' ? 'radio' : 'folder', 14);
+      if (kind === 'i') trigger.querySelector('img, [data-icon="folder"]')?.replaceWith(glyph('radio', 18));
       const chevron = trigger.querySelector('.switcher-chevron') ?? element('span', 'switcher-chevron');
       chevron.innerHTML = icon('chevron-down', 12);
       chevron.hidden = false;

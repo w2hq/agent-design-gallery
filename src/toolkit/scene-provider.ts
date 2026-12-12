@@ -53,6 +53,12 @@ function invalid(message: string): never {
   throw new CliError('CONFIG_INVALID', 'sceneProvider: ' + message);
 }
 
+export function sceneViewport(value: unknown = '1440x900') {
+  const match = typeof value === 'string' && /^(\d{1,4})x(\d{1,4})$/.exec(value);
+  if (!match || match.slice(1).some(side => Number(side) < 1 || Number(side) > 4096)) return;
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
 export function normalizeSceneProvider(provider: SceneProvider | undefined, { runtime = false } = {}) {
   if (provider === undefined) return;
   if (provider?.version !== 1 || typeof provider.start !== 'function' || !Array.isArray(provider.scenes))
@@ -74,10 +80,8 @@ export function normalizeSceneProvider(provider: SceneProvider | undefined, { ru
       invalid('Set layer to a plain category name (excluding tokens, all and arch) for ' + scene.id + '.');
     if (scene.board !== undefined && (typeof scene.board !== 'string' || !scene.board.trim()))
       invalid('Set board to a non-empty string for ' + scene.id + '.');
-    const match =
-      typeof (scene.viewport ?? '1440x900') === 'string' && /^(\d{1,4})x(\d{1,4})$/.exec(scene.viewport ?? '1440x900');
-    if (!match || match.slice(1).some(value => Number(value) < 1 || Number(value) > 4096))
-      invalid('Set viewport to WIDTHxHEIGHT (1–4096 pixels per side) for ' + scene.id + '.');
+    const viewport = sceneViewport(scene.viewport ?? undefined);
+    if (!viewport) invalid('Set viewport to WIDTHxHEIGHT (1–4096 pixels per side) for ' + scene.id + '.');
     if (
       scene.sources !== undefined &&
       (!Array.isArray(scene.sources) || scene.sources.some(value => !relativeSource(value)))
@@ -88,8 +92,7 @@ export function normalizeSceneProvider(provider: SceneProvider | undefined, { ru
       title: scene.title,
       layer: scene.layer ?? 'scenes',
       board: scene.board ?? 'Scenes',
-      width: Number(match[1]),
-      height: Number(match[2]),
+      ...viewport,
       sources: scene.sources ?? [],
     };
   });

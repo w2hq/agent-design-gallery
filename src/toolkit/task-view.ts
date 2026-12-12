@@ -1,296 +1,454 @@
-import type { ReviewControls, ZoomView } from './review-controls.ts';
-import type { Task, Media } from './task-review.ts';
+import type { ReviewControls } from './review-controls.ts';
+import type { Task, TaskItem, recordedMarkers } from './task-contract.ts';
+import type { taskStage, StageState } from './task-stage.ts';
+import type { taskPlayback, PlaybackState } from './task-playback.ts';
+import type { taskOptions } from './task-options.ts';
+import type { taskLoupe } from './task-loupe.ts';
+import type { taskImage } from './task-image.ts';
 
-export function mountTask({ exportPng, embeddedPng, openZoom }: ReviewControls) {
+export function mountTask(
+  controls: ReviewControls,
+  makeStage: typeof taskStage,
+  playback: typeof taskPlayback,
+  options: typeof taskOptions,
+  magnifier: typeof taskLoupe,
+  snapshot: typeof taskImage,
+  timeline: typeof recordedMarkers,
+) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const btn = (id: string) => el<HTMLButtonElement>(id);
+  const modal = (id: string) => el<HTMLDialogElement>(id);
+  const glyph = (name: string) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('glyph');
+    svg.setAttribute('aria-hidden', 'true');
+    const icon = document.createElementNS(svg.namespaceURI, 'use');
+    icon.setAttribute('href', '#i-' + name);
+    svg.append(icon);
+    return svg;
+  };
+  const button = (label: string, name: string, action: () => void) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    if (name) b.append(glyph(name));
+    const text = document.createElement('span');
+    text.textContent = label;
+    b.append(text);
+    b.onclick = action;
+    return b;
+  };
   const { items } = JSON.parse(el('adg-task-v1').textContent!) as Task;
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('nav a')];
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('#entries a')];
   const labels: Record<string, string> = {
     before: '改动前',
     approved: '已选设计',
     proposal: '设计方案',
     implemented: '实际实现',
     difference: '像素差异',
+    compare: '并排',
+    split: '滑动对照',
   };
+  const narrow = matchMedia('(max-width: 880px)');
+  const root = document.documentElement,
+    drawer = modal('drawer'),
+    dialog = modal('experience');
+  const state: StageState = { mode: '', film: false, crop: false, split: 50 };
+  const clock: PlaybackState = { time: 0, rate: 1, playing: false };
+  let stage: ReturnType<typeof makeStage> | undefined;
+  let player: ReturnType<typeof playback> | undefined;
   let index = 0;
-  const dialog = el<HTMLDialogElement>('experience');
-  const button = (label: string, action: () => void) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.onclick = action;
-    return b;
-  };
-
-  function tryPrototype(url: string, title: string) {
-    const frame = document.createElement('iframe');
-    frame.title = title;
-    frame.setAttribute('sandbox', 'allow-scripts');
-    frame.referrerPolicy = 'no-referrer';
-    frame.src = url;
-    if (el('play').textContent === '暂停') el('play').click();
-    el('experience-name').textContent = title;
-    dialog.append(frame);
-    el('close').onclick = () => dialog.close();
-    el('reset').onclick = () => {
-      frame.src = url;
-    };
-    dialog.onclose = () => frame.remove();
-    dialog.showModal();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function feedback(text: string) {
+    clearTimeout(timer);
+    el('feedback').hidden = false;
+    el('feedback').textContent = text;
+    timer = setTimeout(() => {
+      el('feedback').hidden = true;
+    }, 3000);
   }
-
-  function playback(videos: HTMLVideoElement[]) {
-    const play = el('play'),
-      seek = el<HTMLInputElement>('progress'),
-      rate = el('rate');
-    el('player').hidden = !videos.length;
-    if (!videos.length) {
-      play.onclick = seek.oninput = rate.onclick = el('replay').onclick = null;
-      return;
-    }
-    let playing = false;
-    const time = el('time');
-    time.textContent = '0.00 s';
-    const duration = () => Math.max(...videos.map(v => v.duration || 0));
-    const now = () => Math.max(...videos.map(v => v.currentTime));
-    const pause = () => {
-      playing = false;
-      videos.forEach(v => v.pause());
-      play.textContent = '播放';
-    };
-    const fail = () => {
-      if (!videos[0].isConnected) return;
-      pause();
-      el('feedback').textContent = '无法播放，请检查录屏文件和浏览器格式支持。';
-    };
-    const jump = (time: number) => {
-      for (const v of videos) {
-        v.currentTime = Math.min(time, v.duration || time);
-        if (playing && time < v.duration && v.paused) void v.play().catch(fail);
-      }
-    };
-    const start = () => {
-      if (duration() && now() >= duration()) jump(0);
-      playing = true;
-      for (const v of videos)
-        if (!v.duration || v.currentTime < v.duration)
-          void v.play().catch(error => {
-            if (playing || error.name !== 'AbortError') fail();
-          });
-      play.textContent = '暂停';
-    };
-    seek.value = '0';
-    rate.textContent = '1×';
-    play.onclick = () => (playing ? pause() : start());
-    for (const video of videos) {
-      video.onerror = fail;
-      video.onended = () => {
-        if (video.isConnected && videos.every(v => v.ended || v.currentTime >= v.duration)) pause();
-      };
-      video.ontimeupdate = () => {
-        if (video.isConnected && duration()) {
-          seek.value = String(now() / duration());
-          time.textContent = now().toFixed(2) + ' s';
-        }
-      };
-    }
-    seek.oninput = () => {
-      if (duration()) jump(Number(seek.value) * duration());
-    };
-    el('replay').onclick = () => {
-      jump(0);
-      start();
-    };
-    rate.onclick = () => {
-      const speed = videos[0].playbackRate === 1 ? 0.5 : 1;
-      videos.forEach(v => (v.playbackRate = speed));
-      rate.textContent = speed + '×';
-    };
+  const preview = options(items, labels, indicator);
+  if (items.length === 1 && !narrow.matches) root.classList.add('collapsed');
+  btn('scale').addEventListener('click', () => stage?.fit());
+  const loupe = magnifier();
+  matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change', change => {
+    if (change.matches)
+      for (const motion of document.getAnimations())
+        if (motion instanceof CSSTransition || motion instanceof CSSAnimation) motion.cancel();
+  });
+  function prototype(url: string, title: string) {
+    player?.pause();
+    preview(url, title, items[index].id);
   }
-
-  function show() {
-    const selected = items.findIndex(item => '#' + item.id === location.hash);
-    index = Math.max(0, selected);
-    const row = items[index];
-    if (dialog.open) dialog.close();
-    if (el<HTMLDialogElement>('frame-zoom').open) el<HTMLDialogElement>('frame-zoom').close();
-    links.forEach((link, i) =>
-      i === index ? link.setAttribute('aria-current', 'step') : link.removeAttribute('aria-current'),
+  btn('close').onclick = () => dialog.close();
+  btn('close-guide').onclick = () => modal('guide').close();
+  btn('keys').onclick = () => modal('guide').showModal();
+  function indicator(track: HTMLElement) {
+    const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!active || !active.offsetWidth) return;
+    track.style.setProperty('--left', active.offsetLeft + 'px');
+    track.style.setProperty('--width', active.offsetWidth + 'px');
+  }
+  const resize = new ResizeObserver(entries => entries.forEach(entry => indicator(entry.target as HTMLElement)));
+  resize.observe(el('demos'));
+  resize.observe(el('format'));
+  resize.observe(el('modes'));
+  function panel() {
+    if (!narrow.matches && drawer.open) drawer.close();
+    if (el('outline').parentElement !== (narrow.matches ? drawer : el('rail')))
+      (narrow.matches ? drawer : el('rail')).append(el('outline'));
+    btn('directory').setAttribute(
+      'aria-expanded',
+      String(narrow.matches ? drawer.open : !root.classList.contains('collapsed')),
     );
+    el('rail').inert = root.classList.contains('collapsed');
+  }
+  function directory() {
+    if (root.classList.contains('studio')) studio();
+    if (narrow.matches) {
+      if (drawer.open) drawer.close();
+      else {
+        drawer.showModal();
+        links[index].focus();
+      }
+    } else {
+      root.classList.add('moving-rail');
+      root.classList.toggle('collapsed');
+    }
+    panel();
+  }
+  narrow.addEventListener('change', panel);
+  el('rail').ontransitionend = event => {
+    if (event.target === el('rail')) root.classList.remove('moving-rail');
+  };
+  drawer.onclose = panel;
+  drawer.onclick = e => {
+    if (e.target === drawer) drawer.close();
+  };
+  btn('directory').onclick = directory;
+  btn('hide-rail').onclick = () => drawer.close();
+  function studio() {
+    const on = root.classList.toggle('studio');
+    btn('studio').setAttribute('aria-pressed', String(on));
+    const label = on ? '退出专注模式' : '专注模式';
+    btn('studio').setAttribute('aria-label', label);
+    btn('studio').title = label + ' (F)';
+    btn('studio').replaceChildren(glyph(on ? 'Minimize2' : 'Maximize2'));
+  }
+  btn('studio').onclick = studio;
+  const mediaIcon: Record<string, string> = {
+    compare: 'Columns2',
+    split: 'SquareSplitHorizontal',
+    difference: 'Blend',
+  };
+  function render() {
+    const item = items[index];
+    const headings: Record<string, string> = { ...labels, ...item.labels };
+    stage?.close();
+    player?.close();
+    if (!state.film) clock.playing = false;
+    const media = Object.values(item.sides);
+    const videos = media.some(m => m.video);
+    const pictures = media.some(m => m.image);
+    el('format').hidden = !media.some(m => m.image && m.video);
+    const modes = el('modes');
+    const sides = Object.keys(item.sides);
+    const compare = sides.length > 1;
+    const aligned = !state.crop || Array.isArray(item.focus);
+    const wipe =
+      aligned &&
+      !state.film &&
+      sides.slice(-2).every(role => item.sides[role as keyof TaskItem['sides']]?.image) &&
+      !item.attention?.includes('size-mismatch');
+    const names = compare
+      ? [
+          'compare',
+          ...(wipe ? ['split'] : []),
+          ...sides,
+          ...(item.difference && aligned && !state.film ? ['difference'] : []),
+        ]
+      : sides;
+    if (!names.includes(state.mode)) state.mode = names[0] ?? '';
+    const identity = JSON.stringify([names, item.labels]);
+    if (modes.dataset.names !== identity) {
+      modes.dataset.names = identity;
+      modes.replaceChildren();
+      if (compare)
+        for (const role of names) {
+          const b = button(headings[role], mediaIcon[role], () => {
+            if (state.mode !== role) {
+              state.mode = role;
+              render();
+            }
+          });
+          b.dataset.mode = role;
+          modes.append(b);
+        }
+    }
+    modes.hidden = !compare;
+    for (const b of modes.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(state.mode === b.dataset.mode));
+    btn('movie').setAttribute('aria-pressed', String(state.film));
+    btn('still').setAttribute('aria-pressed', String(!state.film));
+    indicator(modes);
+    indicator(el('format'));
+    el('actions').replaceChildren();
+    if (item.focus && (pictures || videos)) {
+      const b = button(state.crop ? '查看全图' : '聚焦细节', state.crop ? 'Scan' : 'Focus', () => {
+        state.crop = !state.crop;
+        render();
+        el('actions').querySelector('button')?.focus({ preventScroll: true });
+      });
+      b.setAttribute('aria-pressed', String(state.crop));
+      el('actions').append(b);
+    }
+    el('empty').hidden = !!media.length;
+    el('views').hidden = !media.length;
+    el('feedback').hidden = true;
+    const next = makeStage(item, state, controls, headings, glyph, prototype, feedback);
+    stage = next;
+    btn('copy-view').hidden =
+      !el('views').querySelector('.layer :is(img,video)') || !!el('views').querySelector('.prototype-only');
+    loupe.reset(state.mode !== 'split' && !!el('views').querySelector('img,video'));
+    const markers =
+      item.markers ??
+      timeline(
+        item,
+        next.videos.map(v => v.dataset.role!),
+      ).points;
+    player = playback(next.videos, markers, clock, feedback, loupe.update);
+    loupe.update();
+  }
+  function setFilm(on: boolean) {
+    if (on === state.film) return;
+    state.film = on;
+    render();
+  }
+  btn('movie').onclick = () => setFilm(true);
+  btn('still').onclick = () => setFilm(false);
+  const show = () => {
+    const [id, params] = location.hash.slice(1).split('?');
+    const query = new URLSearchParams(params);
+    index = Math.max(
+      0,
+      items.findIndex(item => item.id === id),
+    );
+    const row = items[index];
+    const headings: Record<string, string> = { ...labels, ...row.labels };
+    document.querySelectorAll<HTMLElement>('.export-status').forEach(status => {
+      status.hidden = true;
+    });
+    for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
+    player?.close();
+    player = undefined;
+    links.forEach((a, i) => (i === index ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
     links[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     el('subject').textContent = row.title;
     el('count').textContent = index + 1 + ' / ' + items.length;
-    el<HTMLButtonElement>('prev').disabled = index === 0;
-    el<HTMLButtonElement>('next').disabled = index === items.length - 1;
+    btn('prev').disabled = !index;
+    btn('next').disabled = index + 1 === items.length;
     el('note').textContent = row.note ?? '';
     const messages: Record<string, string | undefined> = {
       gap: row.gap,
+      issue: row.issue,
       'missing-implementation': '还没有对应的实现。',
       'missing-recording': '实现缺少动效录屏。',
       'missing-image': '实现缺少对应截图。',
-      'size-mismatch': '两张截图的尺寸不一致，已跳过像素对比。',
+      'size-mismatch': '截图尺寸不同，已跳过滑动和像素对照。',
+      'environment-mismatch': '两侧的语言或主题不一致。',
+      'actions-mismatch': '两侧执行的操作不同，请核对比较条件。',
+      'timing-mismatch': '录屏中的操作时间相差超过两帧。请分别查看动作标记，再比较响应速度。',
     };
-    el('gap').textContent = (row.attention ?? []).map(item => messages[item]).join(' ');
-    const all = new Map<string, Media>(Object.entries(row.sides));
-    const images = new Map<string, HTMLImageElement>();
-    if (row.difference) all.set('difference', { image: row.difference });
-    for (const [role, entry] of all)
-      if (entry.image) {
-        const image = new Image();
-        image.alt = row.title + ' · ' + labels[role];
-        image.src = entry.image;
-        images.set(role, image);
-      }
-    const modes = el('modes'),
-      actions = el('actions'),
-      views = el('views');
-    const choices = new Map<string, HTMLButtonElement>();
-    const multiple = Object.keys(row.sides).length > 1;
-    let focus = Boolean(row.focus);
-    let mode = multiple ? 'compare' : Object.keys(row.sides)[0];
-    let film = [...all.values()].some(m => m.video) && !images.size;
-    const filename = (role: string) => row.id + '-' + role + '.png';
-    const zoomView: ZoomView = {
-      title: el('subject'),
-      theme: document.documentElement.dataset.theme!,
-      sides: [...images.keys()],
-      size(which) {
-        const list = which === 'compare' ? [...images.values()] : [images.get(which)!];
-        return {
-          width: Math.max(...list.map(i => i.naturalWidth)),
-          height: Math.max(...list.map(i => i.naturalHeight)),
-        };
-      },
-      plane(side) {
-        const img = images.get(side)!;
-        const clone = img.cloneNode() as HTMLImageElement;
-        clone.removeAttribute('style');
-        clone.style.width = 'calc(' + img.naturalWidth + 'px * var(--preview-scale))';
-        return clone;
-      },
-      png: role => embeddedPng(images.get(role)!.src),
-      filename,
-    };
-    function render() {
-      for (const video of views.querySelectorAll('video')) video.pause();
-      views.replaceChildren();
-      actions.replaceChildren();
-      el('feedback').textContent = '';
-      for (const [value, b] of choices) b.setAttribute('aria-pressed', String(value === mode));
-      const videos: HTMLVideoElement[] = [];
-      const selected = [...all].filter(([role]) => (mode === 'compare' ? role !== 'difference' : mode === role));
-      let hasVisual = false;
-      for (const [role, media] of selected) {
-        const figure = document.createElement('figure');
-        const caption = document.createElement('figcaption');
-        caption.textContent = role === 'difference' ? '像素差异 · 颜色越深，差异越大' : labels[role];
-        const title = row.title + ' · ' + labels[role];
-        if (media.prototype && (media.image || media.video))
-          caption.append(button('交互体验', () => tryPrototype(media.prototype!, title)));
-        const image = images.get(role);
-        const stage = document.createElement('div');
-        stage.className = 'media';
-        let visual: HTMLImageElement | HTMLVideoElement | undefined = image;
-        if (media.video && (film || !image)) {
-          const video = document.createElement('video');
-          video.setAttribute('aria-label', title);
-          video.muted = true;
-          video.playsInline = true;
-          video.src = media.video;
-          videos.push(video);
-          visual = video;
-          video.onclick = () => el('play').click();
-          video.preload = 'auto';
-        } else if (image) {
-          const png = el<HTMLTemplateElement>('png-actions').content.cloneNode(true) as DocumentFragment;
-          for (const b of png.querySelectorAll<HTMLButtonElement>('button')) {
-            b.setAttribute('aria-label', labels[role] + (b.dataset.png === 'copy' ? ' · 复制图片' : ' · 下载图片'));
-            b.onclick = () => exportPng(b, () => embeddedPng(image.src), filename(role));
-          }
-          caption.append(png);
-          const enlarge = button('放大', () => openZoom(zoomView, enlarge, { mode: role }));
-          enlarge.className = 'pane-trigger';
-          enlarge.setAttribute('aria-label', '放大' + title);
-          stage.append(enlarge);
-        }
-        if (visual) {
-          stage.append(visual);
-          if (row.focus && focus) {
-            const [x, y, w, h] = row.focus;
-            const size = () => {
-              if (!stage.contains(visual)) return;
-              const width = visual instanceof HTMLImageElement ? visual.naturalWidth : visual.videoWidth;
-              const height = visual instanceof HTMLImageElement ? visual.naturalHeight : visual.videoHeight;
-              if (x + w > width || y + h > height) {
-                el('feedback').textContent = '局部范围超出画面，已显示全图。';
-                return;
-              }
-              stage.style.aspectRatio = w + '/' + h;
-              stage.classList.add('cropped');
-              visual.style.width = (width / w) * 100 + '%';
-              visual.style.left = (-x / w) * 100 + '%';
-              visual.style.top = (-y / h) * 100 + '%';
-            };
-            if (visual instanceof HTMLVideoElement) visual.onloadedmetadata = size;
-            else if (visual.complete) size();
-            else visual.onload = size;
-          } else {
-            visual.removeAttribute('style');
-            if (visual instanceof HTMLImageElement) visual.onload = null;
-          }
-          hasVisual = true;
-        } else if (media.prototype) stage.append(button('打开交互原型', () => tryPrototype(media.prototype!, title)));
-        figure.append(caption, stage);
-        views.append(figure);
-      }
-      if (hasVisual && row.focus)
-        actions.append(
-          button(focus ? '查看全图' : '聚焦细节', () => {
-            focus = !focus;
-            render();
-          }),
-        );
-      if (selected.some(([, m]) => m.video && m.image))
-        actions.append(
-          button(film ? '查看截图' : '查看动效', () => {
-            film = !film;
-            render();
-          }),
-        );
-      playback(videos);
+    const warning = (row.attention ?? [])
+      .map(item => messages[item])
+      .filter(Boolean)
+      .join(' ');
+    el('prototypes').replaceChildren();
+    const media = Object.values(row.sides);
+    el('gap').textContent = media.length ? warning : '';
+    el('empty').querySelector('p')!.textContent = media.length ? '' : warning;
+    const demos = Object.entries(row.sides).filter(([, m]) => m.prototype && (m.video || m.image));
+    for (const [role, { prototype: url }] of demos) {
+      const b = button(demos.length > 1 ? headings[role] + ' · 体验' : '体验原型', 'MousePointer2', () =>
+        prototype(url!, row.title + ' · ' + headings[role]),
+      );
+      b.className = 'pill primary';
+      el('prototypes').append(b);
     }
-    modes.replaceChildren();
-    if (multiple) {
-      for (const role of ['compare', ...all.keys()]) {
-        const b = button(role === 'compare' ? '并排' : labels[role], () => {
-          mode = role;
-          render();
-        });
-        choices.set(role, b);
-        modes.append(b);
-      }
-    }
+    state.crop = !!row.focus && query.get('full') !== '1';
+    state.split = Math.max(0, Math.min(100, Number(query.get('split') ?? 50) || 0));
+    state.film =
+      media.some(m => m.video) &&
+      (!media.some(m => m.image) ||
+        (query.has('time') && query.get('media') !== 'still') ||
+        query.get('media') === 'video');
+    state.mode = query.get('view') ?? '';
+    clock.rate = query.get('rate') === '0.5' ? 0.5 : 1;
+    clock.time = Math.max(0, Number(query.get('time')) || 0);
+    clock.playing = false;
     render();
-  }
+    loupe.restore(query.get('lens'));
+    const role = query.get('try');
+    if (role && Object.hasOwn(row.sides, role)) {
+      const url = row.sides[role as keyof TaskItem['sides']]?.prototype;
+      if (url) prototype(url, row.title + ' · ' + headings[role]);
+    }
+    document.querySelector('main')!.scrollTop = 0;
+  };
   const step = (d: number) => {
     if (items[index + d]) location.hash = items[index + d].id;
   };
-  el('prev').onclick = () => step(-1);
-  el('next').onclick = () => step(1);
+  btn('prev').onclick = () => step(-1);
+  btn('next').onclick = () => step(1);
+  if (el('pending'))
+    btn('pending').onclick = () => {
+      for (let i = 1; i <= items.length; i++) {
+        const at = (index + i) % items.length;
+        if (items[at].attention?.length) {
+          if (at === index && drawer.open) drawer.close();
+          else location.hash = items[at].id;
+          break;
+        }
+      }
+    };
+  const previews = new IntersectionObserver(
+    entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        previews.unobserve(target);
+        const link = target as HTMLAnchorElement;
+        const row = items[Number(link.dataset.index)];
+        const media = row.sides.implemented ?? row.sides.proposal ?? row.sides.approved ?? row.sides.before;
+        const thumb = link.querySelector<HTMLElement>('.thumb')!;
+        if (media?.image) {
+          const image = new Image();
+          image.alt = '';
+          image.decoding = 'async';
+          image.src = media.image;
+          thumb.replaceChildren(image);
+        } else if (media?.video) {
+          const video = document.createElement('video');
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'metadata';
+          video.src = media.video;
+          thumb.classList.add('clip');
+          thumb.prepend(video);
+        }
+      }
+    },
+    { rootMargin: '100px' },
+  );
+  links.forEach(link => {
+    link.onclick = () => {
+      if (drawer.open) drawer.close();
+    };
+    previews.observe(link);
+  });
+  btn('copy-view').onclick = event => {
+    const b = btn('copy-view');
+    player?.pause();
+    b.dataset.png = event.altKey || !navigator.clipboard?.write ? 'download' : 'copy';
+    controls.exportPng(b, () => snapshot(el('views'), state.split), items[index].id + '-review.png');
+  };
+  function cleanUrl() {
+    const url = new URL(location.href);
+    // A link can carry a Hub access key. Only preserve the keyless report route.
+    const review = url.searchParams.get('review') ?? (url.searchParams.has('key') ? url.pathname : null);
+    url.search = '';
+    url.username = '';
+    url.password = '';
+    if (review && /^\/p\/[\w-]+\/review\/task-[0-9a-f]{64}\.html$/.test(review)) {
+      url.pathname = '/';
+      url.searchParams.set('review', review);
+    }
+    return url;
+  }
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  btn('demo-link').onclick = async () => {
+    const status = el('demo-status');
+    try {
+      await navigator.clipboard.writeText(cleanUrl().href);
+      status.textContent = '已复制原型链接，将从初始状态打开';
+    } catch {
+      status.textContent = '无法写入剪贴板，可复制地址栏中的链接';
+    }
+    status.hidden = false;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => {
+      status.hidden = true;
+    }, 2600);
+  };
+  dialog.addEventListener('close', () => {
+    el('demo-status').hidden = true;
+  });
+  function position() {
+    const q = new URLSearchParams();
+    if (state.mode && state.mode !== 'compare' && Object.keys(items[index].sides).length > 1) q.set('view', state.mode);
+    if (state.mode === 'split') q.set('split', String(state.split));
+    if (loupe.enabled()) q.set('lens', loupe.position());
+    if (items[index].focus && !state.crop) q.set('full', '1');
+    if (stage?.videos.length) {
+      if (!state.film) q.set('media', 'still');
+      q.set('time', (player?.now() ?? clock.time).toFixed(3));
+      if (clock.rate !== 1) q.set('rate', String(clock.rate));
+    } else if (state.film) q.set('media', 'video');
+    return '#' + items[index].id + (q.size ? '?' + q : '');
+  }
+  // Keep annotations and reloads on the same evidence without adding a history entry per adjustment.
+  function reflect() {
+    if (dialog.open || (location.hash && location.hash.slice(1).split('?')[0] !== items[index].id)) return;
+    const hash = position();
+    if (hash !== location.hash) history.replaceState(null, '', hash);
+  }
+  for (const id of ['modes', 'actions', 'format', 'player', 'loupe', 'views'])
+    el(id).addEventListener('click', reflect);
+  for (const id of ['views', 'player']) el(id).addEventListener('change', reflect);
+  el('views').addEventListener('pointerup', () => {
+    if (loupe.enabled()) reflect();
+  });
+  el('views').addEventListener('keyup', e => {
+    if (loupe.enabled() && e.key.startsWith('Arrow')) reflect();
+  });
+  btn('copy-link').onclick = async () => {
+    const url = cleanUrl();
+    url.hash = position();
+    try {
+      await navigator.clipboard.writeText(url.href);
+      feedback('已复制当前画面链接');
+    } catch {
+      feedback('无法写入剪贴板，可在地址栏复制当前链接。');
+      history.replaceState(null, '', url.href);
+    }
+  };
   window.addEventListener('keydown', e => {
     if (
-      document.querySelector('dialog[open]') ||
+      e.defaultPrevented ||
+      document.querySelector('dialog[open],:popover-open') ||
       e.altKey ||
       e.metaKey ||
       e.ctrlKey ||
       e.target instanceof HTMLInputElement
     )
       return;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      step(e.key === 'ArrowLeft' ? -1 : 1);
-    }
+    const key = e.key.toLowerCase();
+    if (key === 'arrowleft' || key === 'arrowright') step(key === 'arrowleft' ? -1 : 1);
+    else if ((key === 'z' || (key === 'escape' && loupe.enabled())) && !btn('loupe').hidden) btn('loupe').click();
+    else if (key === 'b') directory();
+    else if (key === 'f' || (key === 'escape' && root.classList.contains('studio'))) studio();
+    else if (key === '?') modal('guide').showModal();
+    else if (!el('player').hidden && (key === ',' || key === '.')) player?.step(key === ',' ? -1 : 1);
+    else if (
+      key === ' ' &&
+      !el('player').hidden &&
+      (!(e.target instanceof HTMLButtonElement) || el('player').contains(e.target))
+    ) {
+      if (!e.repeat) player?.toggle();
+    } else return;
+    e.preventDefault();
   });
   window.addEventListener('hashchange', show);
+  panel();
   show();
 }

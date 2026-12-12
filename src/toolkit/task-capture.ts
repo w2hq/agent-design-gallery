@@ -1,0 +1,133 @@
+import { mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { parse as parseHtml } from 'parse5';
+import { CliError } from '../cli-output.ts';
+import { captureLocalPage } from './scene-capture.ts';
+import { sceneTarget, sceneViewport } from './scene-provider.ts';
+import type { Theme } from './theme.ts';
+import type { Task } from './task-contract.ts';
+import type { TaskCapture } from './scene-timing.ts';
+export type { TaskCapture } from './scene-timing.ts';
+
+type CaptureOptions = { dir: string; theme: Theme; record: boolean; signal?: AbortSignal };
+
+function invalid(message: string): never {
+  throw new CliError('USAGE_INVALID', 'Task capture: ' + message);
+}
+
+function parse(input: unknown) {
+  const fields = ['url', 'html', 'viewport', 'locale', 'actions', 'ready'];
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Object.keys(input).some(key => !fields.includes(key))
+  )
+    invalid('Use only url or html, viewport, locale, actions and ready.');
+  const { url, html, viewport: size, locale = 'en-US', actions, ready } = input as Record<string, unknown>;
+  if ((url === undefined) === (html === undefined)) invalid('Provide exactly one of url or html.');
+  if (html !== undefined && (typeof html !== 'string' || path.isAbsolute(html) || !/\.html?$/i.test(html)))
+    invalid('Use a relative path to a standalone HTML file.');
+  const viewport = sceneViewport(size);
+  if (!viewport) invalid('Use WIDTHxHEIGHT with 1–4096 pixels per side.');
+  if (typeof locale !== 'string' || !/^[a-z]{2,3}(?:-[a-z]{4})?(?:-[a-z]{2}|-\d{3})?$/i.test(locale))
+    invalid('Use a locale such as en-US or zh-CN.');
+  if (url !== undefined && typeof url !== 'string') invalid('Use a loopback HTTP(S) URL.');
+  let target;
+  try {
+    target = sceneTarget({ url: url ?? 'http://127.0.0.1/', actions, ready } as Parameters<typeof sceneTarget>[0]);
+  } catch {
+    invalid('Check the loopback HTTP(S) URL, actions and ready.selector.');
+  }
+  if (actions === null || (ready && Object.keys(ready).length !== 1)) invalid('Check actions and ready.selector.');
+  for (const action of target.actions) {
+    const value = Object.values(action)[0];
+    if (typeof value === 'object' && Object.keys(value).length !== 2)
+      invalid('Use only selector and value for fill, or selector and key for press.');
+  }
+  return { target, html, viewport, locale: Intl.getCanonicalLocales(locale)[0] };
+}
+
+async function prototype(dir: string, file: string, signal?: AbortSignal) {
+  try {
+    const root = await realpath(dir);
+    const resolved = await realpath(path.resolve(root, file));
+    const relative = path.relative(root, resolved);
+    if (!relative.startsWith('..' + path.sep) && !path.isAbsolute(relative) && /\.html?$/i.test(resolved)) {
+      const info = await stat(resolved);
+      if (info.isFile() && info.size) return await readFile(resolved, { signal });
+    }
+  } catch {
+    // Paths are private task inputs.
+  }
+  invalid('Provide a readable, non-empty HTML file within the task directory.');
+}
+
+export async function prototypeTask(
+  files: string[],
+  root: string,
+  options: { title?: string; labels?: string[]; viewport?: string },
+  theme: Theme,
+  signal: AbortSignal,
+) {
+  const viewport = sceneViewport(options.viewport);
+  if (!viewport) invalid('Use WIDTHxHEIGHT with 1–4096 pixels per side.');
+  const items: Task['items'] = [];
+  for (const [i, input] of files.entries()) {
+    const file = path.resolve(root, input);
+    const html = await prototype(path.dirname(file), path.basename(file), signal);
+    const page = parseHtml(html.toString());
+    const doc = page.childNodes.find(node => node.nodeName === 'html');
+    const head = doc && 'childNodes' in doc && doc.childNodes.find(node => node.nodeName === 'head');
+    const element = head && 'childNodes' in head && head.childNodes.find(node => node.nodeName === 'title');
+    const label =
+      element &&
+      'childNodes' in element &&
+      element.childNodes
+        .map(node => ('value' in node ? node.value : ''))
+        .join('')
+        .trim();
+    const title = options.labels?.[i]?.trim() || label || path.parse(file).name;
+    const target = sceneTarget({ url: 'http://127.0.0.1/' });
+    const { png, capture } = await captureLocalPage({ target, viewport, html, signal, locale: 'en-US' }, theme);
+    const proposal = {
+      image: 'data:image/png;base64,' + png.toString('base64'),
+      prototype: 'data:text/html;base64,' + html.toString('base64'),
+      capture,
+    };
+    const index = String(i + 1).padStart(2, '0');
+    items.push({ id: 'option-' + index, title: files.length > 1 ? index + ' · ' + title : title, sides: { proposal } });
+  }
+  const task: Task = { title: options.title ?? (items.length === 1 ? items[0].title : '方案对比'), items };
+  return { task, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
+}
+
+export async function captureTaskPage(
+  input: unknown,
+  { dir, theme, record, signal }: CaptureOptions,
+): Promise<{ image: string; video?: string; capture: TaskCapture }> {
+  const source = parse(input);
+  const { viewport, locale, target } = source;
+  let temporary: string | undefined;
+  try {
+    signal?.throwIfAborted();
+    const html = source.html ? await prototype(dir, source.html, signal) : undefined;
+    if (record) temporary = await mkdtemp(path.join(tmpdir(), 'adg-task-record-'));
+    const recording = temporary && path.join(temporary, 'page.webm');
+    const { png, capture } = await captureLocalPage({ target, viewport, locale, html, signal }, theme, recording);
+    signal?.throwIfAborted();
+    const image = 'data:image/png;base64,' + png.toString('base64');
+    if (!recording) return { image, capture };
+    const video = await readFile(recording, { signal });
+    if (video.subarray(0, 4).toString('hex') !== '1a45dfa3')
+      throw new CliError('RENDER_FAILED', 'Task capture: missing WebM recording.');
+    return { image, video: 'data:video/webm;base64,' + video.toString('base64'), capture };
+  } catch (error) {
+    if (signal?.aborted) throw new DOMException('Task capture cancelled.', 'AbortError');
+    if (error instanceof CliError) throw error;
+    throw new CliError('RENDER_FAILED', 'Task capture failed while processing local media.');
+  } finally {
+    if (temporary) await rm(temporary, { recursive: true, force: true });
+  }
+}

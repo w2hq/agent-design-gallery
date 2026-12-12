@@ -4,6 +4,7 @@ import { CliError } from '../cli-output.ts';
 import { openWorkingScene, sceneError } from './scene-revision.ts';
 import { resolveThemes } from './theme.ts';
 import type { Theme } from './theme.ts';
+import type { TaskCapture } from './scene-timing.ts';
 import type { ProjectConfig } from './config.ts';
 
 export interface SceneSelectionOptions {
@@ -18,7 +19,7 @@ interface SceneCaptureOptions extends SceneSelectionOptions {
   record?: boolean;
 }
 type CaptureResult = { id: string; layer: string; board: string; theme: Theme } & (
-  | { status: 'passed'; width: number; height: number; path?: string; videoPath?: string }
+  | { status: 'passed'; width: number; height: number; path?: string; videoPath?: string; capture?: TaskCapture }
   | { status: 'failed'; error: string; failure: ReturnType<typeof sceneError> }
 );
 
@@ -96,11 +97,12 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
           try {
             const name = scene.id + '-' + theme;
             const recording = recordings && path.join(recordings, name + '.webm');
-            const png = await capture!.capture(scene, theme, recording);
+            const { png, capture: metadata } = await capture!.render(scene, theme, recording);
             controller.signal.throwIfAborted();
             const file = options.render ? path.join(output, name + '.png') : undefined;
             const videoPath = path.join(output, name + '.webm');
-            if (recording && !(await stat(recording)).size) throw new Error('Empty scene recording for ' + scene.id);
+            if (recording && (!metadata || !(await stat(recording)).size))
+              throw new Error('Incomplete scene recording for ' + scene.id);
             if (file) await writeFile(file, png);
             if (recording) await rename(recording, videoPath);
             results[index] = {
@@ -112,7 +114,7 @@ export async function captureScenes(config: ProjectConfig, ids: string[], option
               width: scene.width,
               height: scene.height,
               ...(file ? { path: file } : {}),
-              ...(recording ? { videoPath } : {}),
+              ...(recording ? { videoPath, capture: metadata } : {}),
             };
           } catch (error) {
             failed(index, error);

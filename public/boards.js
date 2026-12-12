@@ -78,7 +78,17 @@ export function createBoardLayer(viewport, onSource, { onSelectFrame, onFocusFra
           node.className = 'chapter-board';
           node.style.cssText = `left:${group.x}px;top:${group.y}px;width:${group.width}px;height:${group.height}px`;
           const sources = group.assets ?? [];
-          node.innerHTML = `<header><div><p class="board-eyebrow"><b>${String(group.chapter ?? index + 1).padStart(2, '0')}</b>${escape(data.label)} · ${escape(group.layer)}</p><h1>${escape(group.title)}</h1></div><p>${sources.length} sources · ${sources.reduce((n, a) => n + a.parts.length, 0)} frames</p></header>`;
+          const frames = sources.reduce((n, asset) => n + asset.parts.length, 0);
+          node.innerHTML = `<header>
+            <div>
+              <p class="board-eyebrow"><b>${String(group.chapter ?? index + 1).padStart(2, '0')}</b><span>${escape(data.label)} · ${escape(group.layer)}</span></p>
+              <h1>${escape(group.title)}</h1>
+            </div>
+            <p class="board-counts">
+              <span>${icon('file', 15)}${sources.length} ${sources.length === 1 ? 'source' : 'sources'}</span>
+              <span>${icon('layout-grid', 15)}${frames} ${frames === 1 ? 'frame' : 'frames'}</span>
+            </p>
+          </header>`;
           for (const block of group.blocks ?? []) {
             const asset = sources.find(a => a.path === block.asset);
             if (!asset) continue;

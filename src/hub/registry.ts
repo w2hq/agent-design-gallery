@@ -316,12 +316,14 @@ export async function projectMetadata(record: RegisteredProject) {
     return { ...base, error: (error as Error).message };
   }
 }
-export async function listProjects(stateDirectory = defaultStateDirectory) {
+export async function registeredProjects(stateDirectory = defaultStateDirectory) {
   const records = (await registry(stateDirectory)).roots.flatMap(root => root.projects);
-  const unique = [...new Map(records.map(project => [project.path, project])).values()].sort((a, b) =>
+  return [...new Map(records.map(project => [project.path, project])).values()].sort((a, b) =>
     a.path.localeCompare(b.path),
   );
-  return Promise.all(unique.map(projectMetadata));
+}
+export async function listProjects(stateDirectory = defaultStateDirectory) {
+  return Promise.all((await registeredProjects(stateDirectory)).map(projectMetadata));
 }
 
 export async function registeredProject(directory: string, stateDirectory = defaultStateDirectory) {

@@ -1,16 +1,17 @@
 import type { AddressInfo } from 'node:net';
 import { createServer, type ServerResponse } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { startServer } from './server.ts';
-import { listProjects, listRoots, scanRoots, defaultStateDirectory } from './hub/registry.ts';
+import { listProjects, listRoots, registeredProjects, scanRoots, defaultStateDirectory } from './hub/registry.ts';
 import { proxy } from './hub/proxy.ts';
 import { listInstances, stopInstance } from './hub/instances.ts';
 import { hubKey, authorized } from './hub/auth.ts';
-import { hubFile, json, shell, viewerFile } from './http.ts';
+import { directLocal, hubFile, json, shell, viewerFile } from './http.ts';
 import { CliError, asCliError, type classifyError } from './cli-output.ts';
 import { loadConfig } from './toolkit/config.ts';
+import { hubTaskReviews } from './toolkit/task-catalog.ts';
 import { cleanup } from './toolkit/results.ts';
 import { hubPublicOrigin, publishHubAddress, reviewRouteFile } from './hub/project-link.ts';
 
@@ -31,6 +32,29 @@ interface HubOptions {
   onDiagnostic?: (error: Diagnostic, location?: unknown) => void;
   onFatal?: (error: CliError) => void;
   startViewer?: typeof startServer;
+}
+
+async function sendReview(response: ServerResponse, method: string | undefined, root: string, filename: string) {
+  const missing = () => json(response, 404, { error: 'Review file not found.' });
+  if (method !== 'GET' && method !== 'HEAD') return json(response, 405, { error: 'Review HTML files are read-only.' });
+  try {
+    const expected = path.join(await realpath(root), filename);
+    const target = await realpath(expected);
+    if (target !== expected || !(await stat(target)).isFile()) return missing();
+    const content = await readFile(target);
+    const digest = /^task-([a-f0-9]{64})\.html$/.exec(path.basename(filename))?.[1];
+    if (digest && createHash('sha256').update(content).digest('hex') !== digest) return missing();
+    response.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    response.end(method === 'HEAD' ? undefined : content);
+  } catch (error) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes((error as NodeJS.ErrnoException).code!)) return missing();
+    throw error;
+  }
 }
 
 export async function startHub({
@@ -76,6 +100,11 @@ export async function startHub({
         }
         return await shell(request, response, publicFile, (projectRoute && `/p/${projectRoute[1]}/`) as string);
       }
+      const localTask = /^\/local-review\/([0-9a-f]{20}\/task-[0-9a-f]{64}\.html)$/.exec(url.pathname);
+      if (localTask) {
+        if (!directLocal(request)) return json(response, 404, { error: 'Review file not found.' });
+        return await sendReview(response, request.method, stateDirectory, 'local-reviews/' + localTask[1]);
+      }
       if (!publicFile && !(await authorized(request, url, stateDirectory)))
         return json(response, 401, { error: 'Unauthorized' });
       if (
@@ -86,6 +115,8 @@ export async function startHub({
         return json(response, 403, { error: 'Cross-origin request refused.' });
       if (url.pathname === '/api/health' && request.method === 'GET') return json(response, 200, { id });
       if (url.pathname === '/api/projects' && request.method === 'GET') return json(response, 200, await projects());
+      if (url.pathname === '/api/reviews' && request.method === 'GET')
+        return json(response, 200, await hubTaskReviews(stateDirectory));
       if (url.pathname === '/api/instances' && request.method === 'GET')
         return json(response, 200, await listInstances(stateDirectory));
       if (stopRoute && request.method === 'POST') {
@@ -144,31 +175,10 @@ export async function startHub({
         const filename = reviewRouteFile(route[2]);
         if (filename) {
           if (!read) return json(response, 405, { error: 'Review HTML files are read-only.' });
-          const project = (await listProjects(stateDirectory)).find(item => item.slug === slug);
+          const project = (await registeredProjects(stateDirectory)).find(item => item.slug === slug);
           if (!project) return json(response, 404, { error: 'Unknown project; run adg root scan.' });
-          const config = await loadConfig(project.path, { checkVersion: false });
-          let content;
-          try {
-            const outputRoot = await realpath(config.output);
-            const expected = path.join(outputRoot, filename);
-            const target = await realpath(expected);
-            if (path.dirname(target) !== path.dirname(expected) || !(await stat(target)).isFile()) {
-              return json(response, 404, { error: 'Review file not found.' });
-            }
-            content = await readFile(target);
-          } catch (error) {
-            if (['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code!))
-              return json(response, 404, { error: 'Review file not found.' });
-            throw error;
-          }
-          response.writeHead(200, {
-            'Content-Type': 'text/html; charset=utf-8',
-            'Cache-Control': 'no-store',
-            'X-Content-Type-Options': 'nosniff',
-            'Referrer-Policy': 'no-referrer',
-          });
-          response.end(request.method === 'HEAD' ? undefined : content);
-          return;
+          const config = await loadConfig(project.path, { checkVersion: false, discover: false });
+          return await sendReview(response, request.method, config.output, filename);
         }
         let entry = viewers.get(slug);
         if (!entry) {

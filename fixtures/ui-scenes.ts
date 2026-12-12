@@ -13,6 +13,7 @@ import { startFixtureHub } from './hub-compare.ts';
 import { startReviewFixture } from './review-compare.ts';
 import { stableHub } from './stable-hub.ts';
 import { startComponentPreview } from './component-scenes.ts';
+import { prepareTaskReview } from './task-preview.ts';
 
 const exec = promisify(execFile);
 const root = path.resolve(import.meta.dirname, '..');
@@ -178,6 +179,16 @@ export const uiScenes = {
           server = await resource('hub-' + scene.kind, async () => {
             const stateDirectory = path.join(temporary, 'hub-' + scene.kind);
             if (scene.kind === 'populated') return stableHub(await startFixtureHub(0, stateDirectory), temporary);
+            if (scene.kind === 'recent') {
+              const hub = await startFixtureHub(0, stateDirectory);
+              try {
+                await prepareTaskReview(path.join(stateDirectory, 'fixture-projects', 'atlas'), 'light');
+                return await stableHub(hub, temporary);
+              } catch (error) {
+                await hub.close();
+                throw error;
+              }
+            }
             if (scene.kind === 'no-projects') {
               const empty = path.join(stateDirectory, 'empty-root');
               await mkdir(empty, { recursive: true });
@@ -199,7 +210,12 @@ export const uiScenes = {
             return { url: close.url, close };
           });
           url = '/' + scene.fixture;
-          initial = scene.fixture!.startsWith('embed-') ? '#embed-root' : '.masthead';
+          initial =
+            scene.fixture === 'task-review'
+              ? '#views .art .ready'
+              : scene.fixture!.startsWith('embed-')
+                ? '#embed-root'
+                : '.masthead';
         }
         signal.throwIfAborted();
         const selector = scene.ready ?? initial;

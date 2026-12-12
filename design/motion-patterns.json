@@ -19,7 +19,7 @@
       "interrupt": "retarget",
       "reduced": "instant",
       "consumers": [
-        {"file": "src/toolkit/review-controls.ts", "match": "css:.card-actions", "within": "cardActionStyles"},
+        {"file": "src/toolkit/review-controls.ts", "match": "css:.card-actions,.pane-actions", "within": "cardActionStyles"},
         {"file": "src/toolkit/review-controls.ts", "match": "css:.frame-card .card-head .origin strong svg,.scene-card .card-head h2 a svg", "within": "cardActionStyles"}
       ]
     },
@@ -33,6 +33,103 @@
       "reduced": "instant",
       "consumers": [
         {"file": "src/toolkit/review-controls.ts", "match": "css:.zoom-navigation button", "within": "controlStyles"}
+      ]
+    },
+    "control-response": {
+      "kind": "transition",
+      "action": "replace",
+      "effect": "crossfade",
+      "properties": ["background-color", "color", "transform", "scale", "box-shadow"],
+      "parameters": {"duration": "--motion-fast", "easing": "--ease-standard"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/access.css", "match": "css:.access-submit"},
+        {"file": "public/hub.css", "match": "css:.project-row,.instance-row,#hub button,.review-link"},
+        {"file": "public/style.css", "match": "css::is(#app-bar,.zoom) button"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.bar button,.tools button,nav button,.pill,#entries a,.enlarge", "within": "taskStyles"}
+      ]
+    },
+    "control-detail": {
+      "kind": "continuous",
+      "action": "follow",
+      "effect": "follow",
+      "properties": ["transform", "opacity", "background-color"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/hub.css", "match": "css:.hub-chevron,.project-folder::after,.project-folder>span,.hub-external,.theme-preview,.review-cover img"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.bar .glyph,.primary .glyph,.split-handle .glyph,#entries .thumb,.open-image .glyph,#player .glyph,#reset .glyph", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.mini,.appearances .glyph,.options button span,.options button span:before", "within": "taskStyles"}
+      ]
+    },
+    "selection-track": {
+      "kind": "continuous",
+      "action": "follow",
+      "effect": "follow",
+      "properties": ["transform", "width"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/style.css", "match": "css:#scope-tabs.has-selection::before"},
+        {"file": "src/toolkit/review-controls.ts", "match": "css:.review-segmented::before", "within": "controlStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.segment:before", "within": "taskStyles"}
+      ]
+    },
+    "menu-open": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "pop",
+      "properties": ["opacity", "transform"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/hub.css", "match": "keyframes:hub-menu-in"},
+        {"file": "public/hub.css", "match": "css:.hub-menu:popover-open"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:#preferences:popover-open,#brief-content:popover-open", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "keyframes:adg-menu", "within": "taskStyles"}
+      ]
+    },
+    "content-entrance": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "slide",
+      "properties": ["opacity", "translate", "transform"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "src/toolkit/review-controls.ts", "match": "css:#frame-zoom[open],.export-status:not([hidden])", "within": "controlStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.art:has(.ready),#experience[open],#guide[open],#feedback:not([hidden])", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "keyframes:adg-arrive", "within": "taskStyles"}
+      ]
+    },
+    "outline-slide": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "slide",
+      "properties": ["translate"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "src/toolkit/task-styles.ts", "match": "css:#drawer[open]", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "keyframes:adg-drawer", "within": "taskStyles"}
+      ]
+    },
+    "outline-width": {
+      "kind": "layout",
+      "action": "resize",
+      "effect": "size",
+      "properties": ["width"],
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-glide"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.moving-rail #rail,.moving-rail .brand", "within": "taskStyles"}
       ]
     },
     "busy-spinner": {

@@ -90,7 +90,7 @@ export default () => [
   await commit(atlas, 'feat(design): add status and accent primary button', '2025-12-31T23:48:00Z');
   await writeFile(
     path.join(atlas, 'design/tokens.css'),
-    tokensCss.replace('--surface-sunken: #f1f1ee;', '--surface-sunken: #e9e9e4;'),
+    tokensCss.replace(/--surface-sunken: [^;]*;/, '--surface-sunken: #e9e9e4;'),
   );
 
   return atlas;

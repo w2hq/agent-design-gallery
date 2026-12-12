@@ -6,7 +6,9 @@ Follow project approval rules. For managed areas choose one [source track](asset
 
 ## Task review
 
-Use [task review](agent-interface.md#task-review) for a decision or acceptance across related states. Preserve the chosen report and SHA-256. Match data, focus and actions in the real product. Review adjacent dialogs and recovery, including normal and reduced motion. Reusable [scenes](#scenes) can coexist with one-off evidence in `runs/`.
+For a routine change, exercise the real flow and use the existing project handoff. For an open question, share the smallest runnable experience that helps the reviewer choose. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
+
+For acceptance across related states, use [task review](agent-interface.md#task-review). Recover the chosen report with `adg review --read="$link" --json`. Match data, focus and actions in the product. Check the primary action, secondary controls, adjacent dialogs and recovery. Use recordings only for questions that depend on timing. Keep one-off evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
 
 ## One-time name migration
 

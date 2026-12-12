@@ -29,7 +29,9 @@ process.on('message', async (request: Request) => {
       if (!capture || !provider) throw new Error('The scene worker has not been initialized.');
       const scene = provider.scenes.find(scene => scene.id === request.scene);
       if (!scene) throw new Error('Scene missing from the project snapshot: ' + request.scene);
-      value = (await capture.capture(scene, request.theme, request.recording)).toString('base64');
+      const frame = await capture.render(scene, request.theme, request.recording);
+      const png = frame.png.toString('base64');
+      value = request.recording ? { png, capture: frame.capture } : png;
     } else if (request.operation === 'close') await capture?.close();
     else throw new Error('Unknown scene worker operation.');
     process.send?.({ id, value });

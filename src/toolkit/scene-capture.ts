@@ -1,5 +1,7 @@
+import { CliError } from '../cli-output.ts';
 import { launch, readyResources } from './browser.ts';
 import { sceneTarget } from './scene-provider.ts';
+import { observeInputs, type TaskCapture } from './scene-timing.ts';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { NormalizedSceneProvider, Scene } from './scene-provider.ts';
 import type { Theme } from './theme.ts';
@@ -7,9 +9,13 @@ import type { Browser, BrowserContext } from 'playwright';
 
 type Provider = NormalizedSceneProvider & Required<Pick<NormalizedSceneProvider, 'start'>>;
 type Session = Awaited<ReturnType<Provider['start']>>;
+interface CapturedPage {
+  png: Buffer;
+  capture: TaskCapture;
+}
 interface Batch {
   controller: AbortController;
-  jobs: Map<string, Promise<Buffer>>;
+  jobs: Map<string, Promise<CapturedPage>>;
   acquisitions: Promise<void>[];
   cleanupFailures: unknown[];
   browser?: Promise<Browser>;
@@ -71,22 +77,26 @@ async function release(batch: Batch) {
   if (failures.length) throw new AggregateError(failures, 'Scene cleanup failed.');
 }
 
+function newBatch(): Batch {
+  return { controller: new AbortController(), jobs: new Map(), acquisitions: [], cleanupFailures: [] };
+}
+
 export function createSceneCapture() {
   const batches = new Map<Provider, Batch>(),
-    pending = new Set<Promise<Buffer>>();
+    pending = new Set<Promise<CapturedPage>>();
   let closed = false;
   const cleanupFailures: unknown[] = [];
-  function capture(provider: Provider, scene: Scene, theme: Theme, recording?: string) {
+  function render(provider: Provider, scene: Scene, theme: Theme, recording?: string) {
     if (closed) throw cancelled();
     let batch = batches.get(provider);
     if (!batch) {
-      batch = { controller: new AbortController(), jobs: new Map(), acquisitions: [], cleanupFailures: [] };
+      batch = newBatch();
       batches.set(provider, batch);
     }
     const key = scene.id + ':' + theme + ':' + (recording ?? '');
     if (batch.jobs.has(key)) return batch.jobs.get(key)!;
     if (pending.size >= 4) throw new Error('Scene capture is busy; refresh to try again.');
-    const work = run(batch, provider, scene, theme, recording).finally(async () => {
+    const work = run(batch, { provider, scene }, theme, recording).finally(async () => {
       batch.jobs.delete(key);
       try {
         if (!batch.jobs.size && batches.get(provider) === batch) {
@@ -108,7 +118,8 @@ export function createSceneCapture() {
     return work;
   }
   return {
-    capture,
+    capture: async (...args: Parameters<typeof render>) => (await render(...args)).png,
+    render,
     async close() {
       closed = true;
       for (const batch of batches.values()) batch.controller.abort(cancelled());
@@ -119,33 +130,75 @@ export function createSceneCapture() {
   };
 }
 
-async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme, recording?: string): Promise<Buffer> {
-  const signal = AbortSignal.any([batch.controller.signal, AbortSignal.timeout(timeout)]);
+interface LocalPage {
+  target: ReturnType<typeof sceneTarget>;
+  viewport: { width: number; height: number };
+  locale: string;
+  html?: Buffer;
+  signal?: AbortSignal;
+}
+
+export async function captureLocalPage(source: LocalPage, theme: Theme, recording?: string) {
+  const batch = newBatch();
+  try {
+    return await run(batch, source, theme, recording);
+  } finally {
+    batch.controller.abort(cancelled());
+    await release(batch);
+  }
+}
+
+function startSession(batch: Batch, provider: Provider) {
+  if (!batch.session) {
+    const startSignal = AbortSignal.any([batch.controller.signal, AbortSignal.timeout(timeout)]);
+    batch.session = abortable(
+      async () => {
+        const session = await provider.start({ signal: startSignal });
+        if (typeof session?.open !== 'function' || typeof session.close !== 'function') {
+          if (typeof session?.close === 'function') await session.close();
+          throw new Error('start() must return an open() and close() method.');
+        }
+        return session;
+      },
+      startSignal,
+      session => session.close(),
+      batch.acquisitions,
+    );
+  }
+
+  return batch.session;
+}
+
+async function run(
+  batch: Batch,
+  source: { provider: Provider; scene: Scene } | LocalPage,
+  theme: Theme,
+  recording?: string,
+): Promise<CapturedPage> {
+  const local = 'target' in source ? source : undefined;
+  const signal = AbortSignal.any([
+    batch.controller.signal,
+    AbortSignal.timeout(timeout),
+    ...(local?.signal ? [local.signal] : []),
+  ]);
   let stage = 'start',
     context: BrowserContext | undefined;
   try {
-    if (!batch.session) {
-      const startSignal = AbortSignal.any([batch.controller.signal, AbortSignal.timeout(timeout)]);
-      batch.session = abortable(
-        async () => {
-          const session = await provider.start({ signal: startSignal });
-          if (typeof session?.open !== 'function' || typeof session.close !== 'function') {
-            if (typeof session?.close === 'function') await session.close();
-            throw new Error('start() must return an open() and close() method.');
-          }
-          return session;
-        },
-        startSignal,
-        session => session.close(),
-        batch.acquisitions,
-      );
-    }
-    const session = await abortable(() => batch.session!, signal);
-    stage = 'open';
-    const viewport = { width: scene.width, height: scene.height };
-    const { url, selector, actions, headers, clock } = sceneTarget(
-      await abortable(() => session.open(scene.id, { signal, theme, viewport }), signal),
-    );
+    const viewport = 'scene' in source ? { width: source.scene.width, height: source.scene.height } : source.viewport;
+    let target;
+    if ('provider' in source) {
+      const session = await abortable(() => startSession(batch, source.provider), signal);
+      stage = 'open';
+      target = sceneTarget(await abortable(() => session.open(source.scene.id, { signal, theme, viewport }), signal));
+    } else target = source.target;
+    const { url, selector, actions, headers, clock } = target;
+    const capture: TaskCapture = {
+      viewport: viewport.width + 'x' + viewport.height,
+      theme,
+      locale: local?.locale ?? 'en-US',
+      actions: actions.map(action => Object.keys(action)[0]),
+      ...(recording ? { marks: [] } : {}),
+    };
     stage = 'browser';
     batch.browser ??= abortable(launch, batch.controller.signal, browser => browser.close(), batch.acquisitions);
     const browser = await abortable(() => batch.browser!, signal);
@@ -156,7 +209,7 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
           colorScheme: theme,
           extraHTTPHeaders: headers,
           reducedMotion: recording ? 'no-preference' : 'reduce',
-          locale: 'en-US',
+          locale: capture.locale,
           timezoneId: 'UTC',
           serviceWorkers: 'block',
         }),
@@ -164,7 +217,7 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
       value => value.close(),
       batch.acquisitions,
     );
-    const page = await abortable(async () => {
+    const { page, timing } = await abortable(async () => {
       await context!.routeWebSocket('**/*', socket => socket.close());
       const page = await context!.newPage();
       await context!.route('**/*', route => {
@@ -175,6 +228,18 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
             (request.isNavigationRequest() && request.frame().page() !== page)
           )
             return route.abort();
+          if (local?.html) {
+            if (request.url() !== url.href || !request.isNavigationRequest() || request.frame() !== page.mainFrame())
+              return route.abort();
+            return route.fulfill({
+              contentType: 'text/html; charset=utf-8',
+              headers: {
+                'Content-Security-Policy':
+                  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; base-uri 'none'; form-action 'none'",
+              },
+              body: local.html,
+            });
+          }
           return route.continue();
         } catch {
           return route.abort();
@@ -199,7 +264,8 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
         }
       });
       await protocol.send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Response' }] });
-      return page;
+      const timing = capture.marks && actions.length ? await observeInputs(protocol, capture.marks) : undefined;
+      return { page, timing };
     }, signal);
     if (clock) await abortable(() => page.clock.setFixedTime(new Date(clock)), signal);
     stage = 'navigate';
@@ -212,16 +278,23 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
       );
     if (recording) {
       stage = 'record';
-      await abortable(() => page.screencast.start({ path: recording, size: viewport, fps: 30 }), signal);
+      // Chromium rounds the screencast limit down to even pixels. Let FFmpeg pad an odd edge instead of shrinking the page.
+      const size = local
+        ? { width: viewport.width + (viewport.width % 2), height: viewport.height + (viewport.height % 2) }
+        : viewport;
+      await abortable(() => page.screencast.start({ path: recording, size, fps: 30 }), signal);
+      timing?.start();
     }
     // Give hover, press and release distinct frames without spending the scene deadline on long sequences.
     const interval = Math.min(300, Math.floor(2400 / Math.max(actions.length, 1)));
     stage = 'actions';
-    for (const action of actions) {
+    for (const [index, action] of actions.entries()) {
+      if (local || recording) stage = 'actions, step ' + (index + 1);
       const [kind] = Object.keys(action),
         value = (action as Record<string, string | { selector: string; value?: string; key?: string }>)[kind];
       const node = page.locator('css=' + (typeof value === 'string' ? value : value.selector));
       if (recording && kind !== 'waitFor') await pause(interval, undefined, { signal });
+      timing?.begin(kind);
       await abortable(
         () =>
           kind === 'click'
@@ -235,6 +308,7 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
                   : node.first().waitFor({ state: 'visible', timeout }),
         signal,
       );
+      if (timing) await abortable(() => timing.end(), signal);
     }
     stage = 'ready';
     if (selector)
@@ -253,13 +327,28 @@ async function run(batch: Batch, provider: Provider, scene: Scene, theme: Theme,
       await abortable(() => page.screencast.stop(), signal);
     }
     stage = 'capture';
-    return await abortable(() => page.screenshot({ animations: 'disabled', timeout }), signal);
+    const png = await abortable(
+      () =>
+        page.screenshot({
+          animations: 'disabled',
+          // Stabilize a focused caret only for the still, leaving the recording's native blink intact.
+          ...(local ? { caret: 'initial', style: ':focus { caret-animation: manual !important }' } : {}),
+          timeout,
+        }),
+      signal,
+    );
+    return { png, capture };
   } catch (caught) {
     const error = caught as Error;
     if (batch.controller.signal.aborted) throw batch.controller.signal.reason;
-    const detail =
-      signal.aborted || error.name === 'TimeoutError' ? 'Timed out.' : String(error.message ?? error).split('\n')[0];
-    throw new Error('Scene ' + scene.id + ' (' + stage + '): ' + detail, { cause: error });
+    const timedOut = signal.aborted || error.name === 'TimeoutError';
+    if (recording || !('scene' in source)) {
+      const label = 'scene' in source ? 'Scene ' + source.scene.id : 'Task capture';
+      const detail = timedOut ? 'Timed out.' : stage === 'record' ? 'Check Playwright FFmpeg.' : 'Failed.';
+      throw new CliError('RENDER_FAILED', label + ' (' + stage + '): ' + detail);
+    }
+    const detail = timedOut ? 'Timed out.' : String(error.message ?? error).split('\n')[0];
+    throw new Error('Scene ' + source.scene.id + ' (' + stage + '): ' + detail, { cause: error });
   } finally {
     if (context)
       await abortable(() => context!.close(), AbortSignal.timeout(5000)).catch(error => {

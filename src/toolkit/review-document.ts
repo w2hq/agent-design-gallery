@@ -5,17 +5,9 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { restoreSpecimenAttributes } from './review-specimens.ts';
 import { renderCaptureExemptions } from './capture-exemptions.ts';
-import {
-  cardActionStyles,
-  controlStyles,
-  escape,
-  exportStatus,
-  icons,
-  pngButtons,
-  reviewScript,
-  themeButton,
-  zoomDialog,
-} from './review-controls.ts';
+import { reportMark, reportStyles, isolateSpecimen } from './report-styles.ts';
+import { Icon } from './runtime.ts';
+import { escape, exportStatus, icons, pngButtons, reviewScript, themeButton, zoomDialog } from './review-controls.ts';
 
 export interface ReviewReference {
   source: string;
@@ -139,7 +131,7 @@ function originHtml(origin: ReviewOrigin) {
   const parts = [origin.layer, origin.chapter, origin.title].filter(Boolean);
   const breadcrumbs = parts
     .map(part => `<span>${escape(part)}</span>`)
-    .join('<span class="crumb-separator" aria-hidden="true">/</span>');
+    .join(' <span class="crumb-separator" aria-hidden="true">/</span> ');
   const content = `<strong>${escape(origin.frame)}${origin.href ? icons.external : ''}</strong><span class="breadcrumbs">${breadcrumbs}</span>`;
   const title = escape([origin.frame, ...parts].join(' · '));
   return origin.href
@@ -181,6 +173,7 @@ function changeSectionsHtml({
     {
       id: 'added',
       title: 'Added',
+      icon: 'plus',
       count: counts.added,
       html: () =>
         variantSetsHtml(added, theme, itemHeading, frameViews, true) +
@@ -189,6 +182,7 @@ function changeSectionsHtml({
     {
       id: 'direct',
       title: 'Direct changes',
+      icon: 'pencil',
       count: counts.direct,
       html: () =>
         variantSetsHtml(direct, theme, itemHeading, frameViews, false) +
@@ -197,6 +191,7 @@ function changeSectionsHtml({
     {
       id: 'inherited',
       title: 'Inherited changes',
+      icon: 'layers',
       count: counts.inherited,
       html: () =>
         groups!
@@ -206,12 +201,14 @@ function changeSectionsHtml({
     {
       id: 'removed',
       title: 'Removed',
+      icon: 'minus',
       count: counts.removed,
       html: () => namesHtml(removed!.map(frame => originHtml(frame.origin))),
     },
     {
       id: 'moved',
       title: 'Moved',
+      icon: 'arrow-right-left',
       count: counts.moved,
       html: () =>
         namesHtml(
@@ -227,9 +224,10 @@ function changeSectionsHtml({
         id,
         title,
         count,
+        icon,
         html,
       }) => `<section id="${escape(sectionId(id))}" data-section="${id}" aria-labelledby="${escape(headingId(id))}">
-        <header class="section-head"><${sectionHeading} id="${escape(headingId(id))}">${title}</${sectionHeading}><span>${countLabel(count!)}</span></header>
+        <header class="section-head">${Icon({ name: icon, size: 16 }).toString()}<${sectionHeading} id="${escape(headingId(id))}">${title}</${sectionHeading}><span>${countLabel(count!)}</span></header>
         <div class="section-body">${html()}</div>
       </section>`,
     )
@@ -284,7 +282,7 @@ function commitGroupHtml(item: ReviewCommitGroup, theme: string, frameViews: Fra
 function mastheadRevisions(report: DocumentReport, activeCommits: ReviewCommitGroup[]) {
   const { base, head, currentKind, commits, selection, counts } = report;
   if (selection) {
-    return `<span class="selection-summary">${escape(selection.label)}</span><span class="revision-arrow" aria-hidden="true">·</span><span>${escape(countLabel(counts.selected ?? 0))}</span>`;
+    return `<span>${escape(countLabel(counts.selected ?? 0))}</span>`;
   }
   if (commits) {
     if (commits.length === 1) {
@@ -327,10 +325,11 @@ export function reviewDocument(
   const activeCommits = commits ? commits.filter(item => item.changed || item.failures.length) : [];
   const unchangedCommits = commits ? commits.filter(item => !item.changed && !item.failures.length) : [];
   const frameViews: FrameViews = { hasSets: false, hasCollapsedSets: false };
+  const showSelectionHeading = selection?.label !== 'Selected frames';
   const selectionMarkup = selection
     ? counts.selected
       ? `<section id="selected" data-section="selected" aria-labelledby="heading-selected">
-        <header class="section-head"><h2 id="heading-selected">${escape(selection.label)}</h2><span>${countLabel(counts.selected)}</span></header>
+        <header class="section-head" ${showSelectionHeading ? '' : 'hidden'}>${Icon({ name: 'frame', size: 16 }).toString()}<h2 id="heading-selected">${escape(selection.label)}</h2><span>${countLabel(counts.selected)}</span></header>
         <div class="section-body">${variantSetsHtml(cards, theme, 'h3', frameViews, true)}${unpreviewed.length ? `<p class="unpreviewed-label">Not previewed</p>${namesHtml(unpreviewed.map(frame => originHtml(frame.origin)))}` : ''}</div>
       </section>`
       : '<p>No matching frames.</p>'
@@ -388,19 +387,19 @@ export function reviewDocument(
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; ${framesPolicy}base-uri 'none'; form-action 'none'">
   <title>${escape(title)} · Design review</title>
   <style id="review-properties">${cssText(properties.join('\n'))}</style>
-  <style>${controlStyles}${cardActionStyles}${documentStyles}</style>
+  <style>${reportStyles}${isolateSpecimen}${documentStyles}</style>
 </head>
 <body>
   <header id="top" class="masthead">
     <div class="shell masthead-inner">
-      <h1 title="${escape(title)} · Design review">${escape(title)} <span>Review</span></h1>
-      <div class="revisions" aria-label="Compared revisions">
+      <div class="identity">${reportMark}<h1 title="${escape(title)} · Design review">${escape(title)}</h1><span>Review</span></div>
+      <div class="revisions" aria-label="${selection ? 'Selected frames' : 'Compared revisions'}" ${selection && counts.selected && showSelectionHeading ? 'hidden' : ''}>
         ${mastheadRevisions(report, activeCommits)}
       </div>
       <div class="masthead-actions">
-      <div class="view-choices" role="group" aria-label="Frame view" data-frame-views ${frameViews.hasSets ? '' : 'hidden'}>
-        <button type="button" class="review-choice" data-frame-view="grouped" aria-pressed="${initialView === 'grouped'}">Grouped</button>
-        <button type="button" class="review-choice" data-frame-view="all" aria-pressed="${initialView === 'all'}">All frames</button>
+      <div class="view-choices review-segmented" role="group" aria-label="Frame view" data-frame-views ${frameViews.hasSets ? '' : 'hidden'}>
+        <button type="button" class="review-choice" data-frame-view="grouped" aria-pressed="${initialView === 'grouped'}">${Icon({ name: 'layers', size: 14 }).toString()}Grouped</button>
+        <button type="button" class="review-choice" data-frame-view="all" aria-pressed="${initialView === 'all'}">${Icon({ name: 'layout-grid', size: 14 }).toString()}All frames</button>
       </div>
       <div class="theme-toggle" data-theme-toggle>
         <button type="button" class="theme-trigger" popovertarget="review-theme-menu" aria-label="Theme: ${initialMeta.label}" aria-expanded="false" aria-haspopup="menu" title="Theme: ${initialMeta.label}" data-theme-trigger>${initialMeta.icon}</button>
@@ -468,8 +467,8 @@ function variantLabels(cards: ReviewCard[]) {
 const highValueLayerOrder: Record<string, number> = { surfaces: 1, modules: 2, studies: 3 };
 
 function classifyCard(card: ReviewCard) {
-  const source = posix.normalize(card.source.replaceAll('\\', '/')).replace(/^design\//, '');
-  const [layer] = source.split('/');
+  const source = posix.normalize(card.source.replaceAll('\\', '/'));
+  const layer = card.origin.layer.toLowerCase();
   const width = Math.max(card.before?.width ?? 0, card.after?.width ?? 0);
   const height = Math.max(card.before?.height ?? 0, card.after?.height ?? 0);
   const area = width * height;
@@ -619,8 +618,9 @@ function cardHtml(
         <span>${side[0].toUpperCase() + side.slice(1)}</span>
         ${side === 'before' && card.previousOrigin ? `<small>${escape((card.previousOrigin as ReviewOrigin).title)} · ${escape((card.previousOrigin as ReviewOrigin).frame)}</small>` : ''}
         ${side === 'difference' ? `<span class="diff-meta">${card.differentPixels ? `<small>${card.differentPixels.toLocaleString('en-US')} px changed</small>` : ''}<small class="diff-theme-note" data-diff-theme-note hidden>${theme === 'dark' ? 'Dark' : 'Light'} diff</small></span>` : ''}
+        ${card[side] ? `<div class="pane-actions">${pngButtons()}</div>` : ''}
       </figcaption>`
-            }<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}">${single ? '' : icons.expand}</button>${single ? '' : `<div class="pane-actions">${pngButtons()}</div>`}` : '<span class="absent">Absent at base</span>'}</div></figure>`,
+            }<div class="stage">${card[side] ? `<button type="button" class="pane-trigger" data-enlarge="${side}" aria-label="Enlarge ${side} · ${escape(card.origin.frame)}" title="Enlarge ${side}"></button>` : '<span class="absent">Absent at base</span>'}</div></figure>`,
         )
         .join('')}
     </div>
@@ -736,6 +736,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
   function specimen(preview: Specimen, theme: string) {
     const host = document.createElement(preview.framed ? 'iframe' : 'div');
     host.className = 'specimen';
+    host.inert = true;
     host.dataset.specimenTheme = theme;
     const width = Math.ceil(preview.width),
       height = Math.ceil(preview.height);
@@ -790,10 +791,11 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     const stages = [...card.querySelectorAll('.stage')];
     const width = Math.ceil(Math.max(before?.width ?? 0, after?.width ?? 0));
     const height = Math.ceil(Math.max(before?.height ?? 0, after?.height ?? 0));
-    const available = Math.min(...stages.map(stage => stage.clientWidth)) - 28;
+    const available = Math.min(...stages.map(stage => stage.clientWidth)) - 16;
     if (!width || !height || available <= 0) return;
     const compact = card.closest('[data-compact-grid="true"][data-expanded="true"]');
-    const scale = Math.min(1, available / width, (compact ? 212 : 360) / height);
+    const maxHeight = compact ? 212 : Math.max(360, Math.min(720, window.innerHeight * 0.68));
+    const scale = Math.min(1, available / width, maxHeight / height);
     card.style.setProperty('--preview-scale', String(scale));
     card.style.setProperty('--plane-width', Math.ceil(width * scale) + 'px');
     card.style.setProperty('--plane-height', Math.ceil(height * scale) + 'px');
@@ -853,6 +855,13 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     sizes.observe(card);
     near.observe(card);
   }
+
+  let viewportHeight = window.innerHeight;
+  window.addEventListener('resize', () => {
+    if (window.innerHeight === viewportHeight) return;
+    viewportHeight = window.innerHeight;
+    for (const card of cards) if (!card.hidden) fit(card);
+  });
 
   const groupHeads = [...document.querySelectorAll<HTMLElement>('.group-head')];
   function fitCauses(head: HTMLElement) {
@@ -1174,6 +1183,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
     for (const button of document.querySelectorAll<HTMLElement>('[data-theme-choice]')) {
       const selected = button.dataset.themeChoice === themePreference;
       button.setAttribute('aria-checked', String(selected));
+      button.toggleAttribute('autofocus', selected);
       if (selected && themeTrigger) {
         const iconNode = button.querySelector('svg');
         if (iconNode) themeTrigger.replaceChildren(iconNode.cloneNode(true));
@@ -1227,7 +1237,13 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       next.focus();
     });
     themeTrigger.addEventListener('keydown', event => {
-      if (!themeMenu.matches(':popover-open')) return;
+      if (!themeMenu.matches(':popover-open')) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault();
+          themeMenu.showPopover();
+        }
+        return;
+      }
       if (event.key === 'ArrowDown' || event.key === 'Home') {
         event.preventDefault();
         choices[0]?.focus();
@@ -1240,139 +1256,106 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
 }
 
 const documentStyles = `
-  :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light;
-    --page:#f4f5f7;--top:#fff;--panel:#fff;--group:#eef0f3;--light-well:#edf0f4;--dark-well:#101319;--well:var(--light-well);--line:#d8dde5;--ink:#171d27;--muted:#596679;
-    --accent:#284b9e;--nav-tint:#e7edf9;--positive:#266844;--warning:#a16207;--danger:#c2453b;}
-  :root[data-theme="dark"]{color-scheme:dark;--page:#11141a;--top:#181c24;--panel:#1b2029;--group:#151a22;--well:var(--dark-well);
-    --line:#313a49;--ink:#eff3f9;--muted:#a5b0c2;--accent:#afc4ff;--nav-tint:#232e47;--positive:#8ed2ab;--warning:#f2cc60;--danger:#f08b80;}
-  *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;background:var(--page);color:var(--ink);font-size:14px;line-height:1.5}
-  h1,h2,h3,h4,p,ul,figure{margin:0} a{color:inherit;text-decoration:none}
-  code{font:12px/1.5 ui-monospace,"SF Mono",Menlo,monospace}
-  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-  .shell{max-width:1680px;margin-inline:auto;padding-inline:clamp(16px,2.6vw,42px)}
-  .masthead{background:var(--top);border-bottom:1px solid var(--line)}
-  .masthead-inner{min-height:55px;padding-block:8px;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:14px}
-  h1{min-width:0;font-size:17px;letter-spacing:-.025em;line-height:1.3;font-weight:670;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  h1 span{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:7px}
-  .revisions{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12px;white-space:nowrap}
-  .revisions code{color:var(--muted)}
-  .revision-arrow{color:var(--accent)}
-  .theme-toggle{display:inline-flex;align-items:center;border-left:1px solid var(--line);padding-left:14px}
-  .theme-trigger{display:grid;place-items:center;width:28px;height:28px;padding:0;
-    border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
-  .theme-trigger:hover,.theme-trigger[aria-expanded="true"]{background:var(--nav-tint);color:var(--accent)}
-  .theme-menu{position:fixed;margin:0;padding:4px;width:148px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);box-shadow:0 8px 24px rgb(0 0 0 / 18%)}
-  .theme-menu button{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:var(--ink);cursor:pointer;font-size:12px;text-align:left}
-  .theme-menu button:hover{background:var(--group)}
+  .theme-toggle{display:flex}
+  .theme-trigger{display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:var(--group);color:var(--ink);cursor:pointer}
+  .theme-trigger:hover,.theme-trigger[aria-expanded="true"]{background:var(--nav-tint);color:var(--iris)}
+  .theme-menu{position:fixed;margin:0;inset:auto;padding:5px;width:162px;border:0;border-radius:var(--radius-menu);background:var(--glass,var(--panel));
+    color:var(--ink);box-shadow:0 0 0 1px var(--line),var(--shadow-menu);backdrop-filter:blur(22px) saturate(140%)}
+  .theme-menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;
+    border:0;border-radius:var(--radius-row);background:transparent;color:var(--ink);cursor:pointer;text-align:left}
+  .theme-menu button:hover,.theme-menu button:focus-visible{background:var(--nav-tint)}
   .theme-menu button svg{flex:none;color:var(--muted)}
   .theme-menu button .theme-check{margin-left:auto;display:inline-flex;opacity:0}
-  .theme-menu button .theme-check svg{color:var(--accent)}
   .theme-menu button[aria-checked="true"] .theme-check{opacity:1}
-  .diff-meta{display:inline-flex;align-items:baseline;gap:6px}
-  .diff-theme-note{color:var(--warning)}
-  .diff-theme-note[hidden]{display:none}
-  .layout{padding-block:21px 72px}
-  main{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:42px}
-  [data-section],.commit-group,.frame-card{scroll-margin-top:24px}
-  .masthead-actions,.view-choices{display:flex;align-items:center;gap:6px}
-  .masthead-actions{gap:12px}
-  .variant-set{display:grid;gap:1px;min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);align-content:start}
-  .variant-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 10px;background:var(--group);border-radius:10px 10px 0 0}
+  .theme-menu button[aria-checked="true"] svg{color:var(--iris)}
+  .diff-meta{display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+  .diff-theme-note,.note-tag{color:var(--warning)}
+  [data-section],.commit-group,.frame-card{scroll-margin-top:22px}
+  .variant-set{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;align-content:start}
+  .variant-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
   .variant-head,.variant-heading{display:flex;align-items:center;gap:8px;min-width:0}
   .variant-head{justify-content:space-between}
-  .variant-heading{flex-wrap:wrap;font-size:12px}
-  .variant-heading strong{min-width:0;overflow-wrap:break-word}
-  .variant-heading span{color:var(--muted);white-space:nowrap}
-  .variant-head>[data-expand-variants]{flex-shrink:0;white-space:nowrap}
-  .variant-pills button{white-space:normal;text-align:left}
+  .variant-heading{flex-wrap:wrap}
+  .variant-heading strong{min-width:0;font-size:14px;font-weight:590}
+  .variant-heading span{color:var(--muted);white-space:nowrap;font-size:12px}
+  .variant-head>[data-expand-variants]{flex:none;background:transparent;color:var(--muted)}
+  [data-expand-variants]::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(1px) rotate(225deg)}
+  [data-expand-variants][aria-expanded="false"]::after{transform:translateY(-1px) rotate(45deg)}
   .variant-status{width:6px;height:6px;flex:none;border-radius:50%;background:var(--warning)}
   .variant-status[data-variant-status="added"]{background:var(--positive)}
-  .variant-status[data-variant-status="proposed"]{background:var(--accent)}
+  .variant-status[data-variant-status="proposed"]{background:var(--iris)}
   .variant-status[data-variant-status="selected"]{display:none}
-  .variant-grid{display:grid;gap:8px;min-width:0}
+  .variant-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--report-gap);min-width:0}
   .variant-set,
   :is([data-section="added"],[data-section="selected"]) .section-body > :is(:only-child,.frame-card:first-child:has(+ .variant-set)){grid-column:1/-1}
-  .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:minmax(0,1fr);padding:8px}
-  @media(min-width:541px){
+  @media(min-width:681px){
     :is([data-section="added"],[data-section="selected"]) .variant-set[data-expanded="true"] .variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   }
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-bar{padding-block:5px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-grid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));align-items:start;gap:5px;padding:6px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{min-height:30px;padding:3px 8px;gap:6px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions{right:6px}
+  .layout:has(#selected .variant-set[data-compact-grid="true"]){padding-top:18px}
+  #selected .section-body:has([data-compact-grid="true"]){gap:12px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"]{gap:5px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .variant-grid{grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));gap:9px;align-items:start}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-note{font-size:12px;line-height:1.4;padding:2px 10px 8px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .frame-card{border-radius:var(--radius-card)}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{min-height:30px;padding:3px 10px;gap:6px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions{right:5px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions .enlarge{width:24px;height:24px;min-height:24px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .origin strong{max-width:100%;font-size:13px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .origin strong{font-size:13px}
   .variant-set[data-compact-grid="true"][data-expanded="true"] .breadcrumbs{display:none}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .panes{padding:2px 5px 3px}
-  .variant-set[data-compact-grid="true"][data-expanded="true"] .stage{--stage-inset:6px;--stage-min-height:32px}
-  @media(min-width:820px){
-    .variant-set[data-compact-grid="true"][data-expanded="true"] [data-wide="true"]{grid-column:span 2}
-  }
-  .variant-grid>.frame-card{border-radius:8px}
-  .variant-set[data-expanded="false"] .frame-card{border-width:0;border-radius:0 0 10px 10px}
-  .variant-set .frame-card:target{box-shadow:inset 0 0 0 1px var(--accent)}
-  .commit-index ul{list-style:none;padding:8px 12px;display:grid;gap:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
-  .commit-index a{display:flex;align-items:baseline;gap:10px;padding:4px 6px;border-radius:6px;min-width:0}
-  .commit-index a:hover{background:var(--group)}
-  .commit-index code{color:var(--accent);flex:none}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .panes{padding:0 5px 5px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"] .stage{--stage-inset:4px;--stage-min-height:32px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"]:has(.frame-card:nth-child(4)) .variant-grid{gap:6px 9px}
+  .variant-set[data-compact-grid="true"][data-expanded="true"]:not(:has(.frame-card:nth-child(4))) .stage{--stage-inset:28px}
+  @media(min-width:820px){.variant-set[data-compact-grid="true"][data-expanded="true"] [data-wide="true"]{grid-column:span 2}}
+  .commit-index ul,.names{list-style:none;padding:8px;display:grid;gap:3px;background:var(--panel);box-shadow:var(--shadow-lift);border-radius:var(--radius-panel)}
+  .commit-index a{display:flex;align-items:baseline;gap:12px;padding:7px 10px;border-radius:var(--radius-row);min-width:0}
+  .commit-index a:hover{background:var(--nav-tint)}
+  .commit-index code{color:var(--iris);flex:none}
   .commit-index-subject{flex:1;min-width:0;font-weight:560;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
   .commit-index-meta{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
-  .commit-group{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;min-width:0}
-  .commit-head{display:grid;gap:5px;padding:12px 16px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
-  .commit-title-row{display:flex;align-items:baseline;gap:10px;min-width:0}
-  .commit-sha{flex:none;color:var(--accent);background:var(--nav-tint);border-radius:5px;padding:1px 7px}
-  .commit-title-row h2{flex:1;min-width:0;font-size:18px;letter-spacing:-.02em;font-weight:650;overflow-wrap:anywhere}
-  .commit-counts{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
+  .commit-group,.commit-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;min-width:0}
+  .commit-head{display:grid;gap:8px;padding-block-end:16px;border-bottom:1px solid var(--line)}
+  .commit-title-row{display:flex;align-items:center;gap:12px;min-width:0}
+  .commit-sha{flex:none;color:var(--iris);background:var(--nav-tint);border-radius:var(--radius-keycap);padding:3px 8px}
+  .commit-title-row h2{flex:1;min-width:0;font-size:21px;line-height:1.35;letter-spacing:-.025em;font-weight:650}
+  .commit-counts{font-size:12px;color:var(--muted)}
   .commit-meta{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
   .commit-range{display:inline-flex;align-items:baseline;gap:5px;margin-left:auto}
-  .commit-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;min-width:0}
   .commit-author{margin-left:auto;font-size:12px;color:var(--muted)}
-  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:13px;padding-bottom:10px;border-bottom:1px solid var(--line)}
-  .section-head h2{font-size:22px;letter-spacing:-.025em;font-weight:650}
-  .section-head h3{font-size:16px;letter-spacing:-.015em;font-weight:640}
-  [data-section="added"] .section-head :is(h2,h3){color:var(--positive)}
-  [data-section="selected"] .section-head :is(h2,h3){color:var(--accent)}
-  [data-section="direct"] .section-head :is(h2,h3),[data-section="inherited"] .section-head :is(h2,h3){color:var(--warning)}
-  [data-section="removed"] .section-head :is(h2,h3){color:var(--danger)}
-  .section-head>span,.group-head>span{color:var(--muted);font-size:12px;white-space:nowrap}
-  .section-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
+  .section-head{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:12px}
+  .section-head h2,.section-head h3{font-size:20px;letter-spacing:-.025em;font-weight:640;line-height:1.3}
+  .section-head h3{font-size:17px}
+  .section-head svg{color:var(--iris)}
+  [data-section="added"] .section-head svg{color:var(--positive)}
+  [data-section="direct"] .section-head svg{color:var(--coral)}
+  [data-section="removed"] .section-head svg{color:var(--danger)}
+  .section-head>span,.group-head>span{color:var(--muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .section-body,.group-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--report-gap);min-width:0}
   [data-section="inherited"] .section-body{gap:22px}
-  [data-section="added"] .section-body,[data-section="selected"] .section-body{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
-  [data-section="added"] .frame-card,[data-section="added"] .panes figure,[data-section="selected"] .frame-card,[data-section="selected"] .panes figure{display:flex;flex-direction:column}
-  [data-section="added"] .panes,[data-section="selected"] .panes{flex:1;align-items:stretch}
-  [data-section="added"] .stage,[data-section="selected"] .stage{flex:1}
-  .selection-summary{color:var(--ink);font-weight:560}
-  .card-note{padding:8px 12px 10px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-  .card-note .note-tag{color:var(--warning);font-weight:600;margin-right:4px}
-  .frame-card{border:1px solid var(--line);border-radius:11px;min-width:0;overflow:hidden;background:var(--panel);--plane-height:0px}
-  .frame-card:target{border-color:var(--accent)}
-  .card-head{padding:6px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-  .card-head :is(h3,h4){flex:1;min-width:0}
+  :is([data-section="added"],[data-section="selected"]) .section-body{grid-template-columns:repeat(2,minmax(0,1fr))}
+  :is([data-section="added"],[data-section="selected"]) :is(.frame-card,.panes figure){display:flex;flex-direction:column}
+  :is([data-section="added"],[data-section="selected"]) :is(.panes,.stage){flex:1}
+  .card-note{padding:0 calc(var(--card-gutter) + 2px) var(--card-gutter);display:grid;gap:4px;color:var(--muted);line-height:1.65}
+  .card-note .note-tag{font-weight:600;margin-right:4px}
+  .frame-card{--plane-height:0px}
   .origin{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
-  .origin strong{color:var(--ink);font-size:15px;font-weight:640;line-height:1.25}
-  .origin strong svg{display:inline-block;vertical-align:-2px;margin-left:5px;color:var(--accent)}
-  a.origin:hover strong{color:var(--accent)}
-  .breadcrumbs{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;color:var(--muted);font-size:11px;font-weight:500;line-height:1.3}
-  .crumb-separator{color:var(--muted);opacity:.65}
+  .origin strong{color:var(--ink)}
+  a.origin:hover strong{color:var(--iris)}
+  .breadcrumbs{display:flex;align-items:baseline;flex-wrap:wrap;gap:1px 7px;color:var(--muted);font-size:12px;font-weight:430;line-height:1.3}
+  .crumb-separator{color:var(--text-tertiary);opacity:.65}
   .card-head .origin{display:flex;align-items:baseline;gap:8px}
   .card-head .breadcrumbs,.card-head .origin strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .card-head .crumb-separator{margin-inline:6px}
+  .card-head .crumb-separator{margin-inline:3px}
   .card-head .origin strong{flex:none;max-width:100%}
   .card-meta:not(:has(.role-label)){display:none}
-  .card-meta{display:flex;gap:5px;align-items:center;white-space:nowrap;flex:none}
-  .role-label{font-size:10px;color:var(--accent);background:var(--nav-tint);border-radius:999px;padding:1px 7px}
-  .role-exempt{color:var(--warning);background:color-mix(in srgb,var(--warning) 14%,transparent)}
-  .panes{display:grid;grid-template-columns:repeat(var(--panes),minmax(0,1fr));gap:10px;padding:11px 12px 12px;align-items:start}
-  .panes figure{min-width:0}
-  figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:4px 8px;flex-wrap:wrap;font-size:11px;font-weight:630;color:var(--muted);padding:0 1px 6px}
-  figcaption small{font-size:10px;font-weight:400;font-variant-numeric:tabular-nums}
-  .stage{position:relative;display:grid;place-items:center;min-height:max(var(--stage-min-height,40px),calc(var(--stage-inset,16px) + var(--plane-height)));overflow:hidden;border-radius:7px;background:var(--well)}
-  .plane{position:relative;width:var(--plane-width);height:var(--plane-height)}
-  .plane>img{display:block;width:100%;height:100%;object-fit:contain;object-position:top left}
-  .specimen{position:absolute;inset:0 auto auto 0;overflow:hidden;transform:scale(var(--preview-scale));transform-origin:top left;font:16px/normal "Times New Roman",serif;color:initial}
+  @media(min-width:681px){.card-head:has(.role-label) :is(h3,h4){flex:0 1 auto}}
+  .card-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;max-width:60%}
+  .role-label{font-size:11px;color:var(--iris);background:var(--nav-tint);border-radius:var(--radius-row);padding:2px 8px}
+  .role-exempt{color:var(--warning);background:color-mix(in srgb,var(--warning) 10%,transparent)}
+  .stage{min-height:max(var(--stage-min-height,72px),calc(var(--stage-inset,32px) + var(--plane-height)))}
+  .specimen{position:absolute;inset:0 auto auto 0;overflow:hidden;transform:scale(var(--preview-scale));transform-origin:top left;font:16px/normal "Times New Roman",serif;color:initial;-webkit-font-smoothing:auto}
   .absent{color:var(--muted);font-size:12px}
-  .inherited-group{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+  .inherited-group{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0}
   .group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px;min-width:0}
   .group-head[data-expanded="true"]{align-items:flex-start}
   .group-head :is(h3,h4){display:flex;align-items:center;gap:8px;min-width:0;flex:1;font-size:13px}
@@ -1381,17 +1364,29 @@ const documentStyles = `
   .group-head[data-expanded="true"] .cause-list{flex-wrap:wrap;white-space:normal;gap:5px 10px;overflow:visible}
   .group-head code{color:var(--muted);flex:none;white-space:nowrap}
   .cause-list code:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-  .group-head[data-expanded="true"] code{white-space:normal;overflow-wrap:anywhere;flex:none}
-  .cause-more{flex:none;font:11px/1.4 ui-monospace,"SF Mono",Menlo,monospace;padding:1px 7px;border:0;border-radius:999px;background:var(--group);color:var(--muted);cursor:pointer;white-space:nowrap}
-  .cause-more[hidden]{display:none}
-  .cause-more:hover{background:var(--nav-tint);color:var(--accent)}
-  .group-body{padding:0;min-width:0}
-  .names{list-style:none;padding:10px 13px;display:grid;gap:9px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
-  .names li{display:flex;gap:9px;flex-wrap:wrap;overflow-wrap:anywhere}
-  .failures{padding:14px 17px;border:1px solid var(--warning);border-radius:9px}
-  .failures :is(h2,h3){font-size:16px;color:var(--warning)}
-  @media(max-width:760px){.layout{padding-top:14px}.panes{gap:7px}.section-head h2{font-size:20px}}
-  @media(max-width:540px){.panes,[data-section="added"] .section-body,[data-section="selected"] .section-body{grid-template-columns:minmax(0,1fr)}.masthead-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px}
-    .revisions,.commit-index-meta{display:none}.theme-toggle{border-left:0;padding-left:0}.commit-title-row{flex-wrap:wrap}.commit-range{margin-left:0}h1{font-size:15px}h1 span{font-size:11px}
-    .section-head{margin-bottom:10px}.card-head{flex-wrap:wrap}.card-head :is(h3,h4){flex-basis:100%}}
+  .group-head[data-expanded="true"] code{white-space:normal;overflow-wrap:anywhere;flex:none;max-width:100%}
+  .cause-more{flex:none;font:11px/1.4 var(--font-mono);padding:3px 8px;border:0;border-radius:999px;background:var(--group);color:var(--muted);cursor:pointer;white-space:nowrap}
+  .cause-more:hover{background:var(--nav-tint);color:var(--iris)}
+  .names{padding:15px 18px;gap:12px}
+  .names li{display:flex;gap:9px;flex-wrap:wrap}
+  .preview-limit,.unpreviewed-label{color:var(--muted)}
+  @media(max-width:900px){
+    .commit-title-row,.commit-index a{flex-wrap:wrap}
+    .commit-counts,.commit-index-meta{flex-basis:100%;white-space:normal}
+    .commit-title-row h2{font-size:19px}
+  }
+  @media(max-width:680px){
+    .view-choices svg{display:none}
+    .commit-title-row h2{flex-basis:100%;order:-1}
+    .commit-range{margin-left:0}
+    .section-head h2{font-size:18px}
+    .card-meta{max-width:100%}
+    .card-head .origin{display:grid;gap:4px}
+    .card-head .origin strong,.card-head .breadcrumbs{white-space:normal;overflow-wrap:anywhere}
+    .card-head .breadcrumbs{font-size:11px}
+    .variant-set[data-compact-grid="true"][data-expanded="true"] .card-head{padding:5px 8px}
+    .variant-set[data-compact-grid="true"][data-expanded="true"] .card-actions .enlarge{min-height:30px;height:30px;width:30px}
+    :is([data-section="added"],[data-section="selected"]) .section-body{grid-template-columns:minmax(0,1fr)}
+  }
+  @media(max-width:360px){.masthead-actions{flex-basis:100%;justify-content:space-between}}
 `;

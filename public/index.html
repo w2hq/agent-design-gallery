@@ -12,7 +12,7 @@
 </head>
 <body>
 <div class="gallery">
-  <main class="gallery-viewport" tabindex="0" aria-label="Design canvas" aria-describedby="controls">
+  <main class="gallery-viewport" tabindex="0" aria-label="Design canvas" aria-describedby="controls" aria-busy="true">
     <canvas id="canvas-background" aria-hidden="true"></canvas><canvas id="drawings" aria-hidden="true"></canvas><div id="hover-outline" hidden></div><div id="selection-outline" hidden></div><div id="asset-access" class="sr"></div>
     <div id="empty" hidden>No design sources in this directory.</div>
   </main>
@@ -25,17 +25,46 @@
       <p id="token-status" role="status" hidden></p>
     </div>
   </main>
-  <div id="app-bar" class="floating" role="toolbar" aria-label="Gallery navigation" hidden>
-    <button id="sidebar-toggle" class="icon-button" aria-label="Contents" aria-controls="sidebar" aria-expanded="false" data-tooltip="Contents"><span data-icon="panel-left"></span></button>
-    <button type="button" id="app-directory" class="picker" aria-label="Current project"><span data-icon="folder" data-size="14"></span><span class="directory-name"></span><span class="switcher-chevron" data-icon="chevron-down" data-size="12" hidden></span></button>
-    <span class="separator project-divider"></span>
-    <div id="scope-tabs" role="tablist" aria-label="Design scope"></div>
-    <div id="frame-filter"><button id="filter-toggle" class="view-pill" aria-expanded="false" aria-controls="filter-options"><span data-icon="list-filter"></span><span id="filter-label">Filter frames</span><span data-icon="chevron-down" data-size="12"></span></button>
-      <div id="filter-options" hidden><button type="button" data-filter="all">All frames</button><button type="button" data-filter="playable">Playable</button><button type="button" data-filter="recent">Recently updated</button></div></div>
-    <button type="button" id="scope-isolation" class="isolation-pill" data-tooltip="Show full layer" hidden></button>
-    <button type="button" id="token-view-toggle" class="view-pill" hidden></button>
-    <span class="separator search-divider"></span>
-    <div class="search-field"><span data-icon="search" data-size="14"></span><input id="search" type="search" placeholder="Find assets…" aria-label="Find assets" autocomplete="off"><span id="search-key">⌘F</span><button id="search-clear" aria-label="Clear search" hidden><span data-icon="x" data-size="14"></span></button></div>
+  <div id="app-bar" role="toolbar" aria-label="Gallery navigation" hidden>
+    <div class="project-strip floating">
+      <button type="button" id="app-directory" class="picker" aria-label="Current project">
+        <img src="favicon.svg" width="26" height="26" alt="">
+        <span class="directory-name"></span>
+        <span class="switcher-chevron" data-icon="chevron-down" data-size="12" hidden></span>
+      </button>
+      <span class="separator project-divider"></span>
+      <button id="sidebar-toggle" class="icon-button" aria-label="Contents" aria-controls="sidebar" aria-expanded="false" data-tooltip="Contents"><span data-icon="panel-left" data-size="17"></span></button>
+    </div>
+    <div class="scope-strip floating">
+      <div class="scope-window">
+        <button id="scope-before" class="icon-button" aria-label="Scroll scopes left" aria-controls="scope-tabs"><span data-icon="chevron-right" data-size="13"></span></button>
+        <div id="scope-tabs" role="tablist" aria-label="Design scope"></div>
+        <button id="scope-after" class="icon-button" aria-label="Scroll scopes right" aria-controls="scope-tabs"><span data-icon="chevron-right" data-size="13"></span></button>
+      </div>
+      <button type="button" id="scope-isolation" class="isolation-pill" data-tooltip="Show full layer" hidden></button>
+      <span class="separator scope-divider"></span>
+      <div id="frame-filter">
+        <button id="filter-toggle" class="view-pill" aria-expanded="false" aria-controls="filter-options" data-tooltip="Filter frames"><span data-icon="list-filter" data-size="17"></span><span id="filter-label">Filter frames</span></button>
+        <div id="filter-options" class="menu" hidden>
+          <button type="button" data-filter="all"><span data-icon="layout-grid" data-size="15"></span>All frames</button>
+          <button type="button" data-filter="playable"><span data-icon="play" data-size="15"></span>Playable</button>
+          <button type="button" data-filter="recent"><span data-icon="timer" data-size="15"></span>Recently updated</button>
+        </div>
+      </div>
+      <button type="button" id="token-view-toggle" class="view-pill" hidden></button>
+    </div>
+    <div id="tools" class="floating" role="toolbar" aria-label="View controls" hidden>
+      <div class="search-field">
+        <span data-icon="search" data-size="15"></span>
+        <input id="search" type="search" placeholder="Find assets…" aria-label="Find assets" autocomplete="off">
+        <span id="search-key">⌘F</span>
+        <button id="search-clear" aria-label="Clear search" hidden><span data-icon="x" data-size="14"></span></button>
+      </div>
+      <span class="separator search-divider"></span>
+      <button id="comments-toggle" class="icon-button" aria-label="Comments" aria-controls="comments-panel" aria-expanded="false" data-tooltip="Comments"><span data-icon="messages-square" data-size="17"></span></button>
+      <button id="inspect" class="icon-button" aria-label="Inspector" aria-controls="source" aria-expanded="false" data-tooltip="Inspector" disabled><span data-icon="panel-right" data-size="17"></span></button>
+      <button id="more" class="icon-button" popovertarget="more-menu" aria-label="More" aria-expanded="false" data-tooltip="More"><span data-icon="ellipsis" data-size="18"></span></button>
+    </div>
   </div>
   <main id="view-board" aria-labelledby="view-board-title" tabindex="-1" hidden>
     <div class="view-board-page">
@@ -47,13 +76,9 @@
     </div>
   </main>
   <aside id="sidebar" class="floating" aria-label="Contents" hidden>
+    <h2 id="contents-title">Contents</h2>
     <nav id="modules" aria-label="Design modules"></nav>
   </aside>
-  <div id="tools" class="floating" role="toolbar" aria-label="View controls" hidden>
-    <button id="comments-toggle" class="icon-button" aria-label="Comments" aria-controls="comments-panel" aria-expanded="false" data-tooltip="Comments"><span data-icon="messages-square"></span></button>
-    <button id="more" class="icon-button" popovertarget="more-menu" aria-label="More" aria-expanded="false" data-tooltip="More"><span data-icon="ellipsis"></span></button>
-    <button id="inspect" class="icon-button" aria-label="Inspector" aria-controls="source" aria-expanded="false" data-tooltip="Inspector" disabled><span data-icon="panel-right"></span></button>
-  </div>
   <aside id="comments-panel" class="floating" hidden aria-label="Comments"></aside>
   <div id="comment-layer"></div>
   <aside id="source" class="floating" hidden aria-label="Inspector">
@@ -64,23 +89,57 @@
   <div class="zoom floating" role="toolbar" aria-label="Canvas zoom">
     <button id="back" class="icon-button" aria-label="Back" data-tooltip="Back" disabled><span data-icon="arrow-left"></span></button><span class="separator"></span>
     <button id="minus" class="icon-button" aria-label="Zoom out" data-tooltip="Zoom out"><span data-icon="minus"></span></button>
+    <div class="zoom-scale">
+      <input type="range" id="zoom-slider" aria-label="Zoom level" min="-100" max="100" value="0" aria-valuetext="100%">
+    </div>
+    <button id="plus" class="icon-button" aria-label="Zoom in" data-tooltip="Zoom in"><span data-icon="plus"></span></button>
     <button id="zoom-options" popovertarget="zoom-menu" aria-label="Zoom menu"><span id="zoom-value">100%</span><span data-icon="chevron-down" data-size="12"></span></button><output class="sr" aria-label="Zoom">100%</output>
-    <button id="plus" class="icon-button" aria-label="Zoom in" data-tooltip="Zoom in"><span data-icon="plus"></span></button><span class="separator"></span>
+    <span class="separator"></span>
     <button id="fit-current" class="icon-button" aria-label="Fit" data-tooltip="Fit"><span data-icon="scan"></span></button>
     <button id="map-toggle" class="icon-button" aria-label="Minimap" aria-pressed="false" data-tooltip="Minimap"><span data-icon="map"></span></button>
+    <span class="separator comment-divider"></span>
     <button id="comment-tool" class="icon-button" aria-label="Comment" aria-pressed="false" data-tooltip="Comment (C)"><span data-icon="message-square-plus"></span></button>
+  </div>
+  <div id="selection-tools" class="floating" role="group" aria-label="Selection" hidden>
+    <button type="button" id="selection-details" aria-controls="source">
+      <span data-icon="square-dashed" data-size="15"></span><span id="selection-name" aria-live="polite"></span><span id="selection-size"></span>
+    </button>
+    <div id="frame-steps" hidden>
+      <span class="separator"></span>
+      <button id="previous-frame" class="icon-button" aria-label="Previous frame" aria-keyshortcuts="[" data-tooltip="Previous frame ([)"><span data-icon="chevron-right" data-size="14"></span></button>
+      <button id="next-frame" class="icon-button" aria-label="Next frame" aria-keyshortcuts="]" data-tooltip="Next frame (])"><span data-icon="chevron-right" data-size="14"></span></button>
+    </div>
   </div>
   <canvas id="minimap" class="floating" hidden aria-label="Minimap"></canvas>
   <div id="more-menu" class="menu" popover aria-label="More">
-    <button id="fullscreen">Fullscreen</button><div class="rule"></div>
-    <h3>Theme</h3><div id="themes"><button data-theme="system">System</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
-    <div id="canvas-background-section"><div class="rule"></div><h3>Canvas</h3><div id="backgrounds"><button data-background="theme">Match theme</button><button data-background="light">Light</button><button data-background="dark">Dark</button><button data-background="neutral">Neutral</button></div></div>
-    <div id="canvas-actions"><div class="rule"></div><button id="token-list-toggle" hidden>List view</button><button id="arrange">Arrange current group</button><button id="shortcuts">Keyboard shortcuts<span class="key">?</span></button></div>
+    <h3 id="theme-title">Theme</h3>
+    <div id="themes" role="group" aria-labelledby="theme-title">
+      <button data-theme="system"><span class="theme-sample" aria-hidden="true"></span>System</button>
+      <button data-theme="light"><span class="theme-sample" aria-hidden="true"></span>Light</button>
+      <button data-theme="dark"><span class="theme-sample" aria-hidden="true"></span>Dark</button>
+    </div>
+    <div id="canvas-background-section">
+      <div class="rule"></div><h3 id="background-title">Canvas</h3>
+      <div id="backgrounds" role="group" aria-labelledby="background-title">
+        <button data-background="theme">Match theme</button>
+        <button data-background="light">Light</button>
+        <button data-background="dark">Dark</button>
+        <button data-background="neutral">Neutral</button>
+      </div>
+    </div>
+    <div id="canvas-actions">
+      <div class="rule"></div>
+      <button id="fullscreen"><span data-icon="maximize" data-size="15"></span><span id="fullscreen-label">Fullscreen</span></button>
+      <button id="token-list-toggle" hidden>List view</button>
+      <button id="arrange"><span data-icon="layout-grid" data-size="15"></span>Arrange current group</button>
+      <button id="shortcuts"><span data-icon="type" data-size="15"></span>Keyboard shortcuts<span class="key">?</span></button>
+    </div>
   </div>
   <div id="zoom-menu" class="menu" popover aria-label="Zoom"><button id="zoom-fit-all">Fit all<span class="key">0</span></button><button id="zoom-fit-group">Fit group</button><button id="zoom-fit-selection">Fit selection</button><div class="rule"></div><button id="zoom-actual">Zoom to 100%<span class="key">1</span></button></div>
   <div id="context-menu" class="menu" popover role="menu" aria-label="Context menu"></div>
   <div id="tooltip" role="tooltip" hidden></div>
   <dialog id="keys" aria-labelledby="keys-title"><h2 id="keys-title">Keyboard shortcuts</h2><button id="keys-close" class="icon-button dialog-close" aria-label="Close keyboard shortcuts"><span data-icon="x" data-size="14"></span></button><dl>
+    <div><dt>Previous or next frame</dt><dd><kbd>[</kbd><kbd>]</kbd></dd></div>
     <div><dt>Search</dt><dd><kbd>⌘F</kbd></dd></div><div><dt>Fit all</dt><dd><kbd>0</kbd></dd></div><div><dt>Zoom to 100%</dt><dd><kbd>1</kbd></dd></div><div><dt>Zoom in or out</dt><dd><kbd>+</kbd><kbd>−</kbd></dd></div><div><dt>Pan</dt><dd><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd></dd></div><div><dt>Focus selection</dt><dd><kbd>Enter</kbd></dd></div><div><dt>Back or close</dt><dd><kbd>Esc</kbd></dd></div>
     <div><dt>Play selected frame</dt><dd><kbd>P</kbd></dd></div><div><dt>Comment</dt><dd><kbd>C</kbd></dd></div><div><dt>Hide or show comment pins</dt><dd><kbd>⇧C</kbd></dd></div>
   </dl></dialog>

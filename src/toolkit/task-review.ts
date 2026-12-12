@@ -3,28 +3,25 @@ import { link, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { CliError } from '../cli-output.ts';
-import { hubReviewLocation } from '../hub/project-link.ts';
+import { hubReviewLocation, localReviewDirectory } from '../hub/project-link.ts';
 import type { ProjectConfig } from './config.ts';
 import { captureScenes } from './scene-commands.ts';
 import { pixelComparison } from './scene-review.ts';
-import { taskReport, taskPayloadTag } from './task-report.ts';
-import { resolveThemes } from './theme.ts';
+import { taskReport } from './task-report.ts';
+import { readTaskReport } from './task-evidence.ts';
+import { captureTaskPage, prototypeTask, type TaskCapture } from './task-capture.ts';
+import { resolveThemes, type Theme } from './theme.ts';
 
-const roles = ['before', 'proposal', 'approved', 'implemented'] as const;
-type Role = (typeof roles)[number];
-export type Media = { image?: string; video?: string; prototype?: string };
-export type TaskItem = {
-  id: string;
-  title: string;
-  group?: string;
-  note?: string;
-  gap?: string;
-  focus?: [number, number, number, number];
-  sides: Partial<Record<Role, Media>>;
-  difference?: string;
-  attention?: string[];
-};
-export type Task = { title: string; summary?: string; items: TaskItem[]; reference?: string };
+import {
+  roles,
+  focusFor,
+  taskFocus,
+  taskLabels,
+  recordedMarkers,
+  type Media,
+  type Task,
+  type TaskItem,
+} from './task-contract.ts';
 const digest = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 function invalid(message: string): never {
   throw new CliError('USAGE_INVALID', 'Task review: ' + message);
@@ -59,17 +56,8 @@ function parse(json: string, name: string): unknown {
 async function loadReference(dir: string, input: unknown) {
   const ref = object(input, ['review', 'sha256'], 'reference');
   const file = path.resolve(dir, text(ref.review, 'reference.review'));
-  const bytes = await fileBytes(file);
-  const sha256 = digest(bytes);
-  if (sha256 !== ref.sha256)
-    invalid('Reference SHA-256 mismatch. Use the original selected report and its data.sha256.');
-  const source = bytes.toString();
-  const start = source.indexOf(taskPayloadTag);
-  const end = source.indexOf('</script>', start);
-  if (start < 0 || end < 0) invalid('Expected a task review as the reference.');
-  const data = parse(source.slice(start + taskPayloadTag.length, end), file) as Task;
-  if (!Array.isArray(data?.items)) invalid('Missing task review items.');
-  return { sha256, file, items: data.items };
+  const { task, sha256 } = await readTaskReport(file, text(ref.sha256, 'reference.sha256'));
+  return { sha256, file, items: task.items };
 }
 
 const dataURL = (mime: string, bytes: Buffer) => 'data:' + mime + ';base64,' + bytes.toString('base64');
@@ -92,6 +80,7 @@ async function localMedia(dir: string, input: Record<string, unknown>, field: st
 }
 
 type Job = { scene: string; record: boolean; media: Media };
+type PageJob = { capture: unknown; record: boolean; media: Media; field: string };
 async function loadTask(file: string) {
   const dir = path.dirname(file);
   const input = object(
@@ -111,9 +100,14 @@ async function loadTask(file: string) {
     invalid('Expected files to be an array of project paths.');
   const files = input.files?.map(value => text(value, 'files'));
   const jobs: Job[] = [];
+  const pages: PageJob[] = [];
   const ids = new Set<string>();
   for (const entry of input.items) {
-    const item = object(entry, ['id', 'title', 'group', 'note', 'gap', 'focus', ...roles], 'item');
+    const item = object(
+      entry,
+      ['id', 'title', 'group', 'note', 'issue', 'gap', 'labels', 'focus', 'markers', ...roles],
+      'item',
+    );
     const id = text(item.id, 'id');
     if (!/^[a-z0-9][a-z0-9_-]*$/.test(id) || ids.has(id)) invalid('Expected a unique lowercase item id: ' + id);
     ids.add(id);
@@ -122,17 +116,21 @@ async function loadTask(file: string) {
       title: text(item.title, id + '.title'),
       group: optional(item.group, 'group'),
       note: optional(item.note, 'note'),
+      issue: optional(item.issue, 'issue'),
       gap: optional(item.gap, 'gap'),
       sides: {},
     };
-    if (item.focus !== undefined) {
-      if (
-        !Array.isArray(item.focus) ||
-        item.focus.length !== 4 ||
-        !item.focus.every((v, i) => Number.isSafeInteger(v) && v >= (i < 2 ? 0 : 1))
-      )
-        invalid('Use [x,y,width,height] pixel coordinates in ' + id + '.focus');
-      row.focus = item.focus as TaskItem['focus'];
+    if (item.markers !== undefined) {
+      if (!Array.isArray(item.markers)) invalid('Expected an array of markers for ' + id);
+      let last = -1;
+      row.markers = item.markers.map(value => {
+        const point = object(value, ['atMs', 'label'], id + '.markers');
+        const atMs = point.atMs;
+        if (typeof atMs !== 'number' || !Number.isSafeInteger(atMs) || atMs <= last)
+          invalid('Use increasing, nonnegative integer timestamps in ' + id + '.markers');
+        last = atMs;
+        return { atMs, label: text(point.label, id + '.markers.label') };
+      });
     }
     for (const role of roles) {
       const value = item[role];
@@ -142,39 +140,39 @@ async function loadTask(file: string) {
         if (!reference || item.proposal !== undefined)
           invalid('Use approved with a pinned reference and without proposal in ' + id);
         const key = text(value, field);
-        const media = reference.items.find(candidate => candidate?.id === key)?.sides?.proposal;
+        const original = reference.items.find(candidate => candidate?.id === key);
+        const media = original?.sides?.proposal ?? original?.sides?.approved;
         if (!media || !Object.keys(media).length) invalid('No proposal named ' + key + ' in the selected review.');
-        object(media, ['image', 'prototype', 'video'], 'reference.proposal');
-        for (const [kind, value] of Object.entries(media)) {
-          if (
-            typeof value !== 'string' ||
-            !(kind === 'image'
-              ? value.startsWith('data:image/png;base64,')
-              : kind === 'prototype'
-                ? value.startsWith('data:text/html;base64,')
-                : /^data:video\/(mp4|webm);base64,/.test(value))
-          )
-            invalid('Expected embedded media in ' + field);
-        }
         row.sides.approved = media;
+        row.selectedFrom = key;
+        if (media.video) row.markers ??= original?.markers;
         continue;
       }
-      const source = object(value, ['scene', 'record', 'image', 'video', 'prototype'], field);
-      if (source.record !== undefined && (typeof source.record !== 'boolean' || !source.scene))
-        invalid('record requires a scene and a boolean at ' + field);
+      const source = object(value, ['scene', 'capture', 'record', 'image', 'video', 'prototype'], field);
+      if (source.record !== undefined && (typeof source.record !== 'boolean' || (!source.scene && !source.capture)))
+        invalid('record requires a scene or capture and a boolean at ' + field);
+      if (
+        source.capture !== undefined &&
+        (source.scene !== undefined || source.image !== undefined || source.video !== undefined)
+      )
+        invalid('Use capture without scene, image or video at ' + field);
       if (source.scene !== undefined && (source.image !== undefined || (source.record && source.video !== undefined)))
         invalid('Conflicting scene evidence at ' + field);
       const media = await localMedia(dir, source, field);
-      if (source.scene !== undefined)
+      if (source.capture !== undefined)
+        pages.push({ capture: source.capture, media, field, record: source.record === true });
+      else if (source.scene !== undefined)
         jobs.push({ scene: text(source.scene, field + '.scene'), record: source.record === true, media });
       else if (!Object.keys(media).length) invalid('Missing evidence at ' + field);
       row.sides[role] = media;
     }
     if (!Object.keys(row.sides).length && !row.gap) invalid('Provide evidence or explain the gap for ' + id);
+    row.focus = taskFocus(item.focus, Object.keys(row.sides), id);
+    row.labels = taskLabels(item.labels, row.sides, id);
     task.items.push(row);
   }
   if (reference && !task.items.some(row => row.sides.approved)) invalid('Select an approved item from the reference.');
-  return { task, jobs, reference, files };
+  return { task, jobs, reference, files, pages, dir };
 }
 
 function relatedScenes(config: ProjectConfig, jobs: Job[], files: string[]) {
@@ -197,7 +195,7 @@ function pngSize(uri: string) {
   return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
 }
 
-async function collect(config: ProjectConfig, jobs: Job[], theme: string) {
+async function collect(config: ProjectConfig, jobs: Job[], theme: Theme, signal: AbortSignal) {
   if (!jobs.length) return;
   const dir = await mkdtemp(path.join(tmpdir(), 'adg-task-'));
   try {
@@ -206,6 +204,7 @@ async function collect(config: ProjectConfig, jobs: Job[], theme: string) {
       if (!batch.length) continue;
       const data = await captureScenes(config, [...new Set(batch.map(job => job.scene))], {
         theme,
+        signal,
         render: true,
         record,
         'out-dir': dir,
@@ -216,6 +215,7 @@ async function collect(config: ProjectConfig, jobs: Job[], theme: string) {
         if (row?.status !== 'passed' || !row.path || (record && !row.videoPath))
           throw new CliError('RENDER_FAILED', 'Missing scene output: ' + job.scene);
         Object.assign(job.media, await localMedia(dir, { image: row.path, video: row.videoPath }, job.scene));
+        if (row.capture) job.media.capture = row.capture;
       }
     }
   } finally {
@@ -223,34 +223,85 @@ async function collect(config: ProjectConfig, jobs: Job[], theme: string) {
   }
 }
 
-export async function taskReview(config: ProjectConfig, file: string, options: { out?: string; theme?: string }) {
-  const { task, jobs, reference, files } = await loadTask(path.resolve(config.root, file));
+type TaskOptions = {
+  out?: string;
+  theme?: string;
+  local?: boolean;
+  title?: string;
+  labels?: string[];
+  viewport?: string;
+};
+export async function taskReview(config: ProjectConfig, file: string | string[], options: TaskOptions) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  process.once('SIGINT', abort);
+  process.once('SIGTERM', abort);
+  try {
+    return await generate(config, file, options, controller.signal);
+  } finally {
+    process.off('SIGINT', abort);
+    process.off('SIGTERM', abort);
+  }
+}
+
+async function generate(config: ProjectConfig, file: string | string[], options: TaskOptions, signal: AbortSignal) {
   const [theme] = resolveThemes(options.theme ?? 'system');
-  await collect(config, jobs, theme);
-  const comparison = pixelComparison(15000, new AbortController().signal);
+  const { task, jobs, reference, files, pages, dir } = Array.isArray(file)
+    ? await prototypeTask(file, config.root, options, theme, signal)
+    : await loadTask(path.resolve(config.root, file));
+  await collect(config, jobs, theme, signal);
+  for (const { capture, record, media, field } of pages) {
+    try {
+      Object.assign(media, await captureTaskPage(capture, { dir, theme, record, signal }));
+    } catch (error) {
+      throw new CliError(
+        error instanceof CliError ? error.code : 'RENDER_FAILED',
+        field + ': ' + (error as Error).message,
+      );
+    }
+  }
+  const comparison = pixelComparison(15000, signal);
+  let thumbnail: string | undefined;
   const items = [];
   try {
     for (const row of task.items) {
+      signal.throwIfAborted();
       const { approved, proposal, implemented } = row.sides;
-      const design = approved ?? proposal;
+      const design = approved ?? proposal ?? row.sides.before;
       const target = design?.image;
       const attention: string[] = [];
+      if (row.issue) attention.push('issue');
       if (row.gap) attention.push('gap');
       if (approved && !implemented) attention.push('missing-implementation');
-      if (design?.video && implemented && !implemented.video) attention.push('missing-recording');
-      if (target && implemented && !implemented.image) attention.push('missing-image');
-      let pixels;
-      const sizes = Object.values(row.sides).flatMap(m => (m.image ? [pngSize(m.image)] : []));
-      if (row.focus) {
-        const [x, y, w, h] = row.focus;
-        if (sizes.some(size => x + w > size.width || y + h > size.height))
-          invalid('Focus extends beyond the image in ' + row.id);
+      if ((approved ?? proposal)?.video && implemented && !implemented.video) attention.push('missing-recording');
+      if ((approved ?? proposal)?.image && implemented && !implemented.image) attention.push('missing-image');
+      if (row.markers?.length && !Object.values(row.sides).some(side => side.video))
+        invalid('Markers need video in ' + row.id);
+      if (design?.capture && implemented?.capture) {
+        const a = design.capture,
+          b = implemented.capture;
+        if (a.locale !== b.locale || a.theme !== b.theme) attention.push('environment-mismatch');
+        const sequence = (info: TaskCapture) => info.actions.filter(action => action !== 'waitFor').join(',');
+        if (sequence(a) !== sequence(b)) attention.push('actions-mismatch');
       }
-      if (target && implemented?.image) {
-        const a = pngSize(target),
-          b = pngSize(implemented.image);
+      const recordings = Object.keys(row.sides).filter(role => row.sides[role as keyof TaskItem['sides']]?.video);
+      if (!attention.includes('actions-mismatch') && recordedMarkers(row, recordings).offset)
+        attention.push('timing-mismatch');
+      let pixels;
+      for (const [role, media] of Object.entries(row.sides)) {
+        const box = focusFor(row.focus, role);
+        if (media.image) {
+          const size = pngSize(media.image);
+          if (box && (box[0] + box[2] > size.width || box[1] + box[3] > size.height))
+            invalid('Focus extends beyond the image in ' + row.id + '.' + role);
+        }
+      }
+      const pair = Object.values(row.sides).slice(-2);
+      if (pair[0]?.image && pair[1]?.image) {
+        const a = pngSize(pair[0].image),
+          b = pngSize(pair[1].image);
         if (a.width !== b.width || a.height !== b.height) attention.push('size-mismatch');
-        else {
+        else if (target && implemented?.image) {
           const diff = await comparison.compare(target, implemented.image, true);
           if (diff.png) row.difference = 'data:image/png;base64,' + diff.png;
           pixels = diff.pixels;
@@ -261,26 +312,45 @@ export async function taskReview(config: ProjectConfig, file: string, options: {
         id: row.id,
         title: row.title,
         group: row.group,
+        selectedFrom: row.selectedFrom,
+        issue: row.issue,
         gap: row.gap,
+        focus: row.focus,
+        labels: row.labels,
+        markers: row.markers,
         attention,
-        evidence: Object.fromEntries(Object.entries(row.sides).map(([role, media]) => [role, Object.keys(media)])),
+        evidence: Object.fromEntries(
+          Object.entries(row.sides).map(([role, media]) => [role, Object.keys(media).filter(key => key !== 'capture')]),
+        ),
+        captures: Object.fromEntries(
+          Object.entries(row.sides)
+            .filter(([, media]) => media.capture)
+            .map(([role, media]) => [role, media.capture]),
+        ),
         pixels,
       });
     }
+    const cover = task.items
+      .map(({ sides }) => sides.implemented?.image ?? sides.proposal?.image ?? sides.approved?.image)
+      .find(Boolean);
+    // A cover is optional. A reviewer with local media can still work without Chromium.
+    if (cover && !options.out) thumbnail = await comparison.thumbnail(cover).catch(() => undefined);
   } finally {
     await comparison.close();
   }
-  const html = await taskReport(task, theme);
+  signal.throwIfAborted();
+  const html = await taskReport(task, theme, thumbnail);
   const sha256 = digest(html);
-  const output = path.resolve(
-    config.root,
-    options.out ?? path.join(config.output, 'task-' + sha256.slice(0, 16) + '.html'),
-  );
+  const directory = options.local ? localReviewDirectory(config.root) : config.output;
+  const output = path.resolve(config.root, options.out ?? path.join(directory, 'task-' + sha256 + '.html'));
+  const reserved = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(output))?.[1];
+  if (reserved && !sha256.startsWith(reserved.toLowerCase()))
+    invalid('Reserved report filename does not match its SHA-256. Use the default or a descriptive name.');
   if (output === reference?.file) invalid('Choose a different --out to preserve the selected review.');
-  await mkdir(path.dirname(output), { recursive: true });
+  await mkdir(path.dirname(output), { recursive: true, mode: options.local ? 0o700 : undefined });
   const temp = output + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temp, html);
+    await writeFile(temp, html, { flag: 'wx', mode: options.local ? 0o600 : undefined });
     // A link handed to a reviewer must never silently change, even through an alias.
     try {
       await link(temp, output);
@@ -292,14 +362,25 @@ export async function taskReview(config: ProjectConfig, file: string, options: {
   } finally {
     await rm(temp, { force: true });
   }
-  const location = await hubReviewLocation(config, output);
+  const location = await hubReviewLocation(config, output, { local: options.local });
   return {
     data: {
       kind: 'task-review',
       path: output,
       sha256,
       reference: task.reference,
-      items,
+      items: items.map(item => {
+        if (!('localUrl' in location.data)) return item;
+        const localUrl = location.data.localUrl + '#' + item.id;
+        const demos = Object.entries(item.evidence).filter(([, forms]) => forms.includes('prototype'));
+        return {
+          ...item,
+          localUrl,
+          prototypeUrls: demos.length
+            ? Object.fromEntries(demos.map(([role]) => [role, localUrl + '?try=' + role]))
+            : undefined,
+        };
+      }),
       scope: files && relatedScenes(config, jobs, files),
       ...location.data,
     },
