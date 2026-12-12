@@ -18,6 +18,7 @@ import {
   taskFocus,
   taskLabels,
   recordedMarkers,
+  standaloneUrls,
   type Media,
   type Task,
   type TaskItem,
@@ -377,6 +378,7 @@ async function generate(config: ProjectConfig, file: string | string[], options:
         return {
           ...item,
           localUrl,
+          standaloneUrls: standaloneUrls(localUrl, item.id, item.evidence),
           prototypeUrls: demos.length
             ? Object.fromEntries(demos.map(([role]) => [role, localUrl + '?try=' + role]))
             : undefined,

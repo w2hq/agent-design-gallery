@@ -3,6 +3,7 @@ import path from 'node:path';
 import { CliError } from '../cli-output.ts';
 import { hubAddress, reviewRouteFile } from '../hub/project-link.ts';
 import { defaultStateDirectory, registeredProjects } from '../hub/registry.ts';
+import { prototypePosition } from './task-contract.ts';
 import { loadConfig } from './config.ts';
 
 function invalid(): never {
@@ -22,6 +23,12 @@ export async function taskLink(input: string) {
   const url = new URL(input);
   const hub = await hubAddress();
   if (!hub || ![hub.localOrigin, hub.publicOrigin].includes(url.origin) || url.username || url.password) invalid();
+  if (url.origin === hub.localOrigin && url.searchParams.has('prototype')) {
+    const position = prototypePosition(url);
+    if (!position || !/\/task-[a-f0-9]{64}\.html$/.test(url.pathname)) invalid();
+    url.search = '';
+    url.hash = position.item + '?try=' + position.prototype;
+  }
   const query = [...url.searchParams.keys()];
   if (query.length && (url.pathname !== '/' || query.length !== 1 || query[0] !== 'review')) invalid();
   const route = url.searchParams.get('review') ?? url.pathname;

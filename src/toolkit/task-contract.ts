@@ -23,6 +23,39 @@ export type TaskItem = {
 };
 export type Task = { title: string; summary?: string; items: TaskItem[]; reference?: string };
 
+// Shared by the offline report runtime and CLI. Never forward Hub credentials.
+export function standaloneUrl(report: string, item: string, role: string) {
+  const url = new URL(report);
+  if (
+    url.protocol !== 'http:' ||
+    !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    !/^\/(?:p\/[\w-]+\/review|local-review\/[a-f0-9]{20})\/task-[a-f0-9]{64}\.html$/.test(url.pathname)
+  )
+    return;
+  return url.origin + url.pathname + '?prototype=' + item + '.' + role;
+}
+
+export function standaloneUrls(report: string, item: string, evidence: Record<string, string[]>) {
+  if (!/^https?:\/\//i.test(report)) return;
+  const url = new URL(report);
+  if (prototypePosition(url)) url.search = '';
+  const links: Record<string, string> = {};
+  for (const [role, forms] of Object.entries(evidence)) {
+    if (!forms.includes('prototype')) continue;
+    const href = standaloneUrl(url.href, item, role);
+    if (href) links[role] = href;
+  }
+  return Object.keys(links).length ? links : undefined;
+}
+
+export function prototypePosition(url: URL) {
+  const match = /^\?prototype=([a-z0-9][a-z0-9_-]*)\.(before|proposal|approved|implemented)$/.exec(url.search);
+  if (match) return { item: match[1], prototype: match[2] as Role };
+}
+
 // Used in the standalone player and in the CLI contact sheet. Keep raw time on both takes.
 export function recordedMarkers(item: TaskItem, visible: string[]) {
   const roles: Record<string, string> = { before: '改动前', proposal: '方案', approved: '设计', implemented: '实现' };

@@ -1,5 +1,5 @@
 import type { ReviewControls } from './review-controls.ts';
-import type { Task, TaskItem, recordedMarkers } from './task-contract.ts';
+import type { Task, TaskItem, recordedMarkers, standaloneUrl } from './task-contract.ts';
 import type { taskStage, StageState } from './task-stage.ts';
 import type { taskPlayback, PlaybackState } from './task-playback.ts';
 import type { taskOptions } from './task-options.ts';
@@ -14,6 +14,7 @@ export function mountTask(
   magnifier: typeof taskLoupe,
   snapshot: typeof taskImage,
   timeline: typeof recordedMarkers,
+  standalone: typeof standaloneUrl,
 ) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const btn = (id: string) => el<HTMLButtonElement>(id);
@@ -68,7 +69,7 @@ export function mountTask(
       el('feedback').hidden = true;
     }, 3000);
   }
-  const preview = options(items, labels, indicator);
+  const preview = options(items, labels, indicator, standalone);
   if (items.length === 1 && !narrow.matches) root.classList.add('collapsed');
   btn('scale').addEventListener('click', () => stage?.fit());
   const loupe = magnifier();

@@ -231,7 +231,8 @@ p:empty,.segment:empty,#actions:empty{display:none}
 #experience>div,#guide>div{height:52px;padding:0 15px 0 20px;gap:5px}
 #experience-name,#guide h3{margin-right:auto;min-width:0;font-size:14px;font-weight:600}
 #experience iframe{border:0;width:100%;height:calc(100% - 52px);display:block}
-#demos{max-width:calc(100% - 230px);margin-right:auto;overflow:auto;scrollbar-width:none;background:var(--surface-sunken);border-radius:12px;padding:3px}
+#standalone{flex:none;white-space:nowrap;margin-right:4px}
+#demos{min-width:0;max-width:calc(100% - 230px);margin-right:auto;overflow:auto;scrollbar-width:none;background:var(--surface-sunken);border-radius:12px;padding:3px}
 #demos:before{inset-block:3px;background:var(--surface);border-radius:9px}
 #demos button{padding:0 10px 0 6px;color:var(--muted);font-size:12px;max-width:205px}
 #demos button span{overflow:hidden;text-overflow:ellipsis}
@@ -244,6 +245,8 @@ p:empty,.segment:empty,#actions:empty{display:none}
 @media(max-width:830px){
   #experience>div{padding-inline:8px;gap:2px}
   #experience-name:has(+#demos:not([hidden])){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #standalone{padding:0;width:34px;margin-right:0}
+  #standalone span{display:none}
   #demos{max-width:calc(100% - 112px)}
   #demos button{gap:5px;padding-inline:6px}
   #demos button span{display:none}

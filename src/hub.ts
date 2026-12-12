@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -11,6 +11,9 @@ import { hubKey, authorized } from './hub/auth.ts';
 import { directLocal, hubFile, json, shell, viewerFile } from './http.ts';
 import { CliError, asCliError, type classifyError } from './cli-output.ts';
 import { loadConfig } from './toolkit/config.ts';
+import { parseTaskPayload } from './toolkit/task-evidence.ts';
+import { prototypePosition } from './toolkit/task-contract.ts';
+import { taskPolicy } from './toolkit/task-policy.ts';
 import { hubTaskReviews } from './toolkit/task-catalog.ts';
 import { cleanup } from './toolkit/results.ts';
 import { hubPublicOrigin, publishHubAddress, reviewRouteFile } from './hub/project-link.ts';
@@ -34,7 +37,14 @@ interface HubOptions {
   startViewer?: typeof startServer;
 }
 
-async function sendReview(response: ServerResponse, method: string | undefined, root: string, filename: string) {
+async function sendReview(
+  request: IncomingMessage,
+  response: ServerResponse,
+  url: URL,
+  root: string,
+  filename: string,
+) {
+  const { method } = request;
   const missing = () => json(response, 404, { error: 'Review file not found.' });
   if (method !== 'GET' && method !== 'HEAD') return json(response, 405, { error: 'Review HTML files are read-only.' });
   try {
@@ -44,13 +54,30 @@ async function sendReview(response: ServerResponse, method: string | undefined, 
     const content = await readFile(target);
     const digest = /^task-([a-f0-9]{64})\.html$/.exec(path.basename(filename))?.[1];
     if (digest && createHash('sha256').update(content).digest('hex') !== digest) return missing();
+    let body = content;
+    if (url.searchParams.has('prototype')) {
+      const position = prototypePosition(url);
+      if (!directLocal(request) || !digest || !position) return missing();
+      let task;
+      try {
+        task = parseTaskPayload(content);
+      } catch (error) {
+        if (error instanceof CliError) return missing();
+        throw error;
+      }
+      const prototype = task.items.find(row => row.id === position.item)?.sides[position.prototype]?.prototype;
+      if (!prototype) return missing();
+      body = Buffer.from(prototype.split(',')[1], 'base64');
+      response.setHeader('Content-Security-Policy', taskPolicy([prototype]));
+      response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    }
     response.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
     });
-    response.end(method === 'HEAD' ? undefined : content);
+    response.end(method === 'HEAD' ? undefined : body);
   } catch (error) {
     if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes((error as NodeJS.ErrnoException).code!)) return missing();
     throw error;
@@ -103,7 +130,7 @@ export async function startHub({
       const localTask = /^\/local-review\/([0-9a-f]{20}\/task-[0-9a-f]{64}\.html)$/.exec(url.pathname);
       if (localTask) {
         if (!directLocal(request)) return json(response, 404, { error: 'Review file not found.' });
-        return await sendReview(response, request.method, stateDirectory, 'local-reviews/' + localTask[1]);
+        return await sendReview(request, response, url, stateDirectory, 'local-reviews/' + localTask[1]);
       }
       if (!publicFile && !(await authorized(request, url, stateDirectory)))
         return json(response, 401, { error: 'Unauthorized' });
@@ -178,7 +205,7 @@ export async function startHub({
           const project = (await registeredProjects(stateDirectory)).find(item => item.slug === slug);
           if (!project) return json(response, 404, { error: 'Unknown project; run adg root scan.' });
           const config = await loadConfig(project.path, { checkVersion: false, discover: false });
-          return await sendReview(response, request.method, config.output, filename);
+          return await sendReview(request, response, url, config.output, filename);
         }
         let entry = viewers.get(slug);
         if (!entry) {

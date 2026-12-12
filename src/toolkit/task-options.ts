@@ -1,9 +1,10 @@
-import type { Task } from './task-contract.ts';
+import type { Task, standaloneUrl } from './task-contract.ts';
 
 export function taskOptions(
   items: Task['items'],
   labels: Record<string, string>,
   indicator: (track: HTMLElement) => void,
+  standalone: typeof standaloneUrl,
 ) {
   const root = document.documentElement,
     menu = document.getElementById('preferences')!;
@@ -33,6 +34,7 @@ export function taskOptions(
   }
   const dialog = document.getElementById('experience') as HTMLDialogElement;
   const chooser = document.getElementById('demos')!;
+  const link = document.getElementById('standalone') as HTMLAnchorElement;
   const reset = document.getElementById('reset')!;
   const title = document.getElementById('experience-name')!;
   const demos = items.flatMap(row =>
@@ -72,6 +74,9 @@ export function taskOptions(
       dialog.append(frame);
     }
     frame.hidden = false;
+    const href = standalone(location.href, item.id, item.role);
+    link.hidden = !href;
+    if (href) link.href = href;
     title.textContent = chooser.hidden ? item.title : '交互原型';
     for (const [i, child] of [...chooser.children].entries())
       child.setAttribute('aria-pressed', String(sources[i].url === url));

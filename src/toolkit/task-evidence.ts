@@ -5,7 +5,16 @@ import path from 'node:path';
 import type { Browser, Page } from 'playwright';
 import { CliError } from '../cli-output.ts';
 import { sceneViewport } from './scene-provider.ts';
-import { roles, taskPayloadTag, taskFocus, taskLabels, focusFor, recordedMarkers, type Rect } from './task-contract.ts';
+import {
+  roles,
+  standaloneUrls,
+  taskPayloadTag,
+  taskFocus,
+  taskLabels,
+  focusFor,
+  recordedMarkers,
+  type Rect,
+} from './task-contract.ts';
 import type { Media, Task, TaskItem } from './task-contract.ts';
 import { cropImage, sampleVideos, type SampleVideo } from './task-samples.ts';
 import { taskLink } from './task-link.ts';
@@ -137,6 +146,10 @@ export async function readTaskReport(file: string, sha256?: string) {
     invalid('Reference SHA-256 mismatch. Use the original selected report and its data.sha256.');
   const hash = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(file))?.[1];
   if (hash && !digest.startsWith(hash.toLowerCase())) invalid('Task report filename SHA-256 mismatch.');
+  return { task: parseTaskPayload(source), sha256: digest, file };
+}
+
+export function parseTaskPayload(source: Buffer) {
   const start = source.indexOf(taskPayloadTag);
   const end = source.indexOf('</script>', start + taskPayloadTag.length);
   if (start < 0 || end < 0 || source.lastIndexOf(taskPayloadTag) !== start)
@@ -149,7 +162,7 @@ export async function readTaskReport(file: string, sha256?: string) {
     return invalid('Invalid task review JSON.');
   }
   validate(task);
-  return { task, sha256: digest, file };
+  return task;
 }
 
 async function extract(
@@ -239,6 +252,7 @@ export async function taskEvidence(input: string, options: { item?: string; outD
         ...summary,
         attention: item.attention ?? [],
         evidence,
+        standaloneUrls: standaloneUrls(input, item.id, evidence),
         captures: Object.keys(captures).length ? captures : undefined,
         ...output,
       });

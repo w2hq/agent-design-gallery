@@ -4,39 +4,16 @@ import { taskOptions } from './task-options.ts';
 import { taskLoupe } from './task-loupe.ts';
 import { taskImage } from './task-image.ts';
 import { taskStage } from './task-stage.ts';
-import { createHash } from 'node:crypto';
+import { taskPolicy } from './task-policy.ts';
 import { readFile } from 'node:fs/promises';
 import { uiAsset } from '../ui-assets.ts';
-import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import type { Task } from './task-contract.ts';
 import { controlStyles, escape, exportStatus, pngButtons, reviewScript, zoomDialog } from './review-controls.ts';
 import { mountTask } from './task-view.ts';
 import { taskStyles } from './task-styles.ts';
 import { taskCatalogTag } from './task-catalog.ts';
 
-import { recordedMarkers, taskPayloadTag } from './task-contract.ts';
-const hash = (source: string) => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
-
-// A data: frame inherits the parent policy. Permit only the scripts bundled with each
-// explicitly supplied prototype. The sandbox never grants the frame the Hub origin.
-function scripts(task: Task, runtime: string) {
-  const hashes = new Set([hash(runtime)]);
-  const handlers = new Set<string>();
-  function visit(node: DefaultTreeAdapterTypes.Node) {
-    if ('attrs' in node)
-      for (const { name, value } of node.attrs) if (name.startsWith('on') && value) handlers.add(hash(value));
-    if ('tagName' in node && node.tagName === 'script') {
-      for (const child of node.childNodes) if ('value' in child) hashes.add(hash(child.value));
-    } else if ('content' in node && node.tagName === 'template') visit(node.content);
-    else if ('childNodes' in node) node.childNodes.forEach(visit);
-  }
-  for (const item of task.items)
-    for (const side of Object.values(item.sides)) {
-      if (side.prototype) visit(parse(Buffer.from(side.prototype.split(',')[1], 'base64').toString()));
-    }
-  return [...hashes].join(' ') + (handlers.size ? "; script-src-attr 'unsafe-hashes' " + [...handlers].join(' ') : '');
-}
-
+import { recordedMarkers, taskPayloadTag, standaloneUrl } from './task-contract.ts';
 const symbols = [
   'ChevronLeft',
   'ChevronDown',
@@ -46,6 +23,7 @@ const symbols = [
   'Settings2',
   'Grid2X2',
   'Link2',
+  'ExternalLink',
   'Images',
   'Check',
   'Keyboard',
@@ -153,7 +131,17 @@ function directory(task: Task) {
 export async function taskReport(task: Task, theme: string, thumbnail?: string, sibling = false) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
-  const script = reviewScript(mountTask, taskStage, taskPlayback, taskOptions, taskLoupe, taskImage, recordedMarkers);
+  const script = reviewScript(
+    mountTask,
+    taskStage,
+    taskPlayback,
+    taskOptions,
+    taskLoupe,
+    taskImage,
+    recordedMarkers,
+    standaloneUrl,
+  );
+  const prototypes = task.items.flatMap(row => Object.values(row.sides).flatMap(side => side.prototype ?? []));
   const payload = JSON.stringify(task).replaceAll('<', '\\u003c');
   const selected = task.reference?.slice(0, 8);
   const icon = 'data:image/svg+xml;base64,' + mark;
@@ -161,7 +149,7 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string, 
   return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${taskCatalogTag({ ...task, thumbnail })}
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src ${scripts(task, script)}; img-src data:; media-src data:; frame-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script)}">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="${icon}"><title>${escape(task.title)} · ADG</title>
   <style>${tokens}${controlStyles}${taskStyles}</style></head>
@@ -248,7 +236,9 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string, 
   ${exportStatus}${zoomDialog(theme, false, true)}
   <p id="feedback" role="status" hidden></p>
   <dialog id="drawer" aria-label="评审目录"></dialog>
-  <dialog id="experience" aria-labelledby="experience-name"><div><strong id="experience-name"></strong><div id="demos" class="segment" role="group" aria-label="切换原型"></div>${tool('demo-link', 'Link2', '复制原型链接', '复制原型链接 · 从初始状态打开')}${tool('reset', 'RotateCcw', '重新开始')}${tool('close', 'X', '返回评审')}</div><p id="demo-status" role="status" hidden></p></dialog>
+  <dialog id="experience" aria-labelledby="experience-name"><div><strong id="experience-name"></strong><div id="demos" class="segment" role="group" aria-label="切换原型"></div>
+    <a id="standalone" class="pill" hidden aria-label="独立打开原型" title="独立打开原型，便于标注具体元素（从初始状态打开）">${glyph('ExternalLink')}<span>独立打开</span></a>
+    ${tool('demo-link', 'Link2', '复制原型链接', '复制原型链接 · 从初始状态打开')}${tool('reset', 'RotateCcw', '重新开始')}${tool('close', 'X', '返回评审')}</div><p id="demo-status" role="status" hidden></p></dialog>
   <dialog id="guide" aria-labelledby="guide-title"><div><h3 id="guide-title">键盘快捷键</h3>${tool('close-guide', 'X', '关闭快捷键')}</div>
   ${[
     ['上一项 / 下一项', '←', '→'],
