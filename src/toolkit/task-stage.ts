@@ -40,6 +40,19 @@ export function taskStage(
     img.src = media.image;
     images.set(role, img);
   }
+  const preview = document.getElementById('preview-' + row.id)?.textContent;
+  function htmlPreview(image: HTMLImageElement) {
+    const frame = make('iframe', 'html-preview');
+    frame.setAttribute('sandbox', '');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.inert = true;
+    frame.style.colorScheme = Object.values(row.sides)[0].capture!.theme;
+    frame.referrerPolicy = 'no-referrer';
+    frame.width = String(image.naturalWidth);
+    frame.height = String(image.naturalHeight);
+    frame.src = preview!;
+    return frame;
+  }
   const zoom: ZoomView = {
     labels: row.labels,
     title: document.getElementById('subject')!,
@@ -54,6 +67,13 @@ export function taskStage(
     },
     plane(which) {
       const image = images.get(which)!;
+      if (preview) {
+        const box = make('div', 'zoom-html');
+        box.setAttribute('role', 'img');
+        box.setAttribute('aria-label', image.alt);
+        box.append(htmlPreview(image));
+        return box;
+      }
       const clone = image.cloneNode() as HTMLImageElement;
       clone.removeAttribute('style');
       clone.style.width = 'calc(' + image.naturalWidth + 'px * var(--preview-scale))';
@@ -124,6 +144,7 @@ export function taskStage(
     overview.textContent = mixed ? '' : (labels[0] ?? '');
     visible.forEach(([, p], i) => {
       const ratio = sameScale && mixed ? common : scales[i];
+      if (preview) p.stage.style.setProperty('--preview-scale', String(ratio));
       p.frame.style.width = Math.max(1, Math.round(p.width * ratio)) + 'px';
       p.stage.style.height = Math.max(1, Math.round(p.height * ratio)) + 'px';
       const caption = p.frame.querySelector('.magnification');
@@ -166,6 +187,7 @@ export function taskStage(
       visual.style.height = (height / h) * 100 + '%';
       visual.style.left = (-x / w) * 100 + '%';
       visual.style.top = (-y / h) * 100 + '%';
+      if (preview && visual instanceof HTMLImageElement) visual.after(htmlPreview(visual));
       visual.classList.add('ready');
     };
     for (const key of roles) {

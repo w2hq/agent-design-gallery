@@ -26,7 +26,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .tool:focus-visible{color:var(--iris)}
 .divider{width:1px;background:var(--line);height:18px;flex:none;margin:0 7px}
 .bar{height:var(--bar);gap:6px;padding-right:26px;position:relative;background:var(--paper);box-shadow:inset 0 -1px 0 var(--line);z-index:3}
-.brand{width:var(--rail);padding:0 16px 0 23px;gap:9px;flex:none;height:100%;box-shadow:inset -1px 0 0 var(--line)}
+.brand{width:var(--rail);min-width:max-content;padding:0 16px 0 23px;gap:9px;flex:none;height:100%;box-shadow:inset -1px 0 0 var(--line)}
 .brand img{display:block;margin-left:-3px}
 .brand b{font-size:19px;font-weight:680;letter-spacing:-.045em}
 .brand .tool{margin-left:auto}
@@ -44,7 +44,7 @@ h1{min-width:0;font-size:15px;font-weight:610;letter-spacing:-.25px}
 #brief-content p{font-size:14px;line-height:1.8;white-space:pre-wrap;color:var(--muted);margin-top:10px}
 #brief-content div{font-size:12px;color:var(--muted);margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
 :root:has(#brief-content:popover-open) #brief .glyph{transform:rotate(-180deg)}
-:root.collapsed #brief-content{left:141px}
+:root.collapsed #brief-content{left:172px}
 .pager{gap:1px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 #count{min-width:41px;white-space:nowrap;text-align:center}
 .pill{gap:7px;justify-content:center;border:1px solid var(--hairline);background:var(--surface);border-radius:10px;box-shadow:0 1px 2px var(--touch);min-height:34px;padding:0 13px;font-weight:550;font-size:13px}
@@ -124,7 +124,7 @@ html[data-grid=false] main::before{display:none}
 #drawer #outline{width:100%}
 #drawer::backdrop{background:rgb(13 11 27 / 26%)}
 :root.collapsed #rail{width:0}
-:root.collapsed .brand{width:132px}
+:root.collapsed .brand{width:158px}
 main{position:relative;overflow:auto;isolation:isolate;display:flex;flex-direction:column;flex:1;min-width:0;background:var(--stage);scrollbar-width:thin}
 main::before{position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:radial-gradient(circle,var(--grid) .65px,transparent .85px);background-size:16px 16px;mask-image:linear-gradient(transparent 0%,black 30%,black 75%,transparent);content:""}
 .item-head{flex-wrap:wrap;column-gap:12px;row-gap:10px;padding:clamp(24px,4.4vh,48px) var(--padding) 10px;flex:none}
@@ -161,6 +161,9 @@ p:empty,.segment:empty,#actions:empty{display:none}
 .layer :is(img,video){position:absolute;display:block;max-width:none;max-height:none;opacity:0}
 .layer .ready{opacity:1}
 .layer video{cursor:pointer}
+.html-preview{background:Canvas;border:0;position:absolute;top:0;left:0;transform-origin:top left;transform:scale(var(--preview-scale));pointer-events:none}
+.zoom-html{width:var(--plane-width);height:var(--plane-height);position:relative;overflow:hidden}
+.magnifying .html-preview{display:none}
 .open-image{position:absolute;inset:0;padding:0;width:100%;cursor:zoom-in;display:grid;place-items:center;outline-offset:-3px}
 .open-image .glyph{width:34px;height:34px;padding:8px;position:absolute;right:11px;bottom:11px;border-radius:10px;color:var(--text);background:var(--glass);box-shadow:var(--shadow-lift);backdrop-filter:blur(14px);opacity:0;transform:scale(.86)}
 .open-image:is(:hover,:focus-visible) .glyph{opacity:1;transform:scale(1)}

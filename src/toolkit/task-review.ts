@@ -81,7 +81,7 @@ async function localMedia(dir: string, input: Record<string, unknown>, field: st
 }
 
 type Job = { scene: string; record: boolean; media: Media };
-type PageJob = { capture: unknown; record: boolean; media: Media; field: string };
+type PageJob = { row: TaskItem; capture: unknown; record: boolean; media: Media; field: string };
 async function loadTask(file: string) {
   const dir = path.dirname(file);
   const input = object(
@@ -161,7 +161,7 @@ async function loadTask(file: string) {
         invalid('Conflicting scene evidence at ' + field);
       const media = await localMedia(dir, source, field);
       if (source.capture !== undefined)
-        pages.push({ capture: source.capture, media, field, record: source.record === true });
+        pages.push({ row, capture: source.capture, media, field, record: source.record === true });
       else if (source.scene !== undefined)
         jobs.push({ scene: text(source.scene, field + '.scene'), record: source.record === true, media });
       else if (!Object.keys(media).length) invalid('Missing evidence at ' + field);
@@ -173,7 +173,7 @@ async function loadTask(file: string) {
     task.items.push(row);
   }
   if (reference && !task.items.some(row => row.sides.approved)) invalid('Select an approved item from the reference.');
-  return { task, jobs, reference, files, pages, dir };
+  return { task, previews: new Map<string, string>(), jobs, reference, files, pages, dir };
 }
 
 function relatedScenes(config: ProjectConfig, jobs: Job[], files: string[]) {
@@ -247,13 +247,22 @@ export async function taskReview(config: ProjectConfig, file: string | string[],
 
 async function generate(config: ProjectConfig, file: string | string[], options: TaskOptions, signal: AbortSignal) {
   const [theme] = resolveThemes(options.theme ?? 'system');
-  const { task, jobs, reference, files, pages, dir } = Array.isArray(file)
+  const { task, previews, jobs, reference, files, pages, dir } = Array.isArray(file)
     ? await prototypeTask(file, config.root, options, theme, signal)
     : await loadTask(path.resolve(config.root, file));
   await collect(config, jobs, theme, signal);
-  for (const { capture, record, media, field } of pages) {
+  for (const { row, capture, record, media, field } of pages) {
     try {
-      Object.assign(media, await captureTaskPage(capture, { dir, theme, record, signal }));
+      const eligible = !record && !row.focus && !media.video && Object.keys(row.sides).length === 1;
+      const { preview, ...result } = await captureTaskPage(capture, {
+        dir,
+        theme,
+        record,
+        signal,
+        prototypeUri: eligible ? media.prototype : undefined,
+      });
+      if (preview) previews.set(row.id, preview);
+      Object.assign(media, result);
     } catch (error) {
       throw new CliError(
         error instanceof CliError ? error.code : 'RENDER_FAILED',
@@ -342,7 +351,7 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   signal.throwIfAborted();
   const directory = options.local ? localReviewDirectory(config.root) : config.output;
   const sibling = !options.out && reference?.file === path.join(directory, 'task-' + reference?.sha256 + '.html');
-  const html = await taskReport(task, theme, thumbnail, sibling);
+  const html = await taskReport(task, previews, theme, thumbnail, sibling);
   const sha256 = digest(html);
   const output = path.resolve(config.root, options.out ?? path.join(directory, 'task-' + sha256 + '.html'));
   const reserved = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(output))?.[1];

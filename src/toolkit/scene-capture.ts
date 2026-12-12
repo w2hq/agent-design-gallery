@@ -1,5 +1,6 @@
 import { CliError } from '../cli-output.ts';
 import { launch, readyResources } from './browser.ts';
+import { staticPreview } from './task-preview.ts';
 import { sceneTarget } from './scene-provider.ts';
 import { observeInputs, type TaskCapture } from './scene-timing.ts';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -11,6 +12,7 @@ type Provider = NormalizedSceneProvider & Required<Pick<NormalizedSceneProvider,
 type Session = Awaited<ReturnType<Provider['start']>>;
 interface CapturedPage {
   png: Buffer;
+  preview?: string;
   capture: TaskCapture;
 }
 interface Batch {
@@ -135,6 +137,7 @@ interface LocalPage {
   viewport: { width: number; height: number };
   locale: string;
   html?: Buffer;
+  preview?: boolean;
   signal?: AbortSignal;
 }
 
@@ -337,7 +340,12 @@ async function run(
         }),
       signal,
     );
-    return { png, capture };
+    const preview =
+      local?.html && local.preview
+        ? await abortable(() => staticPreview(page, png), signal).catch(() => undefined)
+        : undefined;
+    signal.throwIfAborted();
+    return { png, capture, preview };
   } catch (caught) {
     const error = caught as Error;
     if (batch.controller.signal.aborted) throw batch.controller.signal.reason;

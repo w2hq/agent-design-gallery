@@ -128,7 +128,13 @@ function directory(task: Task) {
     .join('');
 }
 
-export async function taskReport(task: Task, theme: string, thumbnail?: string, sibling = false) {
+export async function taskReport(
+  task: Task,
+  previews: Map<string, string>,
+  theme: string,
+  thumbnail?: string,
+  sibling = false,
+) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
   const script = reviewScript(
@@ -252,5 +258,6 @@ export async function taskReport(task: Task, theme: string, thumbnail?: string, 
     .map(([text, ...keys]) => `<p>${text}${keys.map(key => `<kbd>${key}</kbd>`).join('')}</p>`)
     .join('')}
   </dialog>
+  ${[...previews].map(([id, uri]) => `<script type="text/plain" id="preview-${id}">${uri}</script>`).join('')}
   ${taskPayloadTag}${payload}</script><script>${script}</script></body></html>`;
 }

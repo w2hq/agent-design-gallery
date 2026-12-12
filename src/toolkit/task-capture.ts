@@ -10,7 +10,7 @@ import type { Task } from './task-contract.ts';
 import type { TaskCapture } from './scene-timing.ts';
 export type { TaskCapture } from './scene-timing.ts';
 
-type CaptureOptions = { dir: string; theme: Theme; record: boolean; signal?: AbortSignal };
+type CaptureOptions = { prototypeUri?: string; dir: string; theme: Theme; record: boolean; signal?: AbortSignal };
 
 function invalid(message: string): never {
   throw new CliError('USAGE_INVALID', 'Task capture: ' + message);
@@ -73,6 +73,7 @@ export async function prototypeTask(
 ) {
   const viewport = sceneViewport(options.viewport);
   if (!viewport) invalid('Use WIDTHxHEIGHT with 1–4096 pixels per side.');
+  const previews = new Map<string, string>();
   const items: Task['items'] = [];
   for (const [i, input] of files.entries()) {
     const file = path.resolve(root, input);
@@ -90,35 +91,46 @@ export async function prototypeTask(
         .trim();
     const title = options.labels?.[i]?.trim() || label || path.parse(file).name;
     const target = sceneTarget({ url: 'http://127.0.0.1/' });
-    const { png, capture } = await captureLocalPage({ target, viewport, html, signal, locale: 'en-US' }, theme);
+    const { png, capture, preview } = await captureLocalPage(
+      { target, viewport, html, signal, locale: 'en-US', preview: true },
+      theme,
+    );
     const proposal = {
       image: 'data:image/png;base64,' + png.toString('base64'),
       prototype: 'data:text/html;base64,' + html.toString('base64'),
       capture,
     };
     const index = String(i + 1).padStart(2, '0');
-    items.push({ id: 'option-' + index, title: files.length > 1 ? index + ' · ' + title : title, sides: { proposal } });
+    const id = 'option-' + index;
+    if (preview) previews.set(id, preview);
+    items.push({ id, title: files.length > 1 ? index + ' · ' + title : title, sides: { proposal } });
   }
   const task: Task = { title: options.title ?? (items.length === 1 ? items[0].title : '方案对比'), items };
-  return { task, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
+  return { task, previews, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
 }
 
 export async function captureTaskPage(
   input: unknown,
-  { dir, theme, record, signal }: CaptureOptions,
-): Promise<{ image: string; video?: string; capture: TaskCapture }> {
+  { dir, theme, record, signal, prototypeUri }: CaptureOptions,
+): Promise<{ image: string; preview?: string; video?: string; capture: TaskCapture }> {
   const source = parse(input);
   const { viewport, locale, target } = source;
   let temporary: string | undefined;
   try {
     signal?.throwIfAborted();
     const html = source.html ? await prototype(dir, source.html, signal) : undefined;
+    // Never embed a capture-only document or local application data in the shared report.
+    const preview = !!html && !!prototypeUri && prototypeUri === 'data:text/html;base64,' + html.toString('base64');
     if (record) temporary = await mkdtemp(path.join(tmpdir(), 'adg-task-record-'));
     const recording = temporary && path.join(temporary, 'page.webm');
-    const { png, capture } = await captureLocalPage({ target, viewport, locale, html, signal }, theme, recording);
+    const {
+      png,
+      capture,
+      preview: snapshot,
+    } = await captureLocalPage({ target, viewport, locale, html, signal, preview }, theme, recording);
     signal?.throwIfAborted();
     const image = 'data:image/png;base64,' + png.toString('base64');
-    if (!recording) return { image, capture };
+    if (!recording) return { image, capture, preview: snapshot };
     const video = await readFile(recording, { signal });
     if (video.subarray(0, 4).toString('hex') !== '1a45dfa3')
       throw new CliError('RENDER_FAILED', 'Task capture: missing WebM recording.');
