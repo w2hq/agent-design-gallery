@@ -4,7 +4,9 @@ These rules cover explicitly maintained design libraries. A [task review](agent-
 
 ## Source tracks
 
-Each area in a managed library has one long-term design source. Choose TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+Choose a source by the decision it supports. Keep reusable controls, modules and compositions easy to assemble with TSX. Use Scenes for interactions, runtime integration and hard-to-reach states. A feature can use both. For example, an authored form can show each field state while a Scene follows an unsuccessful submission through recovery. Keep the shared view and data in one place. Link authored owners through `design/implementation.json` and runtime scenarios through `scene.sources`.
+
+Adding a Scene leaves existing TSX and bindings intact. When explicitly replacing a state, check its consumers, distinct variants, implementation mappings and [comment destinations](design-toolkit.md#scene-comments-and-migration) before retiring the superseded sources. Preserve independent proposals and specimens.
 
 A scene has `format: "scene"` and a stable `scenes/<id>.scene` path. Classification is independent of format: a scene may use Components, Modules, Surfaces or another category. Unclassified scenes belong to Scenes. The [provider contract](design-toolkit.md#scenes) defines scenario ownership, capture and migration. The placement, imports and bindings below govern TSX sources; scene declarations exercise the application where its components, state and styling already live.
 
@@ -19,7 +21,7 @@ Layers follow assembly level. Components are building blocks, modules assemble t
 | `design/modules/<feature>.tsx` or `design/modules/<feature>/` | One feature block per file or folder. A folder's `index.tsx` is its public entry and only frame source; sibling files are internal feature parts and may import each other. Split by feature, not by page: a page can use several features, and a feature can serve several pages. |
 | `design/surfaces/<name>.tsx` | A small set of full-page or full-region layouts. Place modules and components and lay them out; introduce no new controls or visual patterns here. |
 | `design/fixtures/` | Representative content, names, times and state data, separate from visual markup. |
-| `design/art/` | Brand artwork and content images. Declare their display dimensions and a file-size budget in the consumer's asset notes; downscale images before importing them. |
+| `design/art/` | Artwork, content images and editable sources. Keep reusable model or procedural inputs beside their offline exports. Give previews explicit dimensions and a reasonable size budget. |
 
 Place a new asset by the first test that applies:
 
@@ -170,11 +172,9 @@ source or the implementation in the task that found it. After the user accepts a
 implementation change that alters a mapped part's appearance, update the owning source
 in the same task.
 
-Only an implementation binding keeps a part alive. A design surface, a gallery entry or
-a specimen frame does not. When a task removes or replaces an implementation, it deletes
-or rebinds the design counterpart in the same change; a stale `OWNER_IMPLEMENTATION_MISSING`
-binding is that signal. Delete unbound, unproposed assets, abandoned alternatives and
-stale imports as soon as they appear. Do not defer retirement to cleanup rounds.
+A current production part needs a valid implementation binding. Rebind changed owners in the same change. A missing link calls for checking runtime use, design consumers, generated inputs and history. A specimen, editable source or distinct test state can have independent value. Retire confirmed obsolete counterparts and stale imports after checking those uses.
+
+For offline renders, keep the editable source, inputs and exported image together. Matching stems such as `fruit.cpp` and `fruit.webp` make related files discoverable in the [inventory](agent-interface.md#check). Import the exported image into the design. Keep native generators and model files out of the browser bundle.
 
 Starter examples demonstrate authoring: replace or remove them when introducing real assets.
 
@@ -256,15 +256,15 @@ parent declaration is inactive and exact ordinary-frame comparison applies.
 
 ## Studies
 
-Start direction-setting work with the project's persistent `design/direction.md` brief. Keep the audience and context, three adjectives, one visual concept or metaphor, 3–5 reference links with one takeaway each, anti-references, 2–3 signature moves, and a short current Decisions section with chosen and rejected directions and their reasons. Keep reference images outside Git and put local screenshots in the task's runs directory.
+Use authored studies when a project calls for them. For open style exploration, share a sketch in the medium best suited to the idea. For existing briefs, use the audience and product constraints to guide exploration. Keep external references outside Git.
 
-Use `design/studies/` to explore materially different options. Give every study a distinct position on typography voice, density, color temperature and contrast, shape language, and metaphor. Render the same 2–3 key frames from the same real fixture content. Follow the toolkit's [direction exploration workflow](design-toolkit.md#direction-exploration) for independent PNG critique, revision, and human selection through `adg review` and board comments.
+Use `design/studies/` for TSX alternatives. Vary composition or interaction to test distinct ideas. When comparing the same action, use matching data. Follow [direction exploration](design-toolkit.md#direction-exploration) for review and selection.
 
 Studies allow literal paint, `<style>`, arbitrary inline style properties, fractional pixel lengths, and scoped light and dark custom properties. Scripts and event attributes remain forbidden. Build, render, single-root, duplicate-name, and text and frame overflow checks still apply. Studies are excluded from the import-direction lint. The toolkit describes [study styling and offline fonts](design-toolkit.md#study-styling).
 
 With default discovery, ADG adds `studies` only when a direct `design/studies/*.tsx` file exists. An empty directory, a README or nested helpers do not enable it. Explicit `sources` lists are preserved exactly: add `studies` to such a list when the first study exists, and remove it after the last study is deleted or converted. `adg init` does not create a study or an empty studies directory.
 
-Once a direction is chosen, update the brief's Decisions section, translate the direction into expressive tokens and proposed production frames, and delete the studies. Keep routine screens on the kit.
+Preserve the chosen render and its editable source. When asked to implement, translate it into relevant tokens and production frames. Follow project lifecycle rules. Retire temporary studies after confirming their consumers and preserving the selected evidence.
 
 ## Signature moments
 
@@ -297,7 +297,7 @@ Version 0.5.0 adds modules to default discovery. Projects with an explicit `sour
 Use the project's installed or chosen toolkit version from inside the consumer:
 
 ```sh
-adg check --read-only
+adg check --inventory --json
 # Narrow the same checks to one source when reviewing a finding:
 adg check modules/example --read-only
 ```
@@ -326,7 +326,7 @@ Report findings with these columns. Include the relevant frame, export, import t
 | `design/components/toolbar.tsx` | Imports `modules/search.tsx`, an upward source dependency. | Move feature composition into the search module and keep the generic toolbar in components. |
 | `design/modules/profile.tsx` | Single-part frames repeat the `profile-` prefix. | Rename frames to their states and update the consumer's references in the same batch. |
 | `design/surfaces/settings.tsx` | An inline control has no mapped library asset. | Add or extend its owning component/module, review it, then compose it here. |
-| `design/modules/unused.tsx` | No implementation binding; only a design surface imports it. | Bind it to its implementation counterpart, or delete it with its surface usage. |
+| `design/modules/unused.tsx` | A surface imports it but no direct binding appears. | Check child bindings and product use. Bind a real owner or retire a confirmed obsolete state. |
 
 Include the audited scope and the commands actually run, with their results. Report confirmed violations separately from missing evidence when the consumer's review protocol requires that distinction. Record ownership, fidelity and lifecycle findings from the manual audit alongside automated results.
 
@@ -334,12 +334,12 @@ Include the audited scope and the commands actually run, with their results. Rep
 
 Audit `MOTION_SOURCE_CSS` warnings before enabling `check.strictMotion: true`. This flag defaults to false and covers active CSS motion and dormant timing declarations in sources. Repair authored sidecar errors independently of the flag.
 
-Enforcement comes first, so that checks decide the remaining work. Each step runs to completion in one agent turn: commit per batch with the cheap checks, run the full validation once at the end, and stop early only for a decision that belongs to the user, such as a visual direction or an appearance change that has not been approved.
+Start with existing checks and confirmed consumers. Group related changes and validate the affected scope. Ask for decisions on unresolved visual directions and appearance changes outside the agreed scope.
 
-1. Enforce. Add the [implementation checks](#4-add-implementation-checks) with exact exception lists and tests, and run them and `adg check` from the project's check script. Current violations form the burn-down list. Enable `check.strictLayers` when Placement clears its findings and `check.lifecycle` when Lifecycle does, so that `adg check` keeps passing.
-2. Placement. Agree on feature owners and naming from the inventory. Move single-consumer shared parts back to their features on both the implementation and library sides, promote a part when a second feature embeds it, and split modules over about 400 lines into feature folders. Preserve part defaults while adding missing capabilities.
+1. Enforce. Use [implementation checks](#4-add-implementation-checks) and `adg check` to locate gaps. Enable `check.strictLayers` and `check.lifecycle` once the relevant checks pass.
+2. Placement. Review feature ownership, actual consumers and internal boundaries. Move a part only where it simplifies reuse and maintenance. Preserve its defaults and check references.
 3. Tokens. Normalize literals under [Tokens](#tokens), with a decision table of value, nearest token, difference, uses and decision. The user approves appearance changes once, up front. The report then lists the changed scenarios and the compare review list instead of screenshots.
-4. Lifecycle. Bind every part, remove assets without a binding, and delete or convert completed studies.
+4. Lifecycle. Repair missing or stale bindings for actual owners. Follow child bindings and runtime consumers before consolidating or retiring assets. Review completed studies separately.
 5. Close. Run `npm run check` and `npm run build`, exercise each affected acceptance scenario once, and use `adg compare` on the affected frames as a review list under the [Home verification rule](https://github.com/whzxc/home/blob/main/agents/global.md#verification).
 
 A move, frame rename or extraction includes all affected imports, captures and mapping references in the same batch. Keep new visual proposals in their own review scope rather than mixing them into a structural migration. When a step needs a toolkit change, pause that step, report a reproduction to the ADG maintainers and continue independent work. Do not patch or vendor ADG. Resume the blocked step once a release fixes it and the project raises `requires`.

@@ -170,6 +170,7 @@ const previews = createPreviews({
     height,
     viewGeneration,
     manifest,
+    loadingSelection: manifest?.loading ? selected : null,
   }),
   visible,
   requestDraw,
@@ -191,6 +192,7 @@ try {
 let initialLink = route.target,
   strictRoute = route.strict,
   queryView = !!route.isolated;
+const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 let scopeRequest = fixtureName ? 'all' : (route.scope ?? 'default'),
   onlyFrame = route.onlyFrame ?? null;
 let initializedScope, initializedFrame, scopeEntry;
@@ -198,11 +200,20 @@ const currentItem = () => inspection || assets.find(a => a.id === selectedId);
 function sameView(a, b) {
   return !!a && !!b && a.x === b.x && a.y === b.y && a.scale === b.scale;
 }
+function anchoredView(camera, anchor, item) {
+  if (!anchor || !item) return camera;
+  return {
+    ...camera,
+    x: camera.x + (anchor.x - item.x) * camera.scale,
+    y: camera.y + (anchor.y - item.y) * camera.scale,
+  };
+}
 function remember() {
   const prev = history.at(-1);
+  const scope = catalog?.scope ?? initializedScope;
   if (
     prev &&
-    prev.scope === initializedScope &&
+    prev.scope === scope &&
     (prev.onlyFrame ?? null) === (onlyFrame ?? null) &&
     prev.active === active &&
     prev.selected === selected &&
@@ -212,9 +223,11 @@ function remember() {
   ) {
     return;
   }
+  const anchor = catalog && currentItem();
   history.push({
     view: { ...view },
-    scope: initializedScope,
+    anchor: anchor && { x: anchor.x, y: anchor.y },
+    scope,
     onlyFrame,
     queryView,
     target: selectionTarget(),
@@ -243,7 +256,7 @@ function exitIsolation(record = true) {
   changeScope(next, null, record);
 }
 function back() {
-  if (catalog) return;
+  if (catalog && !history.at(-1)?.anchor) return;
   const old = history.pop();
   if (!old && onlyFrame) {
     changeScope(initializedScope, null, false);
@@ -254,13 +267,15 @@ function back() {
     return;
   }
   if (old) {
-    if (old.scope && (old.scope !== initializedScope || (old.onlyFrame ?? null) !== onlyFrame)) {
+    if (old.scope && (old.scope !== (catalog?.scope ?? initializedScope) || (old.onlyFrame ?? null) !== onlyFrame)) {
       changeScope(old.scope, old, false);
       return;
     }
     ({ active, selected, selectedId, selectedForm, selectedElement = null, inspection } = old);
+    const item = old.anchor && currentItem();
+    if (item) active = item.group;
     selection();
-    commit(old.view);
+    commit(anchoredView(old.view, old.anchor, item));
   }
 }
 function changeScope(next, entry = null, record = true) {
@@ -512,15 +527,24 @@ function selectionTarget() {
   };
 }
 function syncSelectionURL() {
-  if (fixtureState || catalog || !manifest?.directory) return;
+  if (fixtureState || (catalog && !initialLink?.path) || !manifest?.directory) return;
+  const scope = catalog?.scope ?? initializedScope;
   const target = selectionTarget();
-  if (!['layer', 'all'].includes(scopeKind(initializedScope))) target.group = null;
-  if (onlyFrame) target.path = scopeTarget(initializedScope);
-  const url = viewURL(location.href, initializedScope, target, { isolated: queryView, onlyFrame });
+  if (!['layer', 'all'].includes(scopeKind(scope))) target.group = null;
+  if (onlyFrame) target.path = scopeTarget(scope);
+  const url = viewURL(location.href, scope, target, { isolated: queryView, onlyFrame });
   if (url.href !== location.href) window.history.replaceState(window.history.state, '', url);
 }
 function elementOwner(element, fallbackSource) {
   return element?.owner ?? element?.owners?.at(-1) ?? { source: fallbackSource, export: null };
+}
+function shouldFocusLink(link, data) {
+  if (!link) return false;
+  const saved = data.selection;
+  if (onlyFrame || !saved || !data.view || !reload) return true;
+  return link.path
+    ? link.path !== saved.path || link.form !== saved.form || link.element?.id !== saved.element?.id
+    : !!saved.path || link.group !== saved.group;
 }
 function restoreSelection(target) {
   if (!target) return;
@@ -546,7 +570,8 @@ function restoreSelection(target) {
     const group = groups.findIndex(g => g.title === target.group);
     active = group >= 0 ? group : null;
   }
-  if (active !== null) expanded.add(active);
+  if (active !== null)
+    expanded.add(catalog ? groupAssets(catalog).findIndex(group => group.key === groups[active].key) : active);
 }
 function persistPreferences(keepalive = false) {
   clearTimeout(saveTimer);
@@ -1462,7 +1487,7 @@ function inspectForm(a, p, minScale = 0) {
 }
 function stepFrame(direction) {
   const item = currentItem();
-  if (catalog || tokenManifest || frameFilter !== 'all' || !item || item.parts.length < 2) return false;
+  if (tokenManifest || frameFilter !== 'all' || !item || item.parts.length < 2) return false;
   const index = item.parts.findIndex(part => part.id === selectedForm);
   if (index < 0) return false;
   inspectForm(item, item.parts[(index + direction + item.parts.length) % item.parts.length]);
@@ -2464,9 +2489,17 @@ async function applyManifest(data, force = false) {
     publishedCount = 0,
     nextPublish = 1;
   const streaming = first && !leavingOverlayView;
+  const focusLink = shouldFocusLink(link, data);
+  const linkedIndex =
+    streaming && focusLink && link.path && data.assets.length > 1
+      ? data.assets.findIndex(asset => asset.path === link.path)
+      : -1;
   let cachedPlacement;
   const order = data.assets.map((_, i) => i);
-  if (
+  if (linkedIndex >= 0) {
+    order.splice(linkedIndex, 1);
+    order.unshift(linkedIndex);
+  } else if (
     streaming &&
     data.view &&
     data.metadataTheme === versionTheme &&
@@ -2507,15 +2540,22 @@ async function applyManifest(data, force = false) {
     order.sort((a, b) => priority.get(data.assets[a].path) - priority.get(data.assets[b].path));
   }
   let lastPublish = -Infinity;
+  function place(placed, provisional = false) {
+    if (streamView && view !== streamView) streamMoved = true;
+    const anchor = linkedIndex >= 0 && streamMoved && currentItem();
+    const preserve = !first && !!previous && JSON.stringify(previous.groups) === JSON.stringify(data.groups);
+    layout(manifest, preserve, { provisional, placed });
+    if (anchor) view = anchoredView(view, anchor, currentItem());
+  }
   const publish = () => {
     publishFrame = 0;
     if (signal?.aborted || versionTheme !== effectiveTheme) return;
+    if (linkedIndex >= 0 && !results[linkedIndex]) return;
     const available = results.filter(Boolean);
     if (!available.length) return;
     lastPublish = performance.now();
     publishedCount = available.length;
     nextPublish = Math.max(publishedCount + 1, publishedCount * 2);
-    if (streamView && view !== streamView) streamMoved = true;
     manifest = { ...data, assets: available, renderTheme: versionTheme, loading: true };
     let placed;
     if (cachedPlacement) {
@@ -2524,11 +2564,17 @@ async function applyManifest(data, force = false) {
         .map(board => ({ ...board, blocks: board.blocks.filter(b => paths.has(b.asset)) }))
         .filter(board => board.blocks.length);
     }
-    layout(manifest, false, { provisional: true, placed });
+    place(placed, true);
+    const selectLink = linkedIndex >= 0 && !streamView;
+    if (selectLink) restoreSelection(link);
     if (streaming && !streamMoved) {
-      view = entry?.view ?? (data.view?.fit === 'all' ? null : data.view) ?? fitWorld(cameraArea(), data);
+      const target = linkedIndex >= 0 && (selectedBox() ?? currentItem());
+      view = target
+        ? fitView(target, cameraArea(), 24)
+        : (entry?.view ?? (data.view?.fit === 'all' ? null : data.view) ?? fitWorld(cameraArea(), data));
       streamView = view;
     }
+    if (selectLink) selection();
     requestDraw();
   };
   for (let i = 0; i < data.assets.length; i++) {
@@ -2545,8 +2591,8 @@ async function applyManifest(data, force = false) {
   if (streaming && completed && completed < data.assets.length) publish();
   const prefetched = new Map();
   let fetchIndex = 0;
-  function prefetch() {
-    while (fetchIndex < data.assets.length && prefetched.size < 4) {
+  function prefetch(limit = order.length) {
+    while (fetchIndex < limit && prefetched.size < 4) {
       const i = order[fetchIndex++],
         asset = data.assets[i];
       if (results[i]) continue;
@@ -2556,6 +2602,11 @@ async function applyManifest(data, force = false) {
       source.catch(() => {});
       prefetched.set(i, source);
     }
+  }
+  if (linkedIndex >= 0 && !results[linkedIndex]) {
+    prefetch(1);
+    await prefetched.get(linkedIndex);
+    signal?.throwIfAborted();
   }
   prefetch();
   await Promise.all(
@@ -2602,7 +2653,6 @@ async function applyManifest(data, force = false) {
     return;
   }
   signal?.throwIfAborted();
-  if (streamView && view !== streamView) streamMoved = true;
   previews.pruneSources(data.assets, versionTheme, data.directory);
   const live = new Set(data.assets.flatMap(a => ['light', 'dark'].map(t => sourceKey(a, t, data.directory))));
   for (const key of metadataCache.keys()) if (!live.has(key)) metadataCache.delete(key);
@@ -2611,23 +2661,16 @@ async function applyManifest(data, force = false) {
   if (streaming && publishedCount) previews.invalidateBitmaps();
   catalog = null;
   derivedLanding = false;
-  layout(manifest, !first && !!previous && JSON.stringify(previous.groups) === JSON.stringify(data.groups), { placed });
+  place(placed);
   for (const element of document.querySelectorAll('.directory-name')) element.textContent = data.label;
   $('#app-directory').title = data.directory || '';
   document.title = `${data.label} — Agent Design Gallery`;
   if (first || leavingOverlayView) {
     const target = entry ? entry.target : (link ?? data.selection);
-    if (!fixtureState && !(streaming && (selected || active !== null))) restoreSelection(target);
-    const saved = data.selection;
-    const sameSelection =
-      link &&
-      saved &&
-      (link.path
-        ? link.path === saved.path && link.form === saved.form && link.element?.id === saved.element?.id
-        : !saved.path && link.group === saved.group);
-    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-    if (entry?.view && !streamMoved) view = entry.view;
-    else if (entry?.target || (link && (onlyFrame || !(reload && sameSelection && data.view)))) {
+    if (!fixtureState && !(streaming && (selected || active !== null || (linkedIndex >= 0 && publishedCount))))
+      restoreSelection(target);
+    if (entry?.view && !streamMoved) view = anchoredView(entry.view, entry.anchor, currentItem());
+    else if (entry?.target || (focusLink && !(linkedIndex >= 0 && streamMoved))) {
       const target = selectedBox() || currentItem() || groups[active] || world;
       frame(target, selected ? 24 : 0);
     } else if (
@@ -2931,8 +2974,10 @@ async function refresh(force = false) {
     if (
       !(frameFilter !== 'all' && (!manifest || derivedLanding)) &&
       (!manifest || manifest.renderTheme !== effectiveTheme || scopeRequest !== initializedScope)
-    )
-      query.set('metadata', !manifest && !onlyFrame ? 'layout' : '1');
+    ) {
+      if (manifest || onlyFrame) query.set('metadata', '1');
+      else if (!initialLink?.path || reload) query.set('metadata', 'layout');
+    }
     const signal = refreshController.signal,
       data = await api(`manifest?${query}`, null, false, signal);
     signal.throwIfAborted();

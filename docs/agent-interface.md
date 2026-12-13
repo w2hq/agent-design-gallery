@@ -97,7 +97,7 @@ Non-fatal warning codes include `EMPTY_SELECTION`, `IMPACT_COVERAGE_PARTIAL`, `I
 
 ## Command data schemas
 
-Live field schemas live in `src/toolkit/` and `src/toolkit/inspect.d.ts`. Key command contracts:
+See `src/toolkit/` and `src/toolkit/inspect.d.ts` for field types.
 
 ### Scene
 
@@ -107,15 +107,15 @@ adg scene check [id...] [--layer=<category>] [--file=<project-path>] [--theme=bo
 adg scene render [id...] [--layer=<category>] [--file=<project-path>] [--theme=both|light|dark|system] [--out-dir=<dir>] --json
 ```
 
-No IDs means all registered scenes. `--file` intersects that set with exact `scene.sources: string[]` entries. It is an explicit project-relative source index, not a directory selector, transitive impact graph or proof that unselected scenes can be skipped. Catalogue listing does not start a preview.
+Omit IDs for all scenes. `--file` intersects IDs with exact project-relative `scene.sources` entries. Inspect transitive impact separately. Listing starts no preview.
 
-List returns `{ scenes, legacyFrames, legacyChapters }` with normalized scene `id`, `title`, `layer`, `board`, `width`, `height` and `sources`. Check/render return `{ complete, themes, results, total, passed, failed }`. Each result has `id`, resolved `theme` and `status: 'passed' | 'failed'`; successful rows include width/height and render rows a PNG `path`; failed rows include `error` identifying scene/stage. Check defaults to both themes; render defaults to the system theme. Check writes no PNGs; render writes `<id>-<theme>.png` under `<output>/scenes` or `--out-dir`. Partial capture failure is `RENDER_FAILED`, exit 2, with partial data when available. Resource-cleanup failures can abort before results are returned; inspect the envelope error rather than inferring success from absent data. Invalid provider metadata is `CONFIG_INVALID`; unknown IDs are `FRAME_NOT_FOUND`.
+List returns `{ scenes, legacyFrames, legacyChapters }` with normalized `id, title, layer, board, width, height, sources`. Check/render return `{ complete, themes, results, total, passed, failed }`. Rows contain `id, theme, status` (passed or failed), dimensions on success or scene/stage `error`. Check defaults to both themes without PNGs. Render defaults to system and adds `path` under `<output>/scenes` or `--out-dir` (`<id>-<theme>.png`). `RENDER_FAILED` exits 2. Cleanup errors may leave no partial results. Invalid metadata gives `CONFIG_INVALID`, unknown IDs `FRAME_NOT_FOUND`.
 
-See [provider protocol](design-toolkit.md#scenes) for `open(id, { signal, theme, viewport })`, actions, headers and browser clock. IDs and explicit `legacyFrames: [{ source, frame, scene }]` aliases determine stable identity; source indexes do not replace identity.
+See the [provider protocol](design-toolkit.md#scenes). IDs and `legacyFrames: [{ source, frame, scene }]` aliases preserve identity.
 
-Catalogue rows default to layer `scenes` and board `Scenes`. `--layer=<category>` intersects the ID and source-index selections. The virtual path `scenes/<id>.scene` is stable across classifications.
+`--layer` intersects ID and file filters. Defaults are layer `scenes` and board `Scenes`. Reclassification preserves `scenes/<id>.scene`.
 
-`scene render --record` uses normal motion, records actions with short pauses and holds the end state for one second before taking the PNG. Each successful result adds `videoPath` for a 30 fps WebM next to the PNG. Recording needs Playwright FFmpeg (`npx playwright@1.64.1 install ffmpeg`). Ordinary renders and scene checks keep reduced motion. Use separate runs to check both. A recording is evidence of the scripted path only.
+`scene render --record` enables normal motion with pauses and a final one-second hold. It adds `videoPath` (30 fps WebM beside the PNG) and requires Playwright FFmpeg (`npx playwright@1.64.1 install ffmpeg`). Other renders and checks use reduced motion.
 
 ### Types
 
@@ -133,7 +133,7 @@ Use `adg render --scenes --json` to select the scene catalogue and return the sc
 
 ### Review
 
-`adg review [source[#frame]...] (--base=<rev> [--head=<rev>] | --commit=<rev>... | [--frame=<name>...] [--group=<name>...] [--layer=<name>...] [--kind=<screen|specimen|host>...] [--exempt] [--proposed]) [--title=<text>] [--format=html|embed|png] [--target=antigravity|codex] [--no-difference] [--max-frames=<n>] --json` returns `{ path, format, bytes, frames, unpreviewed, expressiveFrames }` (plus `selection` and `counts.selected` in selection mode, or diff `counts` / `groups` / `commits`). Selection `frames` include `group` and `variant` with `null` for omitted Frame props. On source build failure, exits 2 with partial artifact path and `failures`. See [review handoff](design-toolkit.md#review-handoff).
+For [frame selections and Git reviews](design-toolkit.md#review-handoff), `adg review --json` returns `{ path, format, bytes, frames, unpreviewed, expressiveFrames }`. Selection adds `selection`, `counts.selected` and nullable `group` and `variant` on each frame. Diffs add `counts, groups, commits`. Build errors exit 2 with a partial path and `failures`. Use `adg review --help` for filters and formats.
 
 Full HTML, embed and Scene reviews return `localUrl` when the Hub can serve the output. Otherwise `localUrlUnavailable: { code, message, next }` also appears as a non-fatal warning. Codes are `HUB_NOT_RUNNING` (start the Hub), `PROJECT_NOT_REGISTERED` (`adg root scan`) and `OUTPUT_OUTSIDE_HUB_ROOT` (use a supported path under `config.output`). The default Scene review route is `/p/<slug>/scene-review/`.
 
@@ -141,7 +141,7 @@ Full HTML, embed and Scene reviews return `localUrl` when the Hub can serve the 
 adg review [--scene=<id>... | --scenes] [--base=<rev> [--head=<rev>]] [--theme=both|light|dark|system] [--title=<text>] [--out=<file.html>] --json
 ```
 
-No base means the current screenshot set. A base compares a revision against the working tree; head requires base and compares two revisions. Scene review is offline HTML screenshot evidence and defaults to the system theme. Pass `--theme=both` for paired-theme review. Use `--layer=<category>` to select a category at either endpoint. Each row exposes `classification: { before, after }`.
+Scene reviews save offline HTML screenshots in the system theme by default. `--theme=both` pairs themes. Omit base for current captures, use base for working-tree comparison or base and head for two revisions. `--layer` selects either endpoint. Rows include `classification: { before, after }`.
 
 Scene data includes `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }`. This nested report version does not replace envelope `schemaVersion: 2`. `mode` is `selection` or `comparison`. Per-scene/theme rows include IDs, status, before/after sizes, image paths and pixel evidence. Statuses are `selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable` or `failed`. A missing endpoint catalogue is not evidence of addition/removal. Complete reviews exit 0, including visual changes; incomplete preparation/capture/comparison/cleanup exits 2 (`RENDER_FAILED`) with partial report data. Share `data.path` only after inspecting completion/failures.
 
@@ -160,23 +160,23 @@ adg review --read=<file.html|hub-url> [--item=<id>] --blind --out-dir=<folder> -
 adg review --read=<file.html|hub-url> [--item=<id>] --pixels=<x,y,width,height[,threshold]>... [--out-dir=<folder>] --json
 ```
 
-**Prototype shortcut.** Pass one or more trusted standalone HTML files. ADG runs them in isolated Chromium for previews at 1440×900 or the chosen viewport. Each becomes a proposal with its PNG and original HTML, in argument order (`option-01`, `option-02`, …). Give each page a descriptive `<title>` or pass one `--label` per prototype in the same order. Use `data.localUrl` for the review or `data.items[i].prototypeUrls.proposal` to try one option immediately. Switching options keeps each page alive until the reviewer exits. Sharing the prototype link reopens its initial state.
+**Prototype shortcut.** Trusted standalone HTML runs in isolated Chromium at 1440×900 or the specified viewport. Each proposal (`option-01`, …) includes its PNG and HTML. Titles use `<title>` or ordered `--label` values. Share `data.localUrl` or `data.items[i].prototypeUrls.proposal` for a fresh start. Switching preserves state until exit.
 
-The overview and zoom viewer can render a script-free HTML snapshot for a single prototype captured from the same HTML, without a recording or focus crop. ADG checks that the snapshot reproduces the original PNG at capture size and falls back to the PNG on a mismatch. Comparisons, the loupe and image exports keep the captured pixels.
+Overview and zoom can show a script-free snapshot for a single matching prototype without focus or recording. Capture-size mismatches fall back to PNG. Comparisons, loupe and exports retain captured pixels.
 
-For element annotations in Codex, use **独立打开** in the local prototype header or open `data.items[i].standaloneUrls.proposal`. The prototype starts fresh in a sandboxed top-level document. Use Back to return to the review. These links require a local Hub and a content-addressed task report. Use `--read` with a local review link to get standalone URLs for older reports. It also accepts standalone links.
+For Codex annotations choose **独立打开** or `data.items[i].standaloneUrls.proposal`. A fresh top-level sandbox opens. Back returns to review. Requires local Hub and a content-addressed task. `--read` accepts standalone links and supplies them for older local reviews.
 
-**Location.** The default output is `task-<sha256>.html` under `config.output`. Use `--local` for a folder without Hub registration or when a review should remain on this machine. It saves the report under the Hub state directory, grouped by project root. Only the direct loopback listener serves these URLs. The public endpoint, Hub list and normal project history exclude them. Use the same `ADG_STATE_DIR` for both commands when overriding Hub state. A custom `--out` can be shared as an offline file. Only default content-addressed reports appear in recent work. Keep reports unchanged. Different content requires a new path.
+**Location.** Default `config.output/task-<sha256>.html`. `--local` saves by project root under Hub state with loopback-only access, no registration, public listing or project history. Match `ADG_STATE_DIR` across commands. Custom `--out` files work offline outside recent work. Keep reports immutable.
 
-**Resume.** `--recent` returns `data.reviews` with up to 12 recent tasks for this project. It scans the newest 96 default filenames, folds revisions with matching titles and overlapping IDs or a pinned source, and includes proposal IDs, a path, digest, available local URL and pinned reference details. Use `--recent --local` for private reviews from the same root. Confirm selections with the reviewer or the conversation.
+**Resume.** `--recent` scans 96 newest default names and returns up to 12 `data.reviews` with proposal IDs, path, digest, local URL if available and pinned references. Matching titles with overlapping IDs or pinned sources fold revisions. Use `--recent --local` in the same root. Confirm selections from context.
 
-**Hosted and offline playback.** Reopen or refresh a content-addressed Task Review to use the installed Hub's current viewer. The Hub verifies the original file against its name before rendering. Item IDs, media, notes, time links and selected references stay pinned. Older reports without a static HTML preview use the saved PNG unless the local Hub has a verified preview for the identical task. The Hub never runs a prototype to rebuild a preview on request.
+**Playback.** Refresh to use the installed viewer. Hub verifies the name digest and preserves IDs, media, notes, time links and references. Older tasks use saved PNGs unless a verified identical preview exists. Hub never runs prototypes to rebuild previews.
 
-Choose **查看设置 → 下载离线评审** to keep the original self-contained HTML, including its original controls. For an authenticated HTTP client, append `?download=1` to the report path to download those same bytes. The filename digest and `--read` always refer to the archived file. Named exports and reports with unsupported payload versions open with their bundled viewer.
+**查看设置 → 下载离线评审** or authenticated `?download=1` returns the archived HTML with original controls. The digest and `--read` refer to those bytes. Named exports and unsupported payloads use their bundled viewer.
 
-**Read back.** `--read` checks the embedded task and returns `kind: "task-evidence"`, digest, title, summary, reference, position and ordered items. It accepts an offline path or a keyless URL from this Hub, resolves it locally and never requests the supplied URL. A link to an item selects it, including the prototype role or the shared view and time. Use the item’s `prototypeUrls` to try that role directly. A conflicting `--item` fails. To request all items, omit the fragment and `--item`.
+**Read back.** `--read` verifies a file or keyless Hub link locally without fetching it. Returns `kind: "task-evidence"`, digest, title, summary, reference, position and ordered items. A link selects its item, role or shared view and time. Conflicting `--item` fails. Omit fragment and item for all.
 
-With `--out-dir`, a fresh subdirectory holds each item's `files[role]` with available `prototype`, `image`, `video`, focused PNG and linked video frame. Prototype HTML is extracted as source without execution. Treat it as executable code. Chromium decodes focused images and produces `samples.path` with up to twelve sample times, based on the shared position, authored markers, captured actions or even intervals. Inspect the actual files, `samples.timesMs` and any `warnings` before drawing conclusions. The reader also accepts the older 16-digit report name.
+`--out-dir` creates a directory with `files[role]` for prototype source (executable, never run), image, video, focus PNG and linked video frame. Chromium extracts focused images and `samples.path` at up to 12 `samples.timesMs` using shared position, markers, actions or regular intervals. Inspect files and warnings. Legacy 16-digit names work.
 
 For default reports stored next to their original, the Hub review links back to the selected item in the source report. Downloaded copies retain all selected media even without a reachable source.
 
@@ -187,6 +187,7 @@ New captures include `controlChecks` with `--json` under `data.items[].controlCh
 Check `tested` and `unmeasured` counts by kind, `limited` (partial scan), `unavailable` (failed scan) and `pageErrors` (uncaught error count). Findings give a PNG `rect` (x, y, width, height) and measurements.
 
 - Controls report `deltaY` (second center minus first, positive down), `gap` (fields or LTR dropdown clearance) or `sizes` (adjacent icons) in pixels.
+- `control-clipping` compares the layout `box` with the intersected `visibleBox` in capture-relative CSS pixels (x, y, width, height). It flags more than two pixels lost inside a clipping ancestor. It skips scroll cuts, masked shapes, explicit ellipsis, off-viewport controls and obscured centers.
 - `glyph-contact` counts high-contrast `joinedRows` across adjacent Han glyphs in one horizontal HTML text node (24–256 px, negative tracking or stroke).
 - `mark-overlap` samples `overlapPixels` shared by a raised outline and a larger neighbor in compact inline SVG.
 - `missing-reference` groups visible SVG `use` elements by missing local ID with `occurrences` and the first SVG’s rectangle.
@@ -199,8 +200,9 @@ Both reads preserve the report, return its digest and selected IDs and never run
 
 - `--blind --out-dir=images` returns `kind: "task-blind"`. Only the original PNGs appear in a new directory with random file names. Keep the mapping in `items[].files[role].image` private. Give a fresh reviewer just the images, after checking that their contents and metadata are safe to share. ADG adds no labels, sends nothing and leaves any identifying material inside the PNG intact.
 - `--pixels=200,30,80,24` returns `kind: "task-pixels"`. Use integer x, y, width and height in original PNG pixels, measured from the top left. Repeat for related areas. Each edge can span up to 8192 pixels, with four million pixels total per image. `items[].pixels[role]` follows argument order. An out-of-bounds region gets a warning and no measurement. With `--out-dir`, `png` points to the crop. Regions up to 384×256 also include a nearest-neighbor 4× `zoom`.
+- Regions containing transparency include `alpha.visiblePixels` (alpha > 0), `alpha.bounds` in original image coordinates and `alpha.clearance` to each edge of the requested region (left, top, right, bottom). A fully transparent region has null bounds and clearance. An opaque region omits `alpha`.
 
-Use a flat margin around the marks of interest. Each region reports the median perimeter RGBA as `background`. Pixels differing by at least `threshold` (default 64) in any channel count as foreground. For faint edges append an integer from 1 to 255, as in `--pixels=200,30,80,24,32`. Consecutive occupied columns form `bands` with absolute bounds and centers. `gapBefore` counts empty columns since the preceding band or the left edge of the region. For instance, a mark spanning columns 30–39 and a border at 41 leave one empty column. Check the crop for faint edges, overlap, textured backgrounds and intentional differences. These values describe visible contrast, without identifying elements or grading the design.
+Use flat margins. `background` is median perimeter RGBA. Foreground differs in any channel by `threshold` (64, override 1–255 as fifth value). Occupied column runs form `bands` with absolute bounds and centers. `gapBefore` counts empty columns since the preceding band or region start. Inspect crops for faint edges, texture and intentional overlap.
 
 #### Task input
 
@@ -221,7 +223,7 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
   ]
 }
 ```
-
+2. Pin `data.path` and `data.sha256` as below. Use `approved` only for selected item IDs. A missing proposal or wrong digest fails before capture.
 2. When the user selects a proposal, keep the actual report and its `data.sha256`. For acceptance, replace the two placeholders below with `data.path` and `data.sha256` from that report. Only include `approved` for the proposals and states the user chose. It selects an item ID from the pinned report. A different digest or missing proposal fails before capture.
 
 ```json
@@ -245,10 +247,11 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
 }
 ```
 
-- Include optional `files` (project-relative paths) to get `data.scope.candidates` with related registered scenes omitted from explicit captures, plus `unmappedFiles`. The query uses exact `scene.sources` matches. Inspect callers for further impact. Candidates are for agent triage and stay out of the report until selected.
-- Provide a title and a nonempty ordered list of items with unique IDs matching `[a-z0-9][a-z0-9_-]*` and titles. Group adjacent items with `group`. Optional `labels` can name the sides, e.g. `{"approved":"Selected B","implemented":"Staging"}`. Use a short name for each supplied role. Use `note` for context, `issue` for an observed problem, and `gap` for missing evidence. An item needs evidence or a gap. Append `#<id>` to a review URL to open a particular item.
-- Each of `before`, `proposal` and `implemented` accepts local PNG `image`, MP4/WebM `video`, standalone HTML `prototype`, or a combination. An interactive prototype opens on demand in a sandbox with inline scripts, no Hub origin, external dependencies or form submissions. Use trusted, offline examples with inline script elements. Scene IDs request captures from the current project and supply the PNG. `record: true` adds WebM. Do not supply the same medium twice. A proposal and an approved reference are mutually exclusive on an item.
+- Optional project-relative `files` returns omitted registered scenes in `data.scope.candidates` and `unmappedFiles`. Matches are exact `scene.sources` only. Inspect callers separately. Candidates stay outside the report.
+- Supply a title and ordered, nonempty items with titles and unique IDs (`[a-z0-9][a-z0-9_-]*`). `group` collects adjacent items. `labels` names roles. Use `note` for context, `issue` for problems and `gap` for missing evidence. Each item needs evidence or a gap. Link with `#<id>`.
+- `before`, `proposal` and `implemented` accept PNG or static WebP `image`, MP4/WebM `video` and standalone HTML `prototype`. Use trusted inline scripts. The sandbox blocks Hub origin access, external dependencies and form submissions. Project `scene` supplies PNG and optional WebM. Avoid duplicate media. Choose either proposal or approved per item.
 - For a one-off rendered state supply `capture` with a loopback HTTP(S) `url` or a relative `html` file inside the task directory. Use a trusted local app and synthetic inputs. Supply `viewport` (default 1440x900, each side 1–4096), optional `locale` (default en-US), `actions` and `ready.selector`. Actions follow the [scene action format](design-toolkit.md#scenes), for example `[{"hover":"#mode"},{"click":"#mode"},{"waitFor":"#menu"}]`. Captures block cross-origin requests and WebSockets. Standalone HTML must carry its own dependencies. Use `capture` without `scene`, `image` or `video`. Add `prototype` to make the HTML available to try.
+- Static WebP inputs are decoded offline by Chromium and stored as transparent-capable PNGs. Each WebP is limited to 64 MiB, 8192 px per edge and 16,777,216 pixels. PNG imports retain the original bytes.
 - `focus: [x,y,width,height]` highlights an area of the original media. For moved details, pass separate rectangles, e.g. `"focus":{"approved":[10,10,200,80],"implemented":[20,30,200,80]}`. Compare at the same scale by default. Slide between equal-sized images with the same crop or full view. The original PNG controls keep full resolution.
 - When timing matters, `record: true` on a `capture` or `scene` adds WebM. Captures expose viewport, locale, theme and operation names. Recorded marks carry measured `atMs` and optional click `downMs`. A wait marks completion. Steps without an observed input can lack marks. Optional item `markers` such as `[{"atMs":300,"label":"Press"}]` supply increasing integer milliseconds on the common timeline. Replay keeps the recordings' original time.
 - `data.kind` is `task-review`. Each item lists evidence kinds, captures, available links, selected source ID (`selectedFrom`) and `attention`. Inspect `issue`, `gap`, missing implementation, image or recording, and mismatched size, environment, actions or timing. A paired design and implementation with equal-sized PNGs includes full-frame pixel counts and a heatmap. Automatic differences and successful generation never grant approval.
@@ -267,13 +270,19 @@ Empty, stale, or ambiguous observations exit `0` with diagnostics and recovery `
 
 ### Check
 
-`adg check [--read-only] [--source-only] [--impacted --base=<rev>] [--transitions] --json` returns `{ project, readOnly, complete, impact, sources, summary, findings, proposed }`. Policy settings under [compare fixture coverage](design-toolkit.md#compare-fixture-coverage) control missing-fixture severity.
+`adg check [--read-only] [--inventory] [--source-only] [--impacted --base=<rev>] [--transitions] --json` returns `{ project, readOnly, complete, impact, sources, summary, findings, proposed }`. Policy settings under [compare fixture coverage](design-toolkit.md#compare-fixture-coverage) control missing-fixture severity.
+
+Use `adg check --inventory --json` for a whole-project, read-only audit. It adds `data.inventory` when source builds succeed. Narrowed source, motion-only and impact checks cannot supply complete usage.
+
+- `summary` counts TSX entries and internal files separately. Binding counts include transition targets. They are null without a map. Check `findings` for invalid mappings.
+- `sources` lists direct design imports in `importedBy`, frame counts, active implementation files and other sources whose frames rendered each exported part. `supports` lists regular files under `art/` and `fixtures/` with project-relative paths, byte sizes, SHA-256 and observed TSX build dependencies. Hidden files, symlinks and dependency directories are skipped. `artworkGroups` lists sibling formats sharing a filename stem, such as `object.blend` and `object.webp`. Grouping never executes a generator or proves how an export was made.
+- `candidates` includes byte-identical supporting files, files outside the observed build, disconnected internal imports, features with one internal file, components seen in fewer than two higher-level feature groups, and entries without direct bindings (null without a map). Feature names are relative to the design root. Review runtime calls, type imports, generators, motion, child mappings and history before consolidation. Candidates do not change the check result.
 
 A full check also validates registered scenes in both themes and adds `data.sceneChecks`, including results when a source check completed with findings. A capture failure makes the overall check incomplete (`CHECK_FAILED`); direct scene checks use `RENDER_FAILED`. Project-level `sources: []` allows a project without design TSX to retain scene checks.
 
 ### Compare
 
-`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] [--no-screenshots] --json` returns per-frame text and geometry findings (`complete: true`, exit 1 on `COMPARE_FAILED`). Reports and screenshots go under `<output>/compare` by default. `--out-dir` accepts a project-relative or absolute directory.
+`adg compare --json` returns per-frame text deltas (`COMPARE_FAILED`, exit 1 when complete with differences). Reports default to `<output>/compare`. `--out-dir` accepts project-relative or absolute paths. Each row includes `controlChecks.design` and `controlChecks.implementation` for clipping, even with `--no-screenshots`. `attention[]` codes and messages flag size mismatch, one empty side, unsettled rendering, unavailable checks or possible clipping. Notes leave thresholds and exit status unchanged.
 
 ## Secrets & stability
 

@@ -62,10 +62,6 @@ export const implementationTexts = withPaintOcclusion(function implementationTex
         (!child || child !== el.querySelector(':scope > summary'))
       )
         return false;
-      if (style.display !== 'contents') {
-        const { width, height } = el.getBoundingClientRect();
-        if (width <= 0 || height <= 0) return false;
-      }
     }
     const hidden = owner.closest('[aria-hidden="true"]');
     return (!hidden || hidden === root || !root.contains(hidden)) && !owner.closest('script, style, .sr-only');
@@ -76,8 +72,9 @@ export const implementationTexts = withPaintOcclusion(function implementationTex
       top = origin.top,
       bottom = origin.bottom;
     for (let el: Element | null = owner; el; el = el.parentElement) {
-      const style = computed(el),
-        bounds = el.getBoundingClientRect();
+      const style = computed(el);
+      if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
+      const bounds = el.getBoundingClientRect();
       if (/(hidden|clip|auto|scroll)/.test(style.overflowX)) {
         left = Math.max(left, bounds.left);
         right = Math.min(right, bounds.right);
@@ -86,6 +83,7 @@ export const implementationTexts = withPaintOcclusion(function implementationTex
         top = Math.max(top, bounds.top);
         bottom = Math.min(bottom, bounds.bottom);
       }
+      if (right <= left || bottom <= top) return false;
     }
     return (
       box.left >= left - 0.5 &&
@@ -188,7 +186,7 @@ export const implementationTexts = withPaintOcclusion(function implementationTex
     if (!content) continue;
     const rect = input.getBoundingClientRect(),
       style = getComputedStyle(input, input.value ? null : '::placeholder');
-    if (rect.width < 1) continue;
+    if (rect.width < 1 || rect.height <= 0) continue;
     if (input.tagName === 'TEXTAREA') {
       const box = getComputedStyle(input),
         mirror = document.createElement('div');

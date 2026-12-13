@@ -81,9 +81,11 @@ export function createPreviews({ readState, visible, requestDraw, error }) {
     entry = compactPreparedSource(entry);
     prepared.delete(key);
     prepared.set(key, entry);
+    const { loadingSelection } = readState();
     let bytes = [...prepared.values()].reduce((n, a) => n + (a.source?.length ?? 0) * 2, 0);
     for (const [old, value] of prepared) {
       if (bytes <= 64 * 1024 * 1024) break;
+      if (old !== key && value.path === loadingSelection) continue;
       bytes -= (value.source?.length ?? 0) * 2;
       prepared.delete(old);
     }

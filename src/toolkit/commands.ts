@@ -4,6 +4,7 @@ import type { IndexedFrame, IndexedBuild } from './project-index.ts';
 import type { RectEdges } from './frame-primitives.ts';
 import type { GitRevision } from './arch-git.ts';
 import type { ImpactRow } from './impact.ts';
+import { libraryInventory } from './library-inventory.ts';
 import { labelResolver } from './motion-label.ts';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -52,6 +53,7 @@ type CommandOptions = Parameters<typeof withImpacted>[2] & {
   'source-only'?: boolean;
   'motion-only'?: boolean;
   'motion-details'?: boolean;
+  inventory?: boolean;
 };
 type Problem = {
   code: string;
@@ -66,6 +68,7 @@ type Warning = { code: string; message: string; next?: { argv: string[]; reason:
 type CheckBuilt = {
   frames: IndexedFrame[];
   imports: string[];
+  dependencies?: string[];
   parts?: string[];
   css?: string;
   tokenCss?: string;
@@ -105,6 +108,7 @@ type CheckData = {
     'surfaceFrames' | 'covered' | 'exempt' | 'missing' | 'invalid' | 'specimen' | 'host',
     number
   >;
+  inventory?: Awaited<ReturnType<typeof libraryInventory>>;
   sourceHygiene?: { files: number; findings: number };
   motionPatterns?: Record<string, number>;
   timings?: Record<string, number>;
@@ -1159,6 +1163,14 @@ export async function check(
             );
           }
       }
+    }
+    if (options.inventory && !failedSources.size) {
+      data.inventory = await libraryInventory(config, allBuilt, validatedMap);
+      const { entries, internal, supportFiles } = data.inventory.summary;
+      if (!options.json)
+        log(
+          `Library: ${entries} entries, ${internal} internal sources, ${supportFiles} support files. Use --json for usage and candidates.`,
+        );
     }
     if (config.check?.singleConsumer !== false) {
       for (const warning of singleConsumerComponents(

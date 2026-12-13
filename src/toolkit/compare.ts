@@ -3,6 +3,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Browser, Page } from 'playwright';
 import { launch, loadFrame } from './browser.ts';
+import { checkControlClipping, type ControlChecks } from './control-checks.ts';
 import { implementationTexts } from './document.ts';
 import { matchTexts, textDelta } from './text.ts';
 import { selectSources, relative, isStudySource } from './project.ts';
@@ -49,7 +50,38 @@ type CompareDeps = {
   log?: (message: string) => void;
   session?: CompareSession;
 };
-type Report = ReturnType<typeof compareReport> & { settled: boolean };
+type Measurement = ReturnType<typeof compareReport> & {
+  settled: boolean;
+  controlChecks: { design: ControlChecks; implementation: ControlChecks };
+};
+type Report = Measurement & { attention: ReturnType<typeof reviewNotes> };
+
+function reviewNotes({ size, matched, missing, extra, settled, controlChecks }: Measurement) {
+  const notes: { code: string; message: string }[] = [];
+  if (!settled) notes.push({ code: 'unsettled', message: 'Text boxes did not settle.' });
+  if (size.design.some((value, i) => value !== size.implementation[i]))
+    notes.push({
+      code: 'capture-size-mismatch',
+      message: `Design ${size.design.join('×')} vs implementation ${size.implementation.join('×')}.`,
+    });
+  if (!matched && Boolean(missing.length) !== Boolean(extra.length)) {
+    const side = missing.length ? 'implementation' : 'design';
+    notes.push({
+      code: `${side}-no-text`,
+      message: `No text measured on the ${side} side. Check readiness and capture bounds.`,
+    });
+  }
+  for (const side of ['design', 'implementation'] as const) {
+    const checks = controlChecks[side];
+    if (checks.unavailable)
+      notes.push({ code: `${side}-checks-unavailable`, message: `Could not measure ${side} controls.` });
+    const count = checks.findings.filter(f => f.kind === 'control-clipping').length;
+    if (count)
+      notes.push({ code: `${side}-control-clipping`, message: `Possible clipping in ${count} ${side} control(s).` });
+  }
+  return notes;
+}
+const notesText = (report: Report) => report.attention.map(note => note.message).join(' ');
 type CapturePaths = { design?: string; implementation?: string; overlay?: string; report: string; html: string };
 type CompareData = {
   project: string;
@@ -127,6 +159,7 @@ function reportHtml(report: Report, screenshots = true) {
   const fmt = (value: number) => (value > 0 ? '+' : '') + value.toFixed(1);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${cell(report.asset)} ${cell(report.frame)}</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body>
 <div class="page-head"><h1>${cell(report.asset)} · ${cell(report.frame)} vs ${cell(report.fixture)}</h1>${compareThemeControl}</div><p>Matched ${report.matched} texts. ${report.offBy2px.length} differ by more than 2px. ${report.missing.length} missing in implementation. ${report.extra.length} extra in implementation.</p>
+${report.attention.length ? `<p>${cell(notesText(report))}</p>` : ''}
 ${screenshots ? `<div class="row">${['design', 'implementation', 'overlay'].map(name => `<figure><figcaption>${name}</figcaption><img src="${name}.png"></figure>`).join('')}</div>` : ''}
 <table><tr><th>Text</th><th>dx</th><th>dy</th><th>dw</th></tr>${report.offBy2px.map(row => `<tr><td>${cell(row.text)}</td><td class="n">${fmt(row.dx)}</td><td class="n">${fmt(row.dy)}</td><td class="n">${fmt(row.dw)}</td></tr>`).join('')}</table>
 <h2>Missing in implementation</h2><p>${report.missing.map(cell).join(' · ') || 'None'}</p><h2>Extra in implementation</h2><p>${report.extra.map(cell).join(' · ') || 'None'}</p>${compareThemeScript}</body></html>`;
@@ -286,6 +319,7 @@ async function compareFrame(
     );
     mkdirSync(target, { recursive: true });
     const screenshots = !options['no-screenshots'];
+    const designChecks = checkControlClipping(sheet.locator('[data-adg-frame]'), frameBox);
     if (screenshots) await sheet.screenshot({ path: path.join(target, 'design.png'), clip: frameBox });
     app = await browser.newPage({
       viewport: size,
@@ -410,6 +444,7 @@ async function compareFrame(
       }
       return result;
     }, clock);
+    const implementationChecks = checkControlClipping(panel, capture);
     if (screenshots) {
       const screenshot = { path: path.join(target, 'implementation.png') };
       if (capture) await app.screenshot({ ...screenshot, clip: capture });
@@ -417,10 +452,12 @@ async function compareFrame(
       overlayPage = await browser.newPage();
       await overlay(overlayPage, target);
     }
-    const report = {
+    const measurement = {
       ...compareReport(relative(config, file), frame, fixtureName, { ...design, box: frameBox }, implementation),
       settled,
+      controlChecks: { design: await designChecks, implementation: await implementationChecks },
     };
+    const report = { ...measurement, attention: reviewNotes(measurement) };
     writeFileSync(path.join(target, 'report.json'), JSON.stringify(report, null, 2) + '\n');
     writeFileSync(path.join(target, 'index.html'), reportHtml(report, screenshots));
     const paths = {
@@ -445,6 +482,7 @@ async function compareFrame(
     log(
       `${relative(config, paths.html)}: matched ${report.matched}, ${report.offBy2px.length} off by >2px, ${report.missing.length} missing, ${report.extra.length} extra.`,
     );
+    if (report.attention.length) log(notesText(report));
     return { ...report, report: path.relative(output, paths.html) };
   } catch (cause) {
     throw commandFailure(cause, data, [], browser.isConnected() ? 'RENDER_FAILED' : 'BROWSER_FAILED');
@@ -618,7 +656,7 @@ export async function compare(
       data.summaryPath = path.join(target, 'summary.json');
       writeFileSync(
         path.join(target, 'index.html'),
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Design comparisons</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body><div class="page-head"><h1>Design comparisons</h1>${compareThemeControl}</div><table><tr><th>Source</th><th>Frame</th><th>Matched</th><th>Offsets</th><th>Missing</th><th>Extra</th></tr>${reports.map(r => `<tr><td>${cell(r.asset)}</td><td><a href="${cell(r.report)}">${cell(r.frame)}</a></td><td>${r.matched}</td><td>${r.offBy2px.length}</td><td>${r.missing.length}</td><td>${r.extra.length}</td></tr>`).join('')}</table>${compareThemeScript}</body></html>`,
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Design comparisons</title>${compareThemeInit}<style>${compareThemeStyles}</style></head><body><div class="page-head"><h1>Design comparisons</h1>${compareThemeControl}</div><table><tr><th>Source</th><th>Frame</th><th>Matched</th><th>Offsets</th><th>Missing</th><th>Extra</th><th>Review</th></tr>${reports.map(r => `<tr><td>${cell(r.asset)}</td><td><a href="${cell(r.report)}">${cell(r.frame)}</a></td><td>${r.matched}</td><td>${r.offBy2px.length}</td><td>${r.missing.length}</td><td>${r.extra.length}</td><td>${cell(notesText(r))}</td></tr>`).join('')}</table>${compareThemeScript}</body></html>`,
       );
       data.indexPath = path.join(target, 'index.html');
     }

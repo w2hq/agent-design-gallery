@@ -115,7 +115,9 @@ The bottom zoom bar holds Back, zoom out, the zoom menu, zoom in, Fit, and Minim
 
 ## Sources and layout
 
-Use the product for everyday UI work and share a focused review for meaningful changes. If you maintain a separate ADG library, select one source for each area in the library. Choose TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+Start an open direction with a quick visual. For everyday changes, locate the existing part and its consumers, reuse it and verify the affected states. Keep bindings and reusable assets current. A TSX composition and a runtime Scene can serve different purposes in the same feature. See [source tracks](docs/asset-rules.md#source-tracks).
+
+For a read-only library audit, use `adg check --inventory --json`. It reports which designs use each part, linked product files and supporting artwork. Verify cleanup candidates against runtime consumers before removing anything.
 
 Register scenes in [`sceneProvider`](docs/design-toolkit.md#scenes). Each scene appears as `scenes/<id>.scene` in the Scenes tab and can also be classified under Components, Modules or Surfaces. The viewer captures the real UI on demand through an isolated worker.
 

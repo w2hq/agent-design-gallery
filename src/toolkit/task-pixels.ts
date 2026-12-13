@@ -22,10 +22,12 @@ export async function measurePixels({
   image,
   regions,
   exportCrops,
+  inspectAlpha,
 }: {
   image: string;
   regions: (ReturnType<typeof pixelRegions>[number] & { glyphSlant?: number })[];
   exportCrops: boolean;
+  inspectAlpha?: boolean;
 }) {
   const source = new Image();
   source.src = image;
@@ -53,19 +55,40 @@ export async function measurePixels({
     const background = [0, 1, 2, 3].map(
       channel => edge.map(offset => data[offset + channel]).sort((a, b) => a - b)[Math.floor(edge.length / 2)],
     );
-    const contrast = (i: number) =>
-      Math.max(
-        Math.abs(data[i] - background[0]),
-        Math.abs(data[i + 1] - background[1]),
-        Math.abs(data[i + 2] - background[2]),
+    const surround = inspectAlpha ? background[3] / 255 : 1;
+    const contrast = (i: number) => {
+      if (!surround) return data[i + 3];
+      const a = inspectAlpha ? data[i + 3] / 255 : 1;
+      return Math.max(
+        Math.abs(data[i] * a - background[0] * surround),
+        Math.abs(data[i + 1] * a - background[1] * surround),
+        Math.abs(data[i + 2] * a - background[2] * surround),
         Math.abs(data[i + 3] - background[3]),
       );
+    };
+    let transparent = false,
+      visiblePixels = 0,
+      left = w,
+      right = -1,
+      first = h,
+      last = -1;
     const bands: { x: number; y: number; width: number; height: number; gapBefore: number }[] = [];
     for (let i = 0; i < w; i++) {
       let top = h,
         bottom = -1;
       for (let j = 0; j < h; j++) {
-        if (contrast((j * w + i) * 4) < threshold) continue;
+        const offset = (j * w + i) * 4;
+        if (inspectAlpha) {
+          const opacity = data[offset + 3];
+          if (opacity < 255) transparent = true;
+          if (!opacity) continue;
+          visiblePixels++;
+          left = Math.min(left, i);
+          right = i;
+          first = Math.min(first, j);
+          last = Math.max(last, j);
+        }
+        if (contrast(offset) < threshold) continue;
         top = Math.min(top, j);
         bottom = j;
       }
@@ -80,7 +103,10 @@ export async function measurePixels({
       } else bands.push({ x: x + i, y: y + top, width: 1, height: bottom - top + 1, gapBefore });
     }
     let warning;
-    if (background[3] !== 255 || edge.filter(i => contrast(i) < Math.min(13, threshold)).length < edge.length * 0.6)
+    if (
+      (background[3] !== 255 && surround > 0) ||
+      edge.filter(i => contrast(i) < Math.min(13, threshold)).length < edge.length * 0.6
+    )
       warning = 'Uneven or transparent surround. Check the crop before interpreting bands.';
     else if (!bands.length) warning = 'No pixels reached the contrast threshold.';
     let joinedRows: number | undefined;
@@ -105,6 +131,13 @@ export async function measurePixels({
       rect,
       background,
       threshold,
+      alpha: transparent
+        ? {
+            visiblePixels,
+            bounds: visiblePixels ? [x + left, y + first, right - left + 1, last - first + 1] : null,
+            clearance: visiblePixels ? { left, top: first, right: w - right - 1, bottom: h - last - 1 } : null,
+          }
+        : undefined,
       joinedRows,
       warning,
       png,

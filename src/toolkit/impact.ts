@@ -4,6 +4,7 @@ import path from 'node:path';
 import { realpath, stat } from 'node:fs/promises';
 import { CliError, nextActions } from '../cli-output.ts';
 import { openProjectIndex } from './project-index.ts';
+import { runBrowserJobs } from './browser.ts';
 import { prepareImpactInputs, configInputFiles } from './impact-inputs.ts';
 import { matchDiffFrames, selectedSources, sourceFailure } from './diff-inputs.ts';
 import { selectSources, relative } from './project.ts';
@@ -27,7 +28,7 @@ import { trackedHash, inputBytes as bytes, verifyInputGeneration } from './input
 import { resolveThemes } from './theme.ts';
 
 import type { ProjectConfig } from './config.ts';
-import type { IndexedBuild, IndexedFrame } from './project-index.ts';
+import type { IndexedBuild, IndexedFacts, IndexedFrame } from './project-index.ts';
 import type { ImplementationMap, ImplementationTarget, validateImplementationMap } from './implementation-map.ts';
 import type { ImpactAssessment, ImpactFrame, ImpactReason } from './impact-output.ts';
 import type { Theme } from './theme.ts';
@@ -41,9 +42,6 @@ type RevisionChange = ImpactInputs['changes'][number];
 type RelationshipGraph = Awaited<ReturnType<ProjectIndex['relationships']>>;
 type SourceFailure = ReturnType<typeof sourceFailure>;
 type MappingFinding = Awaited<ReturnType<typeof validateImplementationMap>>['findings'][number];
-type IndexedFacts = Awaited<ReturnType<ProjectIndex['source']>> & {
-  tokenDependencies?: NonNullable<IndexedBuild['proofInputs']>;
-};
 type FrameFacts = { name: string; parts: { source: string; part: string }[] } & Partial<
   Omit<IndexedFrame, 'document' | 'name' | 'html'>
 >;
@@ -436,23 +434,27 @@ export async function impact(
         });
       if (inputs) await timed('materializeMs', () => index.releaseMaterializers());
       await timed('indexMs', async () => {
-        for (const source of targetTsx) {
-          if (failed.has(source)) continue;
-          const facts = (await index.source(source, {
-            tokens: query.kind === 'token' || query.kind === 'git',
-            fresh: !!inputs,
-          })) as IndexedFacts;
-          view.facts.set(source, facts);
-          for (const frame of facts.tokenDependencies ?? [])
-            for (const row of frame.themes)
-              if (themes.includes(row.theme as Theme)) {
-                const scan = data.coverage.tokenScan;
-                if (row.mode === 'reachable_declarations') scan.reachableRows++;
-                else scan.fullSheetRows++;
-                for (const reason of row.fallbackReasons)
-                  if (!scan.fallbackReasons.includes(reason)) scan.fallbackReasons.push(reason);
-              }
-        }
+        const tokens = query.kind === 'token' || query.kind === 'git';
+        const errors = await runBrowserJobs(
+          targetTsx.filter(source => !failed.has(source)),
+          tokens ? 1 : 8,
+          source => index.source(source, { tokens, fresh: !!inputs }),
+          (source, { value: facts }) => {
+            if (!facts) return;
+            view.facts.set(source, facts);
+            for (const frame of facts.tokenDependencies ?? [])
+              for (const row of frame.themes)
+                if (themes.includes(row.theme as Theme)) {
+                  const scan = data.coverage.tokenScan;
+                  if (row.mode === 'reachable_declarations') scan.reachableRows++;
+                  else scan.fullSheetRows++;
+                  for (const reason of row.fallbackReasons)
+                    if (!scan.fallbackReasons.includes(reason)) scan.fallbackReasons.push(reason);
+                }
+          },
+          { stopOnError: true },
+        );
+        if (errors.length) throw errors[0];
         for (const source of targetArch) {
           try {
             const metadata = await index.architecture(source),

@@ -123,15 +123,13 @@ Use the lightest [task review](#task-review) that answers the question. A visual
 
 ### Authored studies
 
-For projects using TSX studies, follow the [study rules](asset-rules.md#studies).
+Use [studies](asset-rules.md#studies) when the project requests authored TSX options.
 
-1. Write project-owned `design/direction.md` before drawing: audience/context, three adjectives, one visual concept/metaphor, 3–5 linked references with takeaways, anti-references, 2–3 signature moves, and a short Decisions log (keep third-party images out of Git and local screenshots in `runs/`).
-2. Present distinct options, including study 0 (the current design rendered unchanged). Build the others under `design/studies/` around the same 2–3 key user tasks and real fixture content. Studies may vary information architecture, composition, frame count, frame sizes, and interaction model. Choose the range of exploration to fit the decision, from refinements to new interaction models. Run `adg check --read-only --json` and capture both themes with `adg render --theme=both`. For motion or interactions, include a working prototype or recording in the task evidence.
-3. Have a fresh-context reviewer score each study against study 0 on a `0–2` scale per criterion: focal point, hierarchy, spacing rhythm, signature element, adjective fidelity, anti-reference avoidance, primary-task clarity (state and next action readable at a glance), and improvement over study 0. Penalize ornament that conveys no information. Offer a study as a winner only if it beats study 0 on clarity. Have the reviewer list the top three changes per study, each tied to a frame and criterion. Use that list to drive up to two revision rounds by default, with a third if the decision needs more evidence.
-4. Generate `adg review --base=<rev> --max-frames=0 --json` and let the user choose the distance and the look. If renders are insufficient, improve the evidence with actual-size views, both themes, or a clickable prototype. Wait for the user's choice before translation.
-5. Record the decision and keep the approved renders and interaction evidence in `runs/`. Translate the selected study into expressive tokens and 2–3 [signature moments](asset-rules.md#signature-moments). Use the kit for routine screens. Mark new or changed production frames `proposed`, delete studies in the same change, and seek production frame approval before implementation.
-
-   Repeat the design and review loop for each additional surface. The design owner's short note names the focal point and applicable signature move and links the approved exemplar renders in `runs/`. The implementer builds against those exemplars, and the design owner reviews the result against the exemplars and the brief before approval.
+1. Preserve the current render as a reference. Keep the brief focused on the audience, task and open design question. Store external references and screenshots outside Git.
+2. Try distinct compositions in `design/studies/`. Match real data for comparable actions. Let the task determine the controls, frame sizes and interaction model. Show the first idea promptly.
+3. For refinement, run `adg check --read-only --json` and render relevant themes. Inspect the task, hierarchy and details against the reference. Include a runnable prototype for interactions.
+4. Share `adg review --base=<rev> --max-frames=0 --json` for a decision across authored options. Retain the selected evidence in `runs/`.
+5. When implementation is requested, carry selected details into tokens and relevant production frames. Use [signature moments](asset-rules.md#signature-moments) where useful. Follow project approval rules and retire temporary studies after checking consumers.
 
 ### Study styling
 
@@ -144,6 +142,8 @@ Author frame-to-frame transitions declaratively in design sources alongside `des
 ## Check
 
 `adg check --read-only --json` validates config, tokens, TSX builds, layer boundaries (`strictLayers`), lifecycle (`lifecycle`), motion (`strictMotion`), implementation mappings, and source hygiene (`sourceHygiene`).
+
+Use `adg check --inventory --json` for a read-only audit of the whole library. Check [observed consumers and bindings](agent-interface.md#check) alongside duplicate warnings. Confirm the purpose of a variant before merging it. Keep distinct failure, recovery, platform and language cases even when their layout matches.
 
 A full project check with a provider also captures scenes in both themes and attaches `data.sceneChecks`. Source findings and scene failures both affect the result. Explicit source operands and scoped source, motion or impact checks keep their declared scope.
 
@@ -199,13 +199,12 @@ Convert legacy or manual mapping tables into `design/implementation.json` versio
 
 For explicitly maintained scenes, update scenario inputs as needed and check the affected path with `adg scene check <id> --theme=system --json`.
 
-For explicitly maintained TSX assets, use the steps below.
+For an existing TSX library, locate owners with `adg owner --file=<path> --json` and reuse relevant parts. A Scene can complement the composition without replacing it.
 
 1. Record the task's starting commit (`base=$(git rev-parse HEAD)`).
-2. Implement everyday layout and behavior changes with shared components and runtime tokens, then sync the owning design source and its binding in the same task. Keep shared `kit` view modules split by section (`< ~300` lines per file).
-3. Use a two-tier verification loop:
-   - **Fast iteration tier**: run targeted checks and captures (`adg check --impacted --base="$base" --read-only --json`, single-source `adg render` in default `system` theme, or `adg compare [source] --all` / `--impacted --base="$base"`). Fix visual QA findings before generating any review bundle.
-   - **Closeout**. Run required product checks. Use whole-library checks and Compare only for explicit governance or a project requirement. Share the relevant [review](#review-handoff).
+2. Implement everyday layout and behavior changes with shared components and runtime tokens, then verify the owning design and update its source or binding where needed. Shared views often need only a single edit. Keep shared `kit` view modules split by section (`< ~300` lines per file).
+3. During iteration, use scoped checks and captures such as `adg check --impacted --base="$base" --read-only --json`, `adg render <source>` or `adg compare <source> --all`.
+4. Run required product checks and share the relevant [review](#review-handoff). Reserve whole-library checks and Compare for governance or project requirements.
 
 `adg check` enforces token compliance in both light and dark automatically; run visual self-checks (`adg render`, `adg compare`) in the default single theme unless touching color/shadow/border tokens, theme-conditional styles (`dark:` / `[data-theme="dark"]`), `data-brand` artwork, translucent/gradient/chart paint, a new direction, or initial `kit` setup (then use `--theme=both`). New directions start with [direction exploration](#direction-exploration).
 
@@ -250,7 +249,9 @@ adg review --group=Plugins --proposed --json
 
 ## Compare
 
-`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays only when visual verification is needed.
+`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays when visual verification is needed. Read `attention` and both `controlChecks` even on a text match. Check capture bounds and fixture readiness before classifying drift. Inspect clipping on each side independently. The same mistake can appear in both renders.
+
+For offline illustrations or models, keep editable geometry, materials and generator inputs with retained exports. Same-stem artwork such as `design/art/fruit.blend` and `fruit.webp` appears together in inventory. ADG reads the files without running the generator. Use the export in a TSX composition or pass the PNG or static WebP directly to Task Review as `image`. Check transparent bounds with `review --read` and `--pixels` before comparing variants.
 
 ## Architecture sources
 

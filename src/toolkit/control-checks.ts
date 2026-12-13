@@ -1,19 +1,30 @@
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
+import type { FrameBox } from './frame-primitives.ts';
 import type { Rect } from './task-contract.ts';
 import { measurePixels } from './task-pixels.ts';
 import { inspectArtwork, type ArtworkFinding } from './artwork-checks.ts';
+import { inspectControlClipping, type ClippingFinding } from './control-clipping.ts';
 
 type Kind = 'icon-alignment' | 'select-clearance' | 'tab-alignment' | 'icon-size' | 'field-spacing' | 'glyph-contact';
 type Probe = { kind: Kind; boxes: Rect[]; offsetIndicator?: boolean; slant?: number };
 type Finding = { kind: Kind; rect: Rect; deltaY?: number; gap?: number; sizes?: number[]; joinedRows?: number };
+type ControlFinding = Finding | ArtworkFinding | ClippingFinding;
 export type ControlChecks = {
-  tested: Partial<Record<Kind | ArtworkFinding['kind'], number>>;
-  unmeasured: Partial<Record<Kind | ArtworkFinding['kind'], number>>;
-  findings: (Finding | ArtworkFinding)[];
+  tested: Partial<Record<ControlFinding['kind'], number>>;
+  unmeasured: Partial<Record<ControlFinding['kind'], number>>;
+  findings: ControlFinding[];
   pageErrors?: number;
   limited?: boolean;
   unavailable?: boolean;
 };
+
+export async function checkControlClipping(root: Locator, capture?: FrameBox): Promise<ControlChecks> {
+  try {
+    return await root.evaluate(inspectControlClipping, capture, { timeout: 500 });
+  } catch {
+    return { tested: {}, unmeasured: {}, findings: [], unavailable: true };
+  }
+}
 
 // Runs against the rendered document. Only geometry leaves the page.
 function locateControls() {
@@ -252,6 +263,7 @@ function locateControls() {
 }
 
 export async function checkControls(page: Page, png: Buffer): Promise<ControlChecks> {
+  const clipping = checkControlClipping(page.locator('html'));
   const { probes, limited, skipped } = await page.evaluate(locateControls);
   const result: ControlChecks = await page.evaluate(inspectArtwork).catch(() => ({
     tested: {},
@@ -259,8 +271,12 @@ export async function checkControls(page: Page, png: Buffer): Promise<ControlChe
     findings: [],
     limited: true,
   }));
+  const geometry = await clipping;
+  Object.assign(result.tested, geometry.tested);
+  Object.assign(result.unmeasured, geometry.unmeasured);
+  result.findings.push(...geometry.findings);
   if (skipped) result.unmeasured['glyph-contact'] = skipped;
-  if (limited) result.limited = true;
+  if (limited || geometry.limited || geometry.unavailable) result.limited = true;
   const errors = await page.pageErrors();
   if (errors.length) result.pageErrors = errors.length;
   if (!probes.length) return result;

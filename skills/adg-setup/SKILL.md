@@ -11,7 +11,7 @@ For a one-off review, use `adg review --prototype=demo.html --local --json` or `
 
 Set up [Agent Design Gallery (ADG)](https://github.com/w2hq/agent-design-gallery) for a repository so agents and humans share checkable TSX design sources and real application scenes.
 
-For areas explicitly kept in an ADG library, choose one long-term source per area. Use TSX production sources with bindings in `design/implementation.json`, or a scene sourced from the running application. Choose per area and migrate one area at a time. When an area moves to scenes, retire its production TSX mirror and bindings in the same migration. TSX can also host proposals, studies and design-system specimens. Scene-backed areas use real UI captures for acceptance, Git base/head review and pinned comments. An approved TSX proposal and its implemented scene can be reviewed side by side during acceptance.
+Preserve useful existing assets. Choose the lightest source for each purpose. A component, module or surface can be composed in TSX while a Scene exercises a connected state of the same feature. Keep shared styling and data in one place. Retire a source only after verifying that its distinct uses and links have moved.
 
 ## Sources of truth
 
@@ -50,7 +50,7 @@ Check exact CLI flags with `adg --help --json` or `adg <command> --help --json`.
 Inspect the repository root and detect which track applies:
 
 - Legacy `sdg.config.{mjs,js,ts}` present: run `adg migrate --json` first before other commands.
-- **Track A — Greenfield (no UI code, no `design/`):** start from direction studies before tokens and surfaces.
+- **Track A — Greenfield (no UI code, no `design/`):** explore any open direction before adopting tokens and surfaces.
 - **Track B — Existing UI codebase without `design/`:** onboard incrementally through one pilot page/feature.
 - **Track C — Existing `design/` library:** run a read-only audit and govern in check-decided batches (or adopt motion).
 
@@ -61,8 +61,8 @@ Always identify the frontend stack (React, Vue, plain HTML/CSS, Tailwind, CSS cu
 ## Track A: Greenfield project
 
 1. Run `adg init --json`.
-2. Explore distinct visual directions in `design/studies/` when the direction is unresolved.
-3. Run `adg check --read-only --json` and deliver one HTML review via `adg review --base=<start-commit> --no-difference --json`. Share `data.localUrl` or report `data.localUrlUnavailable` with its next step.
+2. For an open direction, use the quick exploration in `adg-design`. Use authored studies only when the project requests them.
+3. For authored studies, run `adg check --read-only --json` and share the scoped review link. For other media, share the sketch or interactive preview directly.
 4. **Obtain the user’s direction choice unless already provided** before authoring `design/tokens.css`, `design/components/`, a pilot `design/surfaces/` entry, and removing the starter `example.tsx` files and chosen study.
 
 ## Track B: Existing UI codebase without `design/`
@@ -143,13 +143,13 @@ For a requested project adoption, record only project-specific ownership or appr
 
 1. Select one shipped UI area and register stable scenario IDs in `sceneProvider` using the [provider protocol](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#scenes). Use real routes, deterministic state and semantic readiness. Classify scenes as needed; the default category is Scenes. Set `sources: []` only when the project has no authored TSX.
 2. Use `adg scene list --json` and `adg scene check <id> --json` for the pilot. Run whole-project `adg check --read-only --json` and share `adg review --scenes --json`. Use the dedicated TSX frame review for proposals and specimens.
-3. When migrating a bound area, replace its owning TSX frames and bindings with scene coverage in the same change. Declare explicit `legacyFrames` and, where there is one destination, `legacyChapters`. Review `adg comments migrate --json` before applying any state change. Keep independent TSX content and other bound areas discoverable.
+3. Adding a Scene preserves independent TSX sources and their bindings. For an explicit replacement, verify consumers, coverage and comment destinations first. Retire only superseded frames and bindings. Declare exact `legacyFrames` and unique `legacyChapters` where appropriate. Preview `adg comments migrate --json` before applying changes.
 
 ## Track C: Existing `design/` library (governance and motion)
 
 1. **Governance:** follow [adopting an existing project](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#adopting-an-existing-project) in order:
-   - Inventory existing sources, layers, consumers, and bindings.
-   - Run `adg check --read-only --json` and report findings in a `File | Problem | Suggested fix` table without editing files during the audit.
+   - Use `adg check --inventory --json` when supported for actual source consumers, implementation bindings and supporting files. Confirm usage in the product, fixtures, imports, comments and history before consolidating candidates.
+   - On older versions use `adg check --read-only --json`. Separate confirmed problems from unverified candidates before editing.
    - Follow the documented batch order. Obtain approval for unapproved appearance changes and continue independent structural work.
    - Execute check-decided governance steps in batches (Enforce → Placement → Tokens → Lifecycle → Close).
 2. **Motion adoption:** follow [adopting motion](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#adopting-motion) using `adg motion --coverage --json`:

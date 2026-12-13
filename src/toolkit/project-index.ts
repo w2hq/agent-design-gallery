@@ -81,6 +81,7 @@ type TokenDependency = {
   frame: string;
   themes: ({ theme: string } & ReturnType<ReturnType<ReturnType<typeof entryTokenReachability>>>)[];
 };
+export type IndexedFacts = SourceFacts & { tokenDependencies?: TokenDependency[] };
 export interface IndexedBuild {
   frames: IndexedFrame[];
   css: string;
@@ -357,9 +358,10 @@ export async function openProjectIndex(
       await pool?.close();
       if (storePromise) await (await storePromise).releaseWorkers();
     },
-    async source(source: string, { tokens = false, fresh = false } = {}) {
+    async source(source: string, { tokens = false, fresh = false } = {}): Promise<IndexedFacts> {
       const built = fresh ? await materialize(source) : await getBuild(source);
       if (fresh && built.facts) return tokens ? { ...built.facts, tokenDependencies: built.proofInputs } : built.facts;
+      if (!tokens && built.facts?.source === source) return built.facts;
       const inputs = fresh
         ? null
         : {

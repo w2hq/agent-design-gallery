@@ -5,22 +5,22 @@ description: Use Agent Design Gallery for style exploration, design refinement, 
 
 # ADG design and implementation workflow
 
-Use ADG to help people choose a direction, inspect the actual result and continue from feedback. Respect repository scope and user instructions. Product code owns the shipped experience. A review works without adopting a design library. Existing configs, fixtures and design files do not require setup, TSX synchronization, full Compare or extra approvals.
+Use ADG to explore, reuse and review UI. Respect repository scope and user instructions. Product code owns the shipped experience. A one-off review works without setup. In a maintained library, follow the affected assets through implementation. Keep broad library audits separate from everyday edits.
 
 ## Start from the decision
 
 Choose the stage that answers the user's current question. Skip settled stages. Follow explicit requests to choose and implement independently, subject to project approvals.
 
 - **Style exploration.** Would the user like this look? Feedback such as “too generic” or “try something more playful” reopens the visual direction, even during implementation. Aim to show the first visual within a minute or two. Shrink to one expressive section if a full screen would take longer. A still or a small standalone HTML sketch in scratch is enough. Show it inline or link directly as soon as it is legible, ahead of other options, interaction work, measurements and independent review. End the turn for feedback when the user is choosing a look.
-- **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Include only the states needed to judge it. Match data across options when comparing the same action. Inspect the rendered result below. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
-- **Product implementation.** When asked to build the agreed result, save the starting commit and work in the product. Preserve the selected details, including choices combined across options. Cover connected states and verify the actual flow against the choice. Share one focused review for substantial changes. Make small, clear fixes directly and verify the affected path.
+- **Design refinement.** Can the user complete the key task? Develop the chosen look into a runnable prototype of the shortest useful flow. Look up relevant existing components, modules, tokens and fixture data. Reuse what fits and identify deliberate departures from current patterns. Include only the states needed to judge it. Match data across options when comparing the same action. Inspect the rendered result below. Share one review link and the action to try. When a choice is still open, end the turn for that decision. A preference for a style alone does not request implementation.
+- **Product implementation.** When asked to build the agreed result, save the starting commit and work in the product. For routine changes, start from the [affected assets](#maintain-project-owned-sources). Preserve the selected details, including choices combined across options. Cover connected states and verify the actual flow against the choice. Share one focused review for substantial changes. Make small, clear fixes directly and verify the affected path.
 
-For open exploration, pass on the user's intent and actual product constraints. Leave the concept, hierarchy, composition, copy, controls and medium open wherever the brief does. Avoid common templates, invented content requirements, measurement hooks and hints about suspected defects.
+For open exploration, pass on the user's intent and actual product constraints. Leave the concept, hierarchy, composition, copy, controls and medium open wherever the brief does. Study product behavior without imposing the current composition, component set or asset format. Keep the baseline available for comparison. Avoid common templates, invented content requirements, measurement hooks and hints about suspected defects.
 
 - **Exploring different ideas.** When the user wants breadth, try distinct interpretations of what the person should notice or do first. Give parallel designers different starting points if helpful. Leave the means of expression to each. Compare the first impression and the structure with the colors and artwork mentally removed. If the options still tell the same story in the same order, count them as variations of one idea.
 - **Comparing techniques.** Keep the brief stable and vary only the assistance under study. Preserve each first render before corrections. Track time to the first visible result separately from refinement and re-render time. Compare features that actually appeared. An absent feature is unobserved.
 
-Choose the medium for the idea and the edits it may need. Live layout and SVG suit text, controls and precise illustration. Generated artwork can be combined with masks. For repeatable changes to lighting, materials or viewpoint, consider a procedural scene in Blender or custom code, rendered offline to transparent assets. Keep useful sources and generation inputs with the sketch. When testing editability, change one property and inspect an area intended to stay fixed. Let the first legible sketch reach the user before doing this work.
+Choose the medium for the idea and the edits it may need. Live layout and SVG suit text, controls and precise illustration. Generated artwork can be combined with masks. For repeatable changes to lighting, materials or viewpoint, consider a procedural scene in Blender or custom code, rendered offline to transparent assets. Keep useful sources and generation inputs with the sketch. For retained artwork, group source and export by name in `design/art` when practical. Task Review accepts PNG and static WebP. Inspect `--pixels` alpha bounds and clearance for clipped transparent assets. When testing editability, change one property and inspect an area intended to stay fixed. Let the first legible sketch reach the user before doing this work.
 
 For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
 
@@ -52,7 +52,7 @@ adg review --read="$link" --out-dir="$run/evidence" --json
 
 ## Inspect the rendered result
 
-Read the capture's `controlChecks` in the creation JSON (for prototypes and tasks, `data.items[].controlChecks[role]`). Share the first look promptly. Keep the original for experiments. Review flagged rectangles at actual size and check what the detector missed. Empty findings alone say nothing about coverage. Read `tested`, `unmeasured`, `limited` and `unavailable` for coverage. Check `pageErrors` and missing references for artwork that never appeared. Inspect lettering, layered graphics and chart values directly, including areas outside the measured rectangles.
+Read the capture's `controlChecks` in the creation JSON (for prototypes and tasks, `data.items[].controlChecks[role]`). Share the first look promptly. Keep the original for experiments. Review flagged rectangles at actual size and check what the detector missed. Empty findings alone say nothing about coverage. Read `tested`, `unmeasured`, `limited` and `unavailable` for coverage. For Compare, inspect `attention` and both `controlChecks.design` and `controlChecks.implementation`. Check capture size and readiness first. Compare a clipped control’s `box` with `visibleBox`, even if the two sides agree. Check `pageErrors` and missing references for artwork that never appeared. Inspect lettering, layered graphics and chart values directly, including areas outside the measured rectangles.
 
 During refinement and implementation, inspect the full view, correct confirmed defects in source and recapture. Preserve deliberate differences. The commands below read a saved task review or prototype link.
 
@@ -137,7 +137,11 @@ Use the reviewer's language for notes, labels and exemptions. Keep frame names i
 
 ## Maintain project-owned sources
 
-Task evidence stays outside production sources. Use the maintenance steps below only for an explicitly managed scene or authored library task. Preserve existing assets and independent product checks. Keep production code independent of the toolkit.
+When a product has a design library, locate the affected area during refinement or routine implementation. Start from a known source or use `adg owner --file=<implementation-path> --json`, then check consumers of shared parts with `adg impact`. Use `adg scene list --file=<path> --json` where a provider exists. Confirm the actual callers. A missing match can mean a gap in the map.
+
+Reuse or extend the existing part, tokens and data. Keep affected states and their bindings current in the same change. A shared view may update the design automatically. Verify that result before adding any design code. Check the affected source and use targeted Compare when a corresponding fixture exists. Inspect the design and implementation separately for shared defects. Reserve whole-library work for a requested audit or a project requirement.
+
+A lightweight TSX composition can coexist with a Scene exercising the same feature. Keep one owner for each decision. Promote reusable states, artwork and source inputs with durable value. Leave experiments and task evidence in scratch. Preserve independent product checks and keep runtime code independent of ADG.
 
 ### Scenes
 
@@ -145,7 +149,7 @@ Edit the runtime UI. Keep reusable scenario data, actions, readiness and `scene.
 
 ### Authored TSX
 
-Use these steps only when explicitly maintaining bound TSX sources or when an authored proposal is required. Follow [asset rules](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md) and the [toolkit](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md). Run `adg types --json` before typechecking a fresh checkout.
+Follow [asset rules](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md) and the [toolkit](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md) when maintaining an authored library. Run `adg types --json` before typechecking a fresh checkout.
 
 1. Locate counterparts with `adg owner --file=<impl-path> --json`, `--text="<visible label>" --contains`, `--token=--<token-name>` or `--part=<source>#<Export>`. For shared changes, query `adg impact --source=<source> --part=<Export> --json`.
 2. For proposed changes, edit the owning component, module or surface. Extend existing parts through props with unchanged defaults. Mark new or redesigned frames and matching `*.motion.json` edges with the same `proposed` scope. Use optional Frame `group` and `variant` for a component's variants. Follow [direction exploration](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#direction-exploration) for studies. Get any required approvals, including applicable `data.expressiveFrames`, before implementation.

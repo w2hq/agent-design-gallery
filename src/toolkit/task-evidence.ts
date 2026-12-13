@@ -243,7 +243,8 @@ async function inspectImages(
       files[role] = { image: await save(image) };
       continue;
     }
-    const results = await (await page()).evaluate(measurePixels, { image, regions, exportCrops: !!outDir });
+    const blank = await page();
+    const results = await blank.evaluate(measurePixels, { image, regions, exportCrops: !!outDir, inspectAlpha: true });
     for (const result of results) {
       if (result.warning) warnings.push(role + ' ' + result.rect.join(',') + ': ' + result.warning);
       if (result.png) result.png = await save(result.png);

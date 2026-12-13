@@ -11,6 +11,7 @@ import { pixelComparison } from './scene-review.ts';
 import { cacheTaskPreviews } from './task-player.ts';
 import { taskReport } from './task-report.ts';
 import { readTaskReport } from './task-evidence.ts';
+import { withTaskImages, type TaskImageReader } from './task-raster.ts';
 import { captureTaskPage, prototypeTask, type TaskCapture } from './task-capture.ts';
 import { resolveThemes, type Theme } from './theme.ts';
 
@@ -64,11 +65,15 @@ async function loadReference(dir: string, input: unknown) {
 }
 
 const dataURL = (mime: string, bytes: Buffer) => 'data:' + mime + ';base64,' + bytes.toString('base64');
-async function localMedia(dir: string, input: Record<string, unknown>, field: string) {
+async function localMedia(dir: string, input: Record<string, unknown>, field: string, readImage?: TaskImageReader) {
   const media: Media = {};
   for (const kind of ['image', 'video', 'prototype'] as const) {
     if (input[kind] === undefined) continue;
     const file = path.resolve(dir, text(input[kind], field + '.' + kind));
+    if (kind === 'image' && readImage) {
+      media.image = await readImage(file, field + '.image');
+      continue;
+    }
     const bytes = await fileBytes(file);
     if (kind === 'image' && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a')
       media.image = dataURL('image/png', bytes);
@@ -84,7 +89,7 @@ async function localMedia(dir: string, input: Record<string, unknown>, field: st
 
 type Job = { scene: string; record: boolean; media: Media };
 type PageJob = { row: TaskItem; capture: unknown; record: boolean; media: Media; field: string };
-async function loadTask(file: string) {
+async function loadTask(file: string, readImage: TaskImageReader) {
   const dir = path.dirname(file);
   const input = object(
     parse((await fileBytes(file)).toString(), file),
@@ -161,7 +166,7 @@ async function loadTask(file: string) {
         invalid('Use capture without scene, image or video at ' + field);
       if (source.scene !== undefined && (source.image !== undefined || (source.record && source.video !== undefined)))
         invalid('Conflicting scene evidence at ' + field);
-      const media = await localMedia(dir, source, field);
+      const media = await localMedia(dir, source, field, readImage);
       if (source.capture !== undefined)
         pages.push({ row, capture: source.capture, media, field, record: source.record === true });
       else if (source.scene !== undefined)
@@ -267,7 +272,7 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   const [theme] = resolveThemes(options.theme ?? 'system');
   const { task, previews, checks, jobs, reference, files, pages, dir } = Array.isArray(file)
     ? await prototypeTask(file, config.root, options, theme, signal)
-    : await loadTask(path.resolve(config.root, file));
+    : await withTaskImages(signal, readImage => loadTask(path.resolve(config.root, file), readImage));
   await collect(config, jobs, theme, signal, checks);
   for (const { row, capture, record, media, field } of pages) {
     try {
