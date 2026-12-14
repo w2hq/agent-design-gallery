@@ -77,6 +77,8 @@ export const errorCatalog = {
   IO_FAILED: [2, 'help', 'Repair access to the reported path before retrying.'],
   MOTION_EDGE_NOT_FOUND: [2, 'motion-check', 'List motion edges with adg check --transitions --read-only --json.'],
   MOTION_COVERAGE_FAILED: [1, 'motion-coverage', 'Repeat the motion adoption audit after addressing findings.'],
+  SCULTA_UNAVAILABLE: [2, 'help', 'Install the optional Sculta CLI or pass its executable with --bin.'],
+  SCULTA_FAILED: [2, 'help', 'Check the Sculta script and engine diagnostics before retrying.'],
   INTERNAL_ERROR: [2, 'version', 'Record the runtime version with the diagnostic.'],
 };
 
@@ -150,6 +152,8 @@ const canonicalCommands = new Set([
   'owner',
   'impact',
   'inspect',
+  'measure',
+  'sculta',
   'motion',
   'comments list',
   'comments read',

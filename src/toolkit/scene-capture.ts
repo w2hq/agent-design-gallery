@@ -6,6 +6,7 @@ import { sceneTarget } from './scene-provider.ts';
 import { observeInputs, type TaskCapture } from './scene-timing.ts';
 import { setTimeout as pause } from 'node:timers/promises';
 import type { NormalizedSceneProvider, Scene } from './scene-provider.ts';
+import type { SpatialOptions, SpatialResult } from './spatial.ts';
 import type { Theme } from './theme.ts';
 import type { Browser, BrowserContext } from 'playwright';
 
@@ -20,6 +21,7 @@ interface CapturedPage {
 interface Batch {
   controller: AbortController;
   jobs: Map<string, Promise<CapturedPage>>;
+  measures: Map<string, Promise<SpatialResult>>;
   acquisitions: Promise<void>[];
   cleanupFailures: unknown[];
   browser?: Promise<Browser>;
@@ -82,28 +84,39 @@ async function release(batch: Batch) {
 }
 
 function newBatch(): Batch {
-  return { controller: new AbortController(), jobs: new Map(), acquisitions: [], cleanupFailures: [] };
+  return {
+    controller: new AbortController(),
+    jobs: new Map(),
+    measures: new Map(),
+    acquisitions: [],
+    cleanupFailures: [],
+  };
 }
 
 export function createSceneCapture() {
   const batches = new Map<Provider, Batch>(),
-    pending = new Set<Promise<CapturedPage>>();
+    pending = new Set<Promise<unknown>>();
   let closed = false;
   const cleanupFailures: unknown[] = [];
-  function render(provider: Provider, scene: Scene, theme: Theme, recording?: string, inspect = false) {
+  function schedule<T>(
+    provider: Provider,
+    select: (batch: Batch) => Map<string, Promise<T>>,
+    key: string,
+    start: (batch: Batch) => Promise<T>,
+  ) {
     if (closed) throw cancelled();
     let batch = batches.get(provider);
     if (!batch) {
       batch = newBatch();
       batches.set(provider, batch);
     }
-    const key = scene.id + ':' + theme + ':' + inspect + ':' + (recording ?? '');
-    if (batch.jobs.has(key)) return batch.jobs.get(key)!;
+    const jobs = select(batch);
+    if (jobs.has(key)) return jobs.get(key)!;
     if (pending.size >= 4) throw new Error('Scene capture is busy; refresh to try again.');
-    const work = run(batch, { provider, scene }, theme, recording, inspect).finally(async () => {
-      batch.jobs.delete(key);
+    const work = start(batch).finally(async () => {
+      jobs.delete(key);
       try {
-        if (!batch.jobs.size && batches.get(provider) === batch) {
+        if (!batch.jobs.size && !batch.measures.size && batches.get(provider) === batch) {
           batches.delete(provider);
           batch.controller.abort(cancelled());
           try {
@@ -117,11 +130,29 @@ export function createSceneCapture() {
         pending.delete(work);
       }
     });
-    batch.jobs.set(key, work);
+    jobs.set(key, work);
     pending.add(work);
     return work;
   }
+  function render(provider: Provider, scene: Scene, theme: Theme, recording?: string, inspect = false) {
+    const key = scene.id + ':' + theme + ':' + inspect + ':' + (recording ?? '');
+    return schedule(
+      provider,
+      batch => batch.jobs,
+      key,
+      batch => run(batch, { provider, scene }, theme, { recording, inspect }),
+    );
+  }
   return {
+    measure(provider: Provider, scene: Scene, theme: Theme, options: SpatialOptions) {
+      const key = JSON.stringify([scene.id, theme, options]);
+      return schedule(
+        provider,
+        batch => batch.measures,
+        key,
+        batch => run(batch, { provider, scene }, theme, { measure: options }),
+      );
+    },
     capture: async (...args: Parameters<typeof render>) => (await render(...args)).png,
     render,
     async close() {
@@ -143,10 +174,24 @@ interface LocalPage {
   signal?: AbortSignal;
 }
 
-export async function captureLocalPage(source: LocalPage, theme: Theme, recording?: string) {
+export function captureLocalPage(source: LocalPage, theme: Theme, recording?: string) {
+  return localBatch(batch => run(batch, source, theme, { recording, inspect: true }));
+}
+
+export function measurePrototype(
+  html: Buffer,
+  viewport: LocalPage['viewport'],
+  theme: Theme,
+  options: SpatialOptions,
+): Promise<SpatialResult> {
+  const source = { target: sceneTarget({ url: 'http://127.0.0.1/' }), viewport, locale: 'en-US', html };
+  return localBatch(batch => run(batch, source, theme, { measure: options }));
+}
+
+async function localBatch<T>(start: (batch: Batch) => Promise<T>) {
   const batch = newBatch();
   try {
-    return await run(batch, source, theme, recording, true);
+    return await start(batch);
   } finally {
     batch.controller.abort(cancelled());
     await release(batch);
@@ -174,13 +219,18 @@ function startSession(batch: Batch, provider: Provider) {
   return batch.session;
 }
 
+type Source = { provider: Provider; scene: Scene } | LocalPage;
+type Render = { recording?: string; inspect: boolean };
+type Measure = { measure: SpatialOptions };
+function run(batch: Batch, source: Source, theme: Theme, job: Render): Promise<CapturedPage>;
+function run(batch: Batch, source: Source, theme: Theme, job: Measure): Promise<SpatialResult>;
 async function run(
   batch: Batch,
-  source: { provider: Provider; scene: Scene } | LocalPage,
+  source: Source,
   theme: Theme,
-  recording: string | undefined,
-  inspect: boolean,
-): Promise<CapturedPage> {
+  job: Render | Measure,
+): Promise<CapturedPage | SpatialResult> {
+  const recording = 'measure' in job ? undefined : job.recording;
   const local = 'target' in source ? source : undefined;
   const signal = AbortSignal.any([
     batch.controller.signal,
@@ -332,6 +382,11 @@ async function run(
       await pause(1000, undefined, { signal });
       await abortable(() => page.screencast.stop(), signal);
     }
+    if ('measure' in job) {
+      stage = 'measure';
+      const { measureSpatial } = await import('./spatial.ts');
+      return await abortable(() => measureSpatial(page, job.measure), signal);
+    }
     stage = 'capture';
     const png = await abortable(
       () =>
@@ -347,7 +402,7 @@ async function run(
       local?.html && local.preview
         ? await abortable(() => staticPreview(page, png), signal).catch(() => undefined)
         : undefined;
-    const controlChecks = inspect
+    const controlChecks = job.inspect
       ? await abortable(() => checkControls(page, png), AbortSignal.any([signal, AbortSignal.timeout(1500)])).catch(
           () => ({ tested: {}, unmeasured: {}, findings: [], unavailable: true }),
         )
@@ -357,6 +412,7 @@ async function run(
   } catch (caught) {
     const error = caught as Error;
     if (batch.controller.signal.aborted) throw batch.controller.signal.reason;
+    if (stage === 'measure' && error instanceof CliError) throw error;
     const timedOut = signal.aborted || error.name === 'TimeoutError';
     if (recording || !('scene' in source)) {
       const label = 'scene' in source ? 'Scene ' + source.scene.id : 'Task capture';

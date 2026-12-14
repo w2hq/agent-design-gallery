@@ -27,11 +27,17 @@ const commands = [
   'owner',
   'impact',
   'inspect',
+  'measure',
+  'sculta',
   'motion',
 ];
 const targetOptions =
   '[--asset=<path> [--frame=<name>] | --group=<name> | --layer=<name> | --tokens] [--mode=query|path] [--base=<rev>]';
 const usage: Record<string, string> = {
+  measure:
+    '(--prototype=<file.html> [--viewport=<w>x<h>] | <source> --frame=<name> | --scene=<id>) --a=<css> --b=<css> [--a-hide=<css>] [--b-hide=<css>] [--shift=<dx,dy>... | --sweep=<dx,dy,count> [--expand]] [--threshold=32] [--expect=<fingerprint>] [--theme=system|light|dark] [--json]',
+  sculta:
+    '<file.sculta> --out-dir=<dir> [--view=quad|front|back|right|left|top|iso] [--size=512] [--bin=<path>] [--force] [--json]',
   scene:
     'list|check|render [id...] [--record] [--layer=<category>] [--file=<project-path>] [--theme=both|light|dark|system] [--out-dir=<path>] [--json]',
   comments:
@@ -64,6 +70,10 @@ const usage: Record<string, string> = {
     '[--transitions] (--source=<path>... [--part=<name>] | --token=<name>... | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --base=<rev> [--head=<rev>]) [--theme=both|light|dark|system] [--explain] [--state-dir=<path>] [--json]',
 };
 const details: Record<string, string> = {
+  measure:
+    'Measure two separate, uniquely selected elements at 1×. Use a trusted self-contained HTML prototype, a TSX frame or a scene. Optionally hide details per mask. Try integer translations of B without editing the page. A sweep tests successive multiples of one step (up to 64). It returns endpoints and relation or clipping changes. Use --expand for every step. Check limitations, then render the actual edit. --expect compares an earlier pair fingerprint.',
+  sculta:
+    'Run the optional external Sculta CLI on a trusted local script. Export all named parts together as a PNG preview (128–2048 px), GLB model and SVG drawing. Inspect diagnostics for geometry warnings. Pass --force to replace existing files. No ADG project or automatic tool installation required.',
   types: 'Regenerate design/.adg TypeScript declarations without creating starter files or opening Chromium.',
   scene:
     'List project-owned scene declarations without starting a server, or validate and capture the real application in isolated browser contexts. Use render --record for normal-motion WebM alongside PNG. Check defaults to both themes and render defaults to the system theme. Failed captures are reported by scene and stage with exit 2.',
@@ -100,6 +110,9 @@ const details: Record<string, string> = {
     'Query direct/transitive candidates from sources, named parts, tokens or implementation mappings, or compare exact Git endpoints. --base includes staged, unstaged and untracked working files; --head selects another exact commit. Hypothetical selectors cannot prove skips; token candidates assume unchanged Tailwind classification. Git mode validates both endpoint source sets and compares eligible materialized inputs, reusing deterministic builds. Closure or occurrence absence never proves safety. Groups merge equal theme and same-source frame records; noncandidate proofs remain counts. --explain samples witnesses/digests without splitting groups. No browser launch. Render/check/diff --impacted compute their own operation-local proofs. Exit 0 completed, including empty/stale mappings; 2 invalid/incomplete.',
 };
 const helpExamples: Record<string, string | undefined> = {
+  measure:
+    'adg measure --prototype=poster.html --a=".title" --b=".sticker" --sweep=1,0,32 --json\nadg measure components/card.tsx --frame=default --a=".icon" --b=".label" --shift=2,0 --json',
+  sculta: 'adg sculta art/case.sculta --view=iso --out-dir=previews --json',
   skill:
     'adg skill list --json\nadg skill path adg-setup --json\nadg skill install --target=codex --json\nadg skill install --dir=.agents/skills --json',
   impact:
@@ -119,6 +132,8 @@ function help(command?: string) {
 }
 const locators = ['asset', 'frame', 'group', 'layer', 'mode', 'base'] as const;
 const strings = {
+  measure: ['a', 'b', 'a-hide', 'b-hide', 'threshold', 'expect', 'frame', 'viewport', 'theme', 'sweep'],
+  sculta: ['out-dir', 'view', 'size', 'bin'],
   scene: ['theme', 'out-dir', 'file', 'layer'],
   comments: ['status', 'source', 'frame', 'author', 'message', 'state-dir'],
   open: ['port', 'state-dir', ...locators],
@@ -206,6 +221,12 @@ function parseCli(args: string[], env = process.env) {
     for (const name of ['recent', 'local', 'blind', 'scenes', 'exact', 'no-difference', 'exempt', 'proposed'])
       options[name] = { type: 'boolean' };
   }
+  if (command === 'sculta') options.force = { type: 'boolean' };
+  if (command === 'measure') {
+    options.expand = { type: 'boolean' };
+    options.scene = options.prototype = { type: 'string' };
+    options.shift = { type: 'string', multiple: true };
+  }
   if (command === 'scene') options.record = { type: 'boolean' };
   if (command === 'render') options.scenes = { type: 'boolean' };
   if (command === 'comments') options.apply = { type: 'boolean' };
@@ -241,7 +262,7 @@ function parseCli(args: string[], env = process.env) {
       args: explicit ? args.slice(1) : args,
       options,
       allowPositionals: true,
-      tokens: ['owner', 'impact', 'inspect'].includes(command),
+      tokens: ['owner', 'impact', 'inspect', 'measure', 'sculta'].includes(command),
     });
   } catch (error) {
     throw new CliError('USAGE_INVALID', `${(error as Error).message}; run adg ${command} --help`);
@@ -456,14 +477,17 @@ function parseCli(args: string[], env = process.env) {
       )
         throw new CliError('USAGE_INVALID', 'Check selection flags require --impacted --base=<rev>.');
     }
-    if (command === 'inspect') {
+    if (['inspect', 'measure', 'sculta'].includes(command)) {
       const seen = new Set();
       for (const token of ('tokens' in parsed ? parsed.tokens : [])!)
         if (token.kind === 'option' && !['json', 'help', 'version'].includes(token.name)) {
+          if (token.name === 'shift') continue;
           if (seen.has(token.name))
-            throw new CliError('USAGE_INVALID', `Do not repeat --${token.name}; run adg inspect --help.`);
+            throw new CliError('USAGE_INVALID', `Do not repeat --${token.name}; run adg ${command} --help.`);
           seen.add(token.name);
         }
+    }
+    if (command === 'inspect') {
       if (
         (values.transition !== undefined &&
           (positionals.length ||
@@ -706,6 +730,16 @@ async function dispatch(
   serviceOptions: ServiceOptions,
   skillOptions: SkillOptions,
 ): Promise<{ data: unknown; warnings?: unknown[] }> {
+  if (command === 'sculta') {
+    const data = await (await import('./toolkit/sculta.ts')).sculta(positionals, values, cwd);
+    if (!values.json) output.log([data.diagnostics, data.png, data.glb, data.svg].join('\n'));
+    return { data };
+  }
+  if (command === 'measure') {
+    const data = await (await import('./toolkit/measure.ts')).measure(cwd, positionals, values);
+    if (!values.json) output.log(JSON.stringify(data, null, 2));
+    return { data };
+  }
   if (command === 'migrate')
     return {
       data: await (

@@ -2,6 +2,7 @@ import type { ProjectConfig } from './config.ts';
 import type { ChildProcess } from 'node:child_process';
 import type { Theme } from './theme.ts';
 import type { ControlChecks } from './control-checks.ts';
+import type { SpatialOptions, SpatialResult } from './spatial.ts';
 import type { TaskCapture } from './scene-timing.ts';
 import type { NormalizedSceneProvider, Scene, SceneProvider } from './scene-provider.ts';
 import { spawn } from 'node:child_process';
@@ -9,7 +10,7 @@ import { mkdtemp, mkdir, readFile, readdir, readlink, realpath, rm, stat } from 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sanitize } from '../cli-output.ts';
+import { CliError, errorCatalog, type ErrorCode, sanitize } from '../cli-output.ts';
 import { moduleURL } from '../module-url.ts';
 import { stableNodePath } from '../service.ts';
 
@@ -30,11 +31,13 @@ interface RevisionOptions {
 interface WorkerResults {
   init: Scene[];
   capture: string | { png: string; capture: TaskCapture; controlChecks?: ControlChecks };
+  measure: SpatialResult;
   close: void;
 }
 interface WorkerFields {
   init: { root: string; timeout: number };
   capture: { scene: string; theme: Theme; recording?: string; inspect?: boolean };
+  measure: { scene: string; theme: Theme; options: SpatialOptions };
   close: Record<string, never>;
 }
 
@@ -124,6 +127,13 @@ export async function managedSceneCapture(provider: NormalizedSceneProvider, tim
       signal,
     );
   return {
+    measure: (scene: Scene, theme: Theme, options: SpatialOptions) =>
+      sceneDeadline(
+        () => capture.measure(wrapped, scene, theme, options),
+        timeout,
+        'Measure scene ' + scene.id,
+        signal,
+      ),
     capture: async (...args: Parameters<typeof render>) => (await render(...args)).png,
     render,
     async close() {
@@ -323,6 +333,11 @@ function revisionWorker(root: string, timeout: number, signal?: AbortSignal) {
           error = new AggregateError([error, cleanup], (error as Error).message + '. Scene worker cleanup failed');
         }
       }
+      if (operation === 'measure' && error instanceof Error && error.name === 'CliError') {
+        const { code } = error as ErrorDetails;
+        if (code && Object.hasOwn(errorCatalog, code))
+          throw new CliError(code as ErrorCode, error.message, { cause: error });
+      }
       throw error;
     }
   }
@@ -429,6 +444,8 @@ export async function openWorkingScene(
       scenes,
       capture: worker.capture,
       render: worker.render,
+      measure: (scene: Scene, theme: Theme, options: SpatialOptions) =>
+        worker.request('measure', { scene: scene.id, theme, options }),
       close: () => worker.close(),
     };
   } catch (error) {

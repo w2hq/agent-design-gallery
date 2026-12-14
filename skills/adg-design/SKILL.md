@@ -22,6 +22,8 @@ For open exploration, pass on the user's intent and actual product constraints. 
 
 Choose the medium for the idea and the edits it may need. Live layout and SVG suit text, controls and precise illustration. Generated artwork can be combined with masks. For repeatable changes to lighting, materials or viewpoint, consider a procedural scene in Blender or custom code, rendered offline to transparent assets. Keep useful sources and generation inputs with the sketch. For retained artwork, group source and export by name in `design/art` when practical. Task Review accepts PNG and static WebP. Inspect `--pixels` alpha bounds and clearance for clipped transparent assets. When testing editability, change one property and inspect an area intended to stay fixed. Let the first legible sketch reach the user before doing this work.
 
+For parametric hard-surface artwork, optionally use an installed [Sculta](https://github.com/wrong-nebula/sculta) CLI. Run `sculta spec` for the language, then `adg sculta "$run/case.sculta" --out-dir="$run/previews" --view=iso --json`. Check `diagnostics` for collisions. Use the PNG in a composition, retain the GLB for 3D work and use the SVG as a technical drawing. Choose a fresh output directory to preserve earlier variants.
+
 For follow-ups, use the URL in the message or annotation. Without one, try `adg review --recent --json` in the project or `--recent --local` in the original scratch folder. Check the title, items, pinned version and conversation. Pin only what the user picked. Recency alone says nothing about a choice.
 
 ## Local geometry from the first sketch
@@ -33,6 +35,8 @@ Include this guidance in delegated design briefs. Choose the controls freely. Fo
 - Check the visible edges of tightly spaced titles, small marks next to lettering and decoration near text. Account for stroke, transforms and font fallback. Keep intentional overlaps legible. For data graphics, check the plotted extremes and endpoints against the values and visible plot area.
 
 Choose dimensions, type, illustration, composition and visual language for the idea. Add no controls or extra design sources to exercise the checks.
+
+When spacing or overlap is hard to judge, [measure the rendered pair](https://github.com/w2hq/agent-design-gallery/blob/main/docs/agent-interface.md#measure). For example, `adg measure --prototype="$run/a.html" --a=".title" --b=".art" --sweep=1,0,32 --json` tries moving B right without editing the sketch. Substitute `<source> --frame=<name>` or `--scene=<id>` for the prototype. Use existing selectors. Read `baseline`, `trials` and `limitations`. Preserve intentional layering, check the visible gap and re-render the actual edit. Use `--expect=<fingerprint>` to check whether earlier measurements still apply.
 
 ## Share a prototype
 

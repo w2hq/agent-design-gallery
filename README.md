@@ -34,6 +34,33 @@ Use the capture command’s JSON to [inspect control geometry and artwork](docs/
 
 For [a second look](docs/agent-interface.md#inspect-a-saved-render), add `--blind` to the read command above to export just the original PNGs under neutral names. To measure a detail, use `--pixels=x,y,width,height` in a separate read. This works on saved renders without adding anything to the prototype.
 
+## Measure a composition
+
+Try moving a sticker away from a title in a trusted, self-contained HTML sketch. Each selector should match one element.
+
+```sh
+adg measure --prototype=poster.html --a=".title" --b=".sticker" --sweep=1,0,32 --json
+```
+
+Read the original overlap and the first tested shift that clears it. The trials translate the sticker's rendered pixels in memory. Check the real layout after editing. [Measure a TSX frame or scene](docs/agent-interface.md#measure) the same way.
+
+For a TSX frame, replace `--prototype=poster.html` with `surfaces/card.tsx --frame=default`. For a registered scene use `--scene=orders.ready`. Keep the viewport within four million pixels. Use `--a-hide` or `--b-hide` with a CSS selector to omit details from just one layer, such as the paper behind lettering. The default alpha cutoff is 32 out of 255. An opaque image counts as a solid rectangle.
+
+Use repeated `--shift=dx,dy` to try specific positions. A sweep tries successive multiples of a step (up to 64 trials within ±8192 px per axis). It reports both sides of each change in relation or clipping. Add `--expand` for every step. Check the gap if the objects should stay apart.
+
+## Optional 3D artwork
+
+Install [Sculta](https://github.com/wrong-nebula/sculta) separately for procedural models. Other ADG commands work without it.
+
+```sh
+npm install -g sculta-3d@0.4.6
+adg sculta design/art/case.sculta --view=iso --size=512 --out-dir=previews --json
+```
+
+Use trusted inputs. ADG runs `sculta` on PATH or the executable or Node `.mjs` file given by `--bin`. For local mesh imports use a native CLI with filesystem access. The npm CLI above disables those imports.
+
+Check the diagnostics for intersections. Use the PNG preview in a frame, the GLB model for 3D work and the SVG for a technical drawing. Keep useful exports beside the editable source under `design/art/` with the same stem to group them in `adg check --inventory --read-only`.
+
 ## Agent skills
 
 ADG ships agent-first skills for Codex, Claude Code, Antigravity, Cursor and other coding agents:

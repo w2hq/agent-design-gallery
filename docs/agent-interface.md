@@ -91,6 +91,8 @@ Branch on stable `UPPER_SNAKE` codes, never English messages. Every error includ
 | Inspect | `INSPECT_INPUT_CHANGED` | 2 | Source inputs changed while `adg inspect` was running |
 | Impact | `IMPACT_INPUT_NOT_FOUND` | 2 | Requested `adg impact` input path not found |
 | Impact | `IMPACT_INPUT_CHANGED` | 2 | Repository files changed during `adg impact` computation |
+| Sculta | `SCULTA_UNAVAILABLE` | 2 | Install the external CLI or select its path with `--bin` |
+| Sculta | `SCULTA_FAILED` | 2 | Check the model, CLI diagnostics and exported formats |
 | Hygiene | `SOURCE_HYGIENE_UNAVAILABLE` | 2 | Required source-hygiene scanner unavailable in current runtime |
 
 Non-fatal warning codes include `EMPTY_SELECTION`, `IMPACT_COVERAGE_PARTIAL`, `IMPACT_NO_CHANGES`, `BROWSER_OPEN_FAILED`, `PROJECT_CONFIG_INVALID`, `SCAN_DIRECTORY_SKIPPED`, `COMPARE_FRAMES_SKIPPED`, `MIGRATION_REFERENCES_REMAIN`, `USAGE_INVALID`, `DIFF_BASE_ENVIRONMENT_REUSED`, `DIFF_BASE_MIGRATED`, `DIFF_RENAMED_OR_UNKNOWN`, `DIFF_COVERAGE_INCOMPLETE`, `CHAPTER_SOURCES_UNASSIGNED`, and `CHAPTER_TOO_LARGE`.
@@ -98,6 +100,16 @@ Non-fatal warning codes include `EMPTY_SELECTION`, `IMPACT_COVERAGE_PARTIAL`, `I
 ## Command data schemas
 
 See `src/toolkit/` and `src/toolkit/inspect.d.ts` for field types.
+
+### Measure
+
+`adg measure --help` lists source and trial options. Use distinct, unique elements. Read `baseline` and `bounds` (x,y,width,height at 1×). Alpha ≥ `--threshold` counts, including shadows. `gapPx` counts empty 8-neighbour steps. Touching and overlap both have zero gap. `aCoveredByB` and `bCoveredByA` estimate coverage from stacking samples and alpha. Check nulls and `limitations`.
+
+`trials` translate B without reflow. Positive x/y move right/down. A sweep summarizes `trialCount` steps unless expanded. `firstNonOverlappingTrial` excludes detected clipping of B and permits contact. Pass `--expect=<fingerprint>` for `stale` on selection, viewport, threshold, layer or sampled order changes. Trial offsets are independent.
+
+### Sculta
+
+[Setup and example](../README.md#optional-3d-artwork). Check `png`, `glb`, `svg`, `diagnostics` and `observation.lint` even on success. The renderer includes all named parts. Use a fresh output directory without commas or `--force` to replace existing exports.
 
 ### Scene
 
