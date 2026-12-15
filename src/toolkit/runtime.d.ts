@@ -24,6 +24,10 @@ export interface FrameProps {
   expressive?: string;
   group?: string;
   variant?: string;
+  title?: string;
+  entry?: string;
+  subjects?: string;
+  links?: Record<string, string | { to: string; title?: string }>;
   children?: Content;
 }
 export interface IconProps {

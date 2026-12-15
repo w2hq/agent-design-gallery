@@ -1,3 +1,4 @@
+import { decodeHTMLAttribute } from 'entities';
 import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CliError } from './cli-output.ts';
@@ -7,13 +8,15 @@ import type { IndexedFrameMetadata } from './toolkit/project-index.ts';
 import { frameOwners, frameOwnerInstances } from './toolkit/source-facts.ts';
 import type { ProjectConfig } from './toolkit/config.ts';
 
+type State = { frame: string; title: string };
 interface Explore {
   title: string;
   entries: {
     title: string;
     description: string;
     cover: string;
-    states: { frame: string; title: string }[];
+    id?: string;
+    states?: State[];
   }[];
   actions?: { from: string; selector: string; to: string; title: string }[];
   parts?: Record<string, { title?: string; transparent?: boolean; examples?: string[] }>;
@@ -47,17 +50,18 @@ export async function readExplore(directory: string): Promise<Explore | null> {
         !text(entry?.title) ||
         !text(entry.description) ||
         !reference(entry.cover) ||
-        !Array.isArray(entry.states) ||
-        entry.states.some(state => !text(state?.title) || !reference(state.frame))
+        (entry.id !== undefined && !text(entry.id)) ||
+        (entry.states !== undefined &&
+          (!Array.isArray(entry.states) || entry.states.some(state => !text(state?.title) || !reference(state.frame))))
       )
         throw Error(
-          `entries[${i}]: expected title, description, cover and named states with source.tsx#frame references.`,
+          `entries[${i}]: expected title, description, cover and optional states with source.tsx#frame references.`,
         );
     }
     if (data.actions !== undefined && !Array.isArray(data.actions)) throw Error('Expected actions to be an array.');
     for (const [i, action] of (data.actions ?? []).entries()) {
       if (
-        !reference(action?.from, true) ||
+        (action?.from !== '*' && !reference(action?.from, true)) ||
         !text(action.selector) ||
         !(action.to === 'back' || reference(action.to)) ||
         !text(action.title)
@@ -83,41 +87,114 @@ export async function readExplore(directory: string): Promise<Explore | null> {
   }
 }
 
-function ownerKeys(frame: IndexedFrameMetadata) {
-  return (frame.owners ?? frameOwners(frame.html)).map(owner => owner.source + '#' + owner.export);
+type Groups = { assets: string[] }[];
+export type ExploreAction = NonNullable<Explore['actions']>[number];
+
+function target(source: string, to: string) {
+  if (to === 'back') return to;
+  const [file, name, extra] = to.split('#');
+  if (!name || extra !== undefined) return to;
+  return (file ? (file.endsWith('.tsx') ? file : file + '.tsx') : source) + '#' + name;
 }
 
-export function exploreReferences(config: Explore, sources: Map<string, IndexedFrameMetadata[]>) {
-  const known = new Map<string, string[]>();
-  const owners = new Set<string>();
-  for (const [source, frames] of sources) {
-    for (const frame of frames) {
-      const keys = ownerKeys(frame);
-      known.set(source + '#' + frame.name, keys);
-      for (const owner of keys) owners.add(owner);
+export function resolveExplore(config: Explore, sources: Map<string, IndexedFrameMetadata[]>, groups: Groups) {
+  const issues = new Set<string>();
+  const entries = config.entries.map(entry => ({ ...entry, states: [...(entry.states ?? [])] }));
+  const byId = new Map<string, (typeof entries)[number]>();
+  const bySource = new Map<string, (typeof entries)[number]>();
+  for (const [i, entry] of entries.entries()) {
+    if (entry.id) {
+      if (byId.has(entry.id)) issues.add('Duplicate entry: ' + entry.id);
+      byId.set(entry.id, entry);
+    }
+    if (config.entries[i].states) continue;
+    const [cover] = entry.cover.split('#');
+    const chapter = groups.find(group => group.assets.includes(cover));
+    for (const source of chapter?.assets ?? [cover]) {
+      if (bySource.has(source))
+        issues.add('Multiple entries for ' + source + '. Use separate chapters or explicit states.');
+      bySource.set(source, entry);
     }
   }
-  const missing = new Set<string>();
-  function check(key: string) {
-    if (!known.has(key)) missing.add('Unknown frame: ' + key);
+  // Keep the chapter's reading order even when parallel compilation finishes out of order.
+  const order = new Set([...bySource.keys(), ...sources.keys()]);
+  const known = new Map<string, string[]>();
+  const owners = new Set<string>();
+  const titles = new Map<string, string>();
+  const parts = structuredClone(config.parts ?? {});
+  const actions = [...(config.actions ?? [])];
+  const defaults = new Map<string, ExploreAction>();
+  const derived: ExploreAction[] = [];
+  for (const source of order) {
+    for (const frame of sources.get(source) ?? []) {
+      const id = source + '#' + frame.name;
+      const keys = (frame.owners ?? frameOwners(frame.html)).map(owner => owner.source + '#' + owner.export);
+      known.set(id, keys);
+      for (const key of keys) owners.add(key);
+      const title = frame.title ?? frame.variant ?? frame.name;
+      titles.set(id, title);
+      const entry = frame.entry ? byId.get(frame.entry) : bySource.get(source);
+      if (frame.entry && !entry) issues.add(id + ': unknown entry ' + frame.entry);
+      if (entry) entry.states.push({ frame: id, title });
+      for (const subject of new Set(frame.subjects?.split(/\s+/))) {
+        const matches = keys.filter(key => key === subject || key.endsWith('#' + subject));
+        if (matches.length !== 1) {
+          issues.add(id + ': expected one owner for ' + subject + ', found ' + matches.length);
+          continue;
+        }
+        const key = matches[0];
+        if (config.parts?.[key]?.examples) continue;
+        const part = (parts[key] ??= {});
+        (part.examples ??= []).push(id);
+      }
+      // Both JSX engines serialize attributes with double quotes. Collect a shared
+      // control's target once, regardless of the number of rendered instances.
+      for (const [, value] of frame.html.matchAll(/\sdata-adg-to="([^"]*)"/g)) {
+        const raw = decodeHTMLAttribute(value);
+        const to = target(source, raw);
+        const from = raw.startsWith('#') ? source + '#*' : '*';
+        const selector = '[data-adg-to=' + JSON.stringify(raw) + ']';
+        defaults.set(from + selector, { from, selector, to, title: '' });
+      }
+      for (const [selector, link] of Object.entries(frame.links ?? {})) {
+        const { to, title } = typeof link === 'string' ? { to: link, title: '' } : link;
+        derived.push({ from: id, selector, to: target(source, to), title: title ?? '' });
+      }
+    }
   }
-  for (const entry of config.entries) {
+  for (const [i, entry] of entries.entries()) {
+    for (const state of entry.states) titles.set(state.frame, state.title);
+    if (!config.entries[i].states) {
+      const cover = entry.states.findIndex(state => state.frame === entry.cover);
+      if (cover < 0) issues.add('Cover outside entry: ' + entry.cover);
+      else entry.states.unshift(...entry.states.splice(cover, 1));
+    }
+  }
+  for (const action of [...defaults.values(), ...derived]) {
+    if (!action.title) action.title = action.to === 'back' ? '返回' : (titles.get(action.to) ?? action.to);
+    actions.push(action);
+  }
+  function check(key: string) {
+    if (!known.has(key)) issues.add('Unknown frame: ' + key);
+  }
+  for (const entry of entries) {
     check(entry.cover);
     for (const state of entry.states) check(state.frame);
   }
-  for (const action of config.actions ?? []) {
-    if (!action.from.endsWith('#*')) check(action.from);
-    if (action.to !== 'back') check(action.to);
+  for (const action of actions) {
+    if (action.from !== '*' && !action.from.endsWith('#*')) check(action.from);
+    if (action.to !== 'back' && !known.has(action.to))
+      issues.add('Unknown target: ' + action.to + ' from ' + action.from + ' ' + action.selector);
   }
-  for (const [key, part] of Object.entries(config.parts ?? {})) {
-    if (!owners.has(key)) missing.add('Unknown component: ' + key);
+  for (const [key, part] of Object.entries(parts)) {
+    if (!owners.has(key)) issues.add('Unknown component: ' + key);
     for (const example of part.examples ?? []) {
       check(example);
       const keys = known.get(example);
-      if (keys && !keys.includes(key)) missing.add(`Frame ${example} does not contain ${key}.`);
+      if (keys && !keys.includes(key)) issues.add('Frame ' + example + ' does not contain ' + key + '.');
     }
   }
-  return missing;
+  return { gallery: { title: config.title, entries, actions, parts }, issues };
 }
 
 type Build = { hash: string; frames: IndexedFrameMetadata[] };
@@ -147,9 +224,17 @@ async function implementationIndex(config: Config, frames: Map<string, string[]>
   return Object.fromEntries(Array.from(owners, ([id, paths]) => [id, [...paths]]));
 }
 
-export async function exploreIndex(config: Config, sources: string[], build: (name: string) => Promise<Build>) {
+export async function exploreIndex(
+  config: Config,
+  sources: string[],
+  build: (name: string) => Promise<Build>,
+  explore: Explore,
+  groups: Groups,
+) {
+  const metadata = new Map<string, IndexedFrameMetadata[]>();
   async function describe(source: string) {
     const built = await build(source);
+    metadata.set(source, built.frames);
     return built.frames.map(frame => {
       const counts = new Map<string, number>();
       for (const owner of frameOwnerInstances(frame.html)) {
@@ -183,5 +268,11 @@ export async function exploreIndex(config: Config, sources: string[], build: (na
   }
   await Promise.all(Array.from({ length: 4 }, worker));
   const bySource = new Map(sources.map((source, i) => [source, rows[i].map(frame => frame.name)]));
-  return { frames: rows.flat(), implementations: await implementationIndex(config, bySource) };
+  const { gallery, issues } = resolveExplore(
+    explore,
+    new Map(sources.map(name => [name, metadata.get(name)!])),
+    groups,
+  );
+  if (issues.size) throw new CliError('CONFIG_INVALID', [...issues].join('\n'));
+  return { gallery, frames: rows.flat(), implementations: await implementationIndex(config, bySource) };
 }

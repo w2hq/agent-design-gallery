@@ -65,8 +65,14 @@ function placeholder(host) {
 }
 
 export function start(config) {
-  const { title, entries, actions = [], parts = {} } = config;
-  const states = new Map(entries.flatMap(entry => entry.states.map(s => [s.frame, { ...s, entry }])));
+  const { title } = config;
+  let { entries, actions, parts } = config;
+  const states = new Map();
+  function register(gallery) {
+    ({ entries, actions, parts } = gallery);
+    for (const entry of entries) for (const state of entry.states) states.set(state.frame, { ...state, entry });
+  }
+  if (entries[0].states) register(config);
   const root = document.querySelector('.gallery');
   root.id = 'explore';
   const top = el('header', 'ex-top'),
@@ -93,11 +99,17 @@ export function start(config) {
     closeMenu = () => {},
     homeScroll = 0;
   function ensureIndex() {
-    pending ??= dataFetch('explore-index')
-      .then(response => (response.status === 409 ? dataFetch('explore-index') : response))
+    const route = actions ? 'explore-index' : 'explore-index?gallery';
+    pending ??= dataFetch(route)
+      .then(response => (response.status === 409 ? dataFetch(route) : response))
       .then(async response => {
         const data = await response.json();
         if (!response.ok) throw Error(data.error || '资产索引加载失败');
+        if (data.revision !== config.revision) {
+          location.reload();
+          throw new DOMException('Gallery changed', 'AbortError');
+        }
+        if (data.gallery) register(data.gallery);
         index = data;
         return data;
       })
@@ -293,13 +305,14 @@ export function start(config) {
     heading.append(el('h1', '', title + ' Gallery'));
     const grid = el('div', 'ex-grid');
     const removers = [];
+    const counts = new Map();
     home.append(heading, grid);
     body.append(home);
     for (const entry of entries) {
       const card = el('a', 'ex-card');
       card.href = href(entry.cover);
       card.onclick = e => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (!actions || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         navigate(entry.cover);
       };
@@ -309,7 +322,10 @@ export function start(config) {
       cover.append(thumbnail);
       const description = el('div', 'ex-desc');
       const caption = el('div', 'ex-caption');
-      caption.append(el('h2', '', entry.title), el('span', 'ex-badge', entry.states.length + ' 个状态'));
+      const count = el('span', 'ex-badge');
+      count.hidden = true;
+      counts.set(entry.cover, count);
+      caption.append(el('h2', '', entry.title), count);
       description.append(caption, el('p', '', entry.description));
       card.append(cover, description);
       grid.append(card);
@@ -329,7 +345,17 @@ export function start(config) {
     dispose = () => {
       for (const remove of removers) remove();
     };
-    ensureIndex().catch(() => {});
+    ensureIndex()
+      .then(() => {
+        for (const entry of entries) {
+          const count = counts.get(entry.cover);
+          count.textContent = entry.states.length + ' 个状态';
+          count.hidden = false;
+        }
+      })
+      .catch(error => {
+        if (error.name !== 'AbortError') heading.append(el('span', 'ex-failure', error.message));
+      });
   }
 
   function scene(ref, initialSplit) {

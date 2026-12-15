@@ -37,7 +37,13 @@ The default TSX builder uses string JSX with `Frame` and `Icon` imports from `ad
 
 ### Explore gallery
 
-Opt in with `design/explore.json` containing `title` and `entries: [{title, description, cover, states: [{title, frame}]}]`. Use design-relative `source.tsx#frame` for covers and states. Optional JS-free `actions: [{from, selector, to, title}]` bind CSS selectors between frames (`from` allows `#*`, `to` allows `back`). Optional `parts` maps `source.tsx#Export` to overrides (`title`, `transparent` for wrappers, `examples` listing frames containing the part). Run `adg check` for references and selectors. Append `?show=surfaces%2Finbox.tsx%23list&mode=split` to the viewer base for decomposition.
+Use `design/explore.json` with `{title, entries: [{id?,title,description,cover}]}`. A `source.tsx#frame` cover includes its chapter or file. Frame props:
+
+- `title` defaults to variant or name. `entry` selects an entry id.
+- `subjects="Card Badge"` curates examples by export (or `source.tsx#Export`).
+- `links={{button:'#draft'}}` overrides shared `data-adg-to="surfaces/inbox#list"`. CSS targets accept `back`, `#frame`, `file[.tsx]#frame` or `{to,title}`.
+
+Optional entry `states: [{title,frame}]`, project `actions: [{from,selector,to,title}]` (from allows `*`, `file.tsx#*`) and `parts` by export (`title`, `transparent`, `examples`). Run `adg check`.
 
 ### Scenes
 

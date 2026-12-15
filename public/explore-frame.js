@@ -74,7 +74,7 @@ export function bindActions(iframe, ref, actions, navigate, keydown) {
   const [path] = ref.split('#');
   const targets = new Map();
   for (const action of actions) {
-    if (action.from !== ref && action.from !== path + '#*') continue;
+    if (action.from !== '*' && action.from !== ref && action.from !== path + '#*') continue;
     for (const node of doc.querySelectorAll(action.selector)) {
       if (node.closest('[inert],[aria-hidden=true],:disabled,[aria-disabled=true]')) continue;
       if (targets.has(node) && action.from !== ref) continue;

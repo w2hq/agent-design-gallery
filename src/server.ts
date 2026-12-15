@@ -1098,23 +1098,39 @@ export async function startServer({
         const config = root ? await readExplore(root) : null;
         current();
         if (!config || !activeProject || !root) return json(response, 200, null);
-        if (url.pathname === '/explore') return json(response, 200, { ...config, revision });
+        if (url.pathname === '/explore' && url.searchParams.has('covers'))
+          return json(response, 200, {
+            title: config.title,
+            entries: config.entries.map(({ title, description, cover }) => ({ title, description, cover })),
+            revision,
+          });
         if (exploration?.revision !== version) {
           const names = [...files.keys()]
             .filter(name => name.endsWith('.tsx') && !isFeatureInternal(name, sources))
             .sort(lexical);
-          const index = exploreIndex({ ...activeProject, design: root }, names, name => {
-            current();
-            return sourceBuild(name);
-          });
+          const index = exploreIndex(
+            { ...activeProject, design: root },
+            names,
+            name => {
+              current();
+              return sourceBuild(name);
+            },
+            config,
+            groups,
+          );
           exploration = { revision, index };
           index.catch(() => {
             if (exploration?.index === index) exploration = undefined;
           });
         }
-        const result = await exploration.index;
+        const { gallery, ...index } = await exploration.index;
         current();
-        return json(response, 200, { ...result, revision });
+        if (url.pathname === '/explore') return json(response, 200, { ...gallery, revision });
+        return json(response, 200, {
+          ...index,
+          gallery: url.searchParams.has('gallery') ? gallery : undefined,
+          revision,
+        });
       }
       if (url.pathname === '/events') {
         response.writeHead(200, {

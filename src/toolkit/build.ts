@@ -164,10 +164,28 @@ function validateFrame(frame: AuthoredFrame, study: boolean) {
       throw Error('Invalid Frame locale; use a BCP 47 language tag.');
     }
   }
-  for (const key of ['group', 'variant'] as const) {
+  for (const key of ['group', 'variant', 'title', 'entry', 'subjects'] as const) {
     const value = frame[key];
     if (value !== undefined && (typeof value !== 'string' || !value || value !== value.trim()))
       throw Error(`Invalid Frame ${key}; use a nonempty trimmed string`);
+  }
+  if (frame.links !== undefined) {
+    if (Object.prototype.toString.call(frame.links) !== '[object Object]')
+      throw Error('Invalid Frame links; map CSS selectors to destinations');
+    const nonempty = (value: unknown) => typeof value === 'string' && !!value.trim();
+    for (const [selector, link] of Object.entries(frame.links)) {
+      if (!selector.trim()) throw Error('Invalid Frame links; use a nonempty CSS selector');
+      if (
+        !nonempty(link) &&
+        (!link ||
+          typeof link !== 'object' ||
+          Array.isArray(link) ||
+          Object.keys(link).some(key => key !== 'to' && key !== 'title') ||
+          !nonempty(link.to) ||
+          (link.title !== undefined && !nonempty(link.title)))
+      )
+        throw Error(`Invalid Frame link for ${selector}; use a destination string or { to, title? }`);
+    }
   }
   if (frame.proposed !== undefined && (typeof frame.proposed !== 'string' || !frame.proposed.trim()))
     throw Error('Invalid Frame proposed; use a nonempty review scope string');

@@ -4,7 +4,7 @@ import type { IndexedFrame, IndexedBuild } from './project-index.ts';
 import type { RectEdges } from './frame-primitives.ts';
 import type { GitRevision } from './arch-git.ts';
 import type { ImpactRow } from './impact.ts';
-import { readExplore, exploreReferences, exploreFile } from '../explore.ts';
+import { readExplore, resolveExplore, exploreFile, type ExploreAction } from '../explore.ts';
 import { libraryInventory } from './library-inventory.ts';
 import { labelResolver } from './motion-label.ts';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -632,10 +632,10 @@ export async function check(
     }
     const directories = sourceDirectories(config);
     const explore = !session && !args.length ? await readExplore(config.design) : null;
-    const unmatched = new Set(explore?.actions);
+    const groups = readGroups(config.design, directories);
     const chapterSources = listSources(config.design, directories);
     const chapterFiles = chapterSources.map(file => relative({ root: config.design }, file));
-    const chapters = chapterWarnings(chapterFiles, readGroups(config.design, directories), directories);
+    const chapters = chapterWarnings(chapterFiles, groups, directories);
     const brief = path.join(config.design, 'direction.md');
     if (chapterFiles.some(isStudySource) && !statSync(brief, { throwIfNoEntry: false })?.isFile())
       chapters.push({
@@ -857,6 +857,18 @@ export async function check(
       planningFailure = error;
     }
 
+    const unmatched = new Set<ExploreAction>();
+    if (explore && !failedSources.size && !planningFailure) {
+      const entries = new Map<string, IndexedFrame[]>();
+      for (const [name, built] of allBuilt) {
+        const source = relative({ root: config.design }, path.join(config.root, name));
+        if (name.endsWith('.tsx') && !isFeatureInternal(source, directories)) entries.set(source, built.frames);
+      }
+      const { gallery, issues } = resolveExplore(explore, entries, groups);
+      for (const action of gallery.actions) unmatched.add(action);
+      for (const message of issues)
+        add({ code: 'EXPLORE_REFERENCE_INVALID', message }, path.join(config.design, exploreFile));
+    }
     if (jobs.length) {
       const tokenNames = tokens ? [...tokens.light.keys()] : [];
       const pages: Page[] = [];
@@ -889,7 +901,7 @@ export async function check(
         if (unmatched.size && theme === 'light') {
           const source = relative({ root: config.design }, job.file);
           const candidates = [...unmatched].filter(
-            a => a.from === source + '#' + frame.name || a.from === source + '#*',
+            a => a.from === '*' || a.from === source + '#' + frame.name || a.from === source + '#*',
           );
           if (candidates.length) {
             const matches = await browserTask(browser, () =>
@@ -965,17 +977,14 @@ export async function check(
       }
     }
     if (planningFailure) throw planningFailure;
-    if (explore && !failedSources.size) {
-      const entries = new Map<string, IndexedFrame[]>();
-      for (const [name, built] of allBuilt) {
-        const source = relative({ root: config.design }, path.join(config.root, name));
-        if (name.endsWith('.tsx') && !isFeatureInternal(source, directories)) entries.set(source, built.frames);
-      }
-      const issues = exploreReferences(explore, entries);
-      for (const action of unmatched) issues.add(`No matching element in ${action.from}: ${action.selector}`);
-      for (const message of issues)
-        add({ code: 'EXPLORE_REFERENCE_INVALID', message }, path.join(config.design, exploreFile));
-    }
+    for (const action of unmatched)
+      add(
+        {
+          code: 'EXPLORE_REFERENCE_INVALID',
+          message: 'No matching element in ' + action.from + ': ' + action.selector,
+        },
+        path.join(config.design, exploreFile),
+      );
     const moments = new Set(
       [...(session?.views[1].built ?? allBuilt).values()].flatMap(built =>
         built.frames.flatMap(frame => (frame.expressive ? [frame.expressive] : [])),
