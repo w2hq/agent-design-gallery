@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- Start a project gallery from interactive screens with `design/explore.json`. Browse grouped states, change local selections independently and return to the full asset canvas at any time.
+- Expand components and variants beside their parent on a zoomable canvas. Search for a component, locate it in a screen, browse usage sites and share a link to the current exploration path.
+- Inspect rendered controls for clipping, missing artwork and spacing issues. Audit design assets, measure rendered layers with `adg measure` and optionally export Sculta artwork.
+- Open archived reviews with the current Hub player, annotate isolated prototypes and compare proposals in blind reviews.
+
 ## 0.19.0
 
 - Try one or more standalone HTML prototypes in a single review, with local-only sharing for unregistered folders. Reopen the selected proposal and compare its original evidence with the working product.
