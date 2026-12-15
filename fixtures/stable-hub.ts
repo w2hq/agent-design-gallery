@@ -1,3 +1,4 @@
+import { hubVersion } from '../design/fixtures/projects.ts';
 import { createServer } from 'node:http';
 import { realpath } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -8,6 +9,7 @@ export async function stableHub(hub: { url: string; close(): unknown }, temporar
     if (Array.isArray(value)) return value.map(logical);
     if (value && typeof value === 'object') {
       const result = Object.fromEntries(Object.entries(value).map(([key, item]) => [key, logical(item)]));
+      if (result.compatible === false && result.requires === '>=99.0.0') result.version = hubVersion;
       if (result.id === 'hub-review') result.port = 54734;
       if (result.id === 'folio-review') result.port = 4369;
       return result;

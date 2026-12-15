@@ -1,3 +1,4 @@
+import { task } from '../design/fixtures/review.ts';
 import { utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadConfig } from '../src/toolkit/config.ts';
@@ -20,27 +21,16 @@ export async function prepareTaskReview(project: string, theme: string) {
     await writeFile(
       input,
       JSON.stringify({
-        title: '项目导航与评论',
-        summary: 'Atlas · 交互评审',
+        ...task,
         items: [
+          { ...task.items[0], before: capture('row-default'), implemented: capture('row-selected') },
           {
-            id: 'selection',
-            title: '项目选中状态',
-            group: '导航',
-            note: '对照选中前后的图标、背景和数量标注。',
-            before: capture('row-default'),
-            implemented: capture('row-selected'),
-          },
-          {
-            id: 'reply',
-            title: '编辑回复',
-            group: '画板评论',
-            note: '输入文字后可以发送回复。',
+            ...task.items[1],
             implemented: capture('editor-empty', [
               { fill: { selector: 'textarea', value: 'Please review the selected state.' } },
             ]),
           },
-          { id: 'send', title: '弱网下发送', group: '画板评论', gap: '此样例仅展示本地界面，未连接评论服务。' },
+          task.items[2],
         ],
       }),
     );

@@ -1,3 +1,4 @@
+import type { ComparisonResult, ComparisonTarget } from './compare.ts';
 import type { ProjectConfig } from './config.ts';
 import type { ChildProcess } from 'node:child_process';
 import type { Theme } from './theme.ts';
@@ -31,12 +32,14 @@ interface RevisionOptions {
 interface WorkerResults {
   init: Scene[];
   capture: string | { png: string; capture: TaskCapture; controlChecks?: ControlChecks };
+  compare: Omit<ComparisonResult, 'png'> & { png?: string };
   measure: SpatialResult;
   close: void;
 }
 interface WorkerFields {
   init: { root: string; timeout: number };
   capture: { scene: string; theme: Theme; recording?: string; inspect?: boolean };
+  compare: { scene: string; theme: Theme; options: ComparisonTarget };
   measure: { scene: string; theme: Theme; options: SpatialOptions };
   close: Record<string, never>;
 }
@@ -127,6 +130,13 @@ export async function managedSceneCapture(provider: NormalizedSceneProvider, tim
       signal,
     );
   return {
+    compare: (scene: Scene, theme: Theme, options: ComparisonTarget) =>
+      sceneDeadline(
+        () => capture.compare(wrapped, scene, theme, options),
+        timeout,
+        'Compare scene ' + scene.id,
+        signal,
+      ),
     measure: (scene: Scene, theme: Theme, options: SpatialOptions) =>
       sceneDeadline(
         () => capture.measure(wrapped, scene, theme, options),
@@ -444,6 +454,8 @@ export async function openWorkingScene(
       scenes,
       capture: worker.capture,
       render: worker.render,
+      compare: (scene: Scene, theme: Theme, options: ComparisonTarget) =>
+        worker.request('compare', { scene: scene.id, theme, options }),
       measure: (scene: Scene, theme: Theme, options: SpatialOptions) =>
         worker.request('measure', { scene: scene.id, theme, options }),
       close: () => worker.close(),

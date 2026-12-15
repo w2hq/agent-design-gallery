@@ -1,1 +1,11 @@
-{"groups": []}
+{
+  "groups": [
+    {"title": "Shared controls", "assets": ["components/controls.tsx"]},
+    {"title": "Feature blocks", "assets": ["modules/workspace.tsx", "modules/catalog.tsx", "modules/task-stage.tsx", "modules/changes.tsx", "modules/interaction.tsx"]},
+    {"title": "Design canvas", "assets": ["surfaces/workspace.tsx"]},
+    {"title": "Project directory", "assets": ["surfaces/projects.tsx"]},
+    {"title": "Task comparison", "assets": ["surfaces/task.tsx"]},
+    {"title": "Change report", "assets": ["surfaces/report.tsx"]},
+    {"title": "Control specimens", "assets": ["surfaces/controls.tsx"]}
+  ]
+}

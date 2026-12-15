@@ -265,7 +265,7 @@ export interface CompareOptions {
         url?: string;
       }
   >;
-  fixture?: (name: string) => Awaitable<CompareFixture>;
+  fixture?: (name: string) => Awaitable<CompareFixture | { scene: string; theme: 'light' | 'dark' }>;
   ready?: (page: Page, fixtureName: string) => Awaitable<void>;
   texts?: (page: Page) => Awaitable<{ text: string; x: number; y: number; width: number; height: number }[]>;
 }

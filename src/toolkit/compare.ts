@@ -8,11 +8,12 @@ import { implementationTexts } from './document.ts';
 import { matchTexts, textDelta } from './text.ts';
 import { selectSources, relative, isStudySource } from './project.ts';
 import { buildSource } from './build.ts';
-import { viewport, type CompareOptions, type ProjectConfig } from './config.ts';
+import { viewport, type CompareOptions, type CompareFixture, type ProjectConfig } from './config.ts';
 import { CliError, classifyError } from '../cli-output.ts';
 import { commandFailure, cleanup, emptySelection } from './results.ts';
 import { withImpacted } from './impact-selection.ts';
-import { compareFixtureUrl, validateCompareFixture } from './compare-fixture.ts';
+import { openWorkingScene } from './scene-revision.ts';
+import { compareFixtureUrl, resolveFixture } from './compare-fixture.ts';
 
 type TextBox = { text: string; x: number; y: number; width: number; height: number; order?: number; anchor?: string };
 type TextMeasurement = { box: { x: number; y: number; width: number; height: number }; texts: TextBox[] };
@@ -240,6 +241,101 @@ async function adapterCall<M extends Method>(
   }
 }
 
+export interface ComparisonTarget {
+  capture?: TextMeasurement['box'];
+  selector?: string;
+  region?: string;
+  clicks: string[];
+  screenshots: boolean;
+}
+
+export async function readComparison(app: Page, settings: ComparisonTarget, adapter?: CompareOptions, clock?: Clock) {
+  for (const name of settings.clicks) {
+    let control;
+    for (const role of [
+      'button',
+      'radio',
+      'tab',
+      'checkbox',
+      'switch',
+      'menuitem',
+      'menuitemradio',
+      'option',
+      'link',
+    ] as const) {
+      const candidate = app.getByRole(role, { name, exact: true }).filter({ visible: true }).first();
+      if (await candidate.count()) {
+        control = candidate;
+        break;
+      }
+    }
+    if (!control) {
+      throw new CliError('COMPARE_TARGET_NOT_FOUND', `No visible control matches --click=${JSON.stringify(name)}`);
+    }
+    await control.click();
+  }
+  await app.evaluate(() => document.fonts.ready);
+  const { capture } = settings;
+  const panel = capture
+    ? app.locator('html')
+    : settings.selector
+      ? app.locator(settings.selector).first()
+      : app
+          .getByRole('region', { name: settings.region, exact: true })
+          .or(app.getByRole('dialog', { name: settings.region, exact: true }))
+          .first();
+  if (!capture) {
+    if (!(await panel.count())) throw new CliError('COMPARE_TARGET_NOT_FOUND', 'Frame capture target does not exist.');
+    await panel.scrollIntoViewIfNeeded();
+  }
+  const { implementation, settled } = await settle(async () => {
+    const result: TextMeasurement = await panel.evaluate(implementationTexts, capture);
+    if (adapter?.texts) {
+      const additional = await adapterCall(adapter, 'texts', app),
+        box = result.box;
+      if (
+        !Array.isArray(additional) ||
+        additional.some(
+          t =>
+            typeof t.text !== 'string' ||
+            !(['x', 'y', 'width', 'height'] as const).every(key => Number.isFinite(t[key])),
+        )
+      )
+        throw new CliError(
+          'CONFIG_INVALID',
+          'compare.texts must return text boxes in page coordinates; fix adg.config.mjs',
+        );
+      result.texts.push(
+        ...additional
+          .filter(
+            t =>
+              t.x >= box.x &&
+              t.y >= box.y &&
+              t.x + t.width <= box.x + box.width &&
+              t.y + t.height <= box.y + box.height,
+          )
+          .map(t => ({
+            ...t,
+            order: undefined,
+            x: t.x - box.x,
+            y: t.y - box.y,
+          })),
+      );
+    }
+    return result;
+  }, clock);
+
+  const checks = await checkControlClipping(panel, capture);
+  const png = settings.screenshots
+    ? capture
+      ? await app.screenshot({ clip: capture })
+      : await panel.screenshot()
+    : undefined;
+  return { implementation, settled, checks, png };
+}
+export type ComparisonResult = Awaited<ReturnType<typeof readComparison>>;
+type SceneWorker = Awaited<ReturnType<typeof openWorkingScene>>;
+
 async function compareFrame(
   config: ProjectConfig,
   file: string,
@@ -249,12 +345,14 @@ async function compareFrame(
   {
     ensureBrowser,
     ensureServer,
+    ensureScenes,
     clock,
     log,
     output,
   }: {
     ensureBrowser: () => Promise<Browser>;
     ensureServer: () => Promise<Binding>;
+    ensureScenes: () => Promise<SceneWorker>;
     clock?: Clock;
     log: (message: string) => void;
     output: string;
@@ -280,8 +378,7 @@ async function compareFrame(
   try {
     const fixtureName = options.fixture ?? definition.fixture;
     if (!fixtureName) throw new CliError('CONFIG_INVALID', 'Frame needs a fixture; supply --fixture or Frame fixture');
-    const fixture = await adapterCall(adapter, 'fixture', fixtureName);
-    validateCompareFixture(adapter, fixture);
+    const fixture = resolveFixture(config, await adapterCall(adapter, 'fixture', fixtureName));
     // Why: Fresh browser context per capture prevents Chromium image resampling state from leaking across frames and altering PNG bytes.
     sheet = await browser.newPage({
       colorScheme: fixture.theme,
@@ -291,7 +388,9 @@ async function compareFrame(
     });
     const frameBox = await loadFrame(sheet, definition, fixture.theme);
     let design = await sheet.locator('[data-adg-frame] > :first-child').evaluate(implementationTexts);
-    const size = viewport(settings.viewport ?? adapter.viewport);
+    const size = 'scene' in fixture ? fixture.scene : viewport(settings.viewport ?? adapter.viewport);
+    if ('scene' in fixture && settings.viewport && settings.viewport !== size.width + 'x' + size.height)
+      throw new CliError('CONFIG_INVALID', 'Compare viewport must match the registered scene viewport.');
     const origin = (settings.origin ?? '0 0').trim().split(/\s+/).map(Number);
     if (
       settings.page &&
@@ -304,8 +403,6 @@ async function compareFrame(
       throw new CliError('CONFIG_INVALID', 'Frame does not fit capture viewport; fix origin or viewport');
     if (!settings.page && !settings.region && !settings.selector)
       throw new CliError('CONFIG_INVALID', 'Frame needs capture; supply --page, --region or --selector');
-    const serverBinding = await ensureServer();
-    const url = compareFixtureUrl(adapter, fixture, { ...serverBinding, requireBound: true });
     await sheet.emulateMedia({ colorScheme: fixture.theme, reducedMotion: 'reduce' });
     await sheet.evaluate((theme: string) => document.documentElement.setAttribute('data-theme', theme), fixture.theme);
     design = await sheet.locator('[data-adg-frame] > :first-child').evaluate(implementationTexts);
@@ -321,141 +418,82 @@ async function compareFrame(
     const screenshots = !options['no-screenshots'];
     const designChecks = checkControlClipping(sheet.locator('[data-adg-frame]'), frameBox);
     if (screenshots) await sheet.screenshot({ path: path.join(target, 'design.png'), clip: frameBox });
-    app = await browser.newPage({
-      viewport: size,
-      colorScheme: fixture.theme,
-      reducedMotion: 'reduce',
-      locale: fixture.locale,
-      timezoneId: fixture.timezone,
-    });
-    for (const pattern of adapter.block ?? []) await app.route(pattern, route => route.abort());
-    await app.addInitScript(
-      ({ clock, theme }) => {
-        const original = Date,
-          fixed = original.parse(clock);
-        function FixedDate(...values: unknown[]) {
-          if (!new.target) return new original(fixed).toString();
-          return Reflect.construct(original, values.length ? values : [fixed], new.target);
-        }
-        Object.setPrototypeOf(FixedDate, original);
-        FixedDate.prototype = original.prototype;
-        FixedDate.now = () => fixed;
-        globalThis.Date = FixedDate as DateConstructor;
-        const apply = () => document.documentElement?.setAttribute('data-theme', theme);
-        if (document.documentElement) apply();
-        else {
-          const observer = new MutationObserver(() => {
-            if (document.documentElement) {
-              apply();
-              observer.disconnect();
-            }
-          });
-          observer.observe(document, { childList: true });
-        }
-        document.addEventListener('DOMContentLoaded', apply, { once: true });
-      },
-      { clock: fixture.clock, theme: fixture.theme },
-    );
-    let response;
-    try {
-      response = await app.goto(url, { waitUntil: 'load' });
-    } catch (cause) {
-      throw new CliError(browser.isConnected() ? 'NETWORK_FAILED' : 'BROWSER_FAILED', (cause as Error).message, {
-        cause,
+    const compareUrl = async (fixture: CompareFixture) => {
+      const serverBinding = await ensureServer();
+      const url = compareFixtureUrl(adapter, fixture, { ...serverBinding, requireBound: true });
+      app = await browser.newPage({
+        viewport: size,
+        colorScheme: fixture.theme,
+        reducedMotion: 'reduce',
+        locale: fixture.locale,
+        timezoneId: fixture.timezone,
       });
-    }
-    if ([401, 403].includes(response?.status() as number))
-      throw new CliError('AUTH_REQUIRED', `Fixture navigation was refused with HTTP ${response!.status()}.`);
-    if (adapter.ready) await adapterCall(adapter, 'ready', app, fixtureName);
-    for (const name of settings.clicks) {
-      let control;
-      for (const role of [
-        'button',
-        'radio',
-        'tab',
-        'checkbox',
-        'switch',
-        'menuitem',
-        'menuitemradio',
-        'option',
-        'link',
-      ] as const) {
-        const candidate = app.getByRole(role, { name, exact: true }).filter({ visible: true }).first();
-        if (await candidate.count()) {
-          control = candidate;
-          break;
-        }
+      for (const pattern of adapter.block ?? []) await app.route(pattern, route => route.abort());
+      await app.addInitScript(
+        ({ clock, theme }) => {
+          const original = Date,
+            fixed = original.parse(clock);
+          function FixedDate(...values: unknown[]) {
+            if (!new.target) return new original(fixed).toString();
+            return Reflect.construct(original, values.length ? values : [fixed], new.target);
+          }
+          Object.setPrototypeOf(FixedDate, original);
+          FixedDate.prototype = original.prototype;
+          FixedDate.now = () => fixed;
+          globalThis.Date = FixedDate as DateConstructor;
+          const apply = () => document.documentElement?.setAttribute('data-theme', theme);
+          if (document.documentElement) apply();
+          else {
+            const observer = new MutationObserver(() => {
+              if (document.documentElement) {
+                apply();
+                observer.disconnect();
+              }
+            });
+            observer.observe(document, { childList: true });
+          }
+          document.addEventListener('DOMContentLoaded', apply, { once: true });
+        },
+        { clock: fixture.clock, theme: fixture.theme },
+      );
+      let response;
+      try {
+        response = await app.goto(url, { waitUntil: 'load' });
+      } catch (cause) {
+        throw new CliError(browser.isConnected() ? 'NETWORK_FAILED' : 'BROWSER_FAILED', (cause as Error).message, {
+          cause,
+        });
       }
-      if (!control) {
-        throw new CliError('COMPARE_TARGET_NOT_FOUND', `No visible control matches --click=${JSON.stringify(name)}`);
-      }
-      await control.click();
-    }
-    await app.evaluate(() => document.fonts.ready);
-    const capture = settings.page
-      ? { x: origin[0], y: origin[1], width: frameBox.width, height: frameBox.height }
-      : undefined;
-    const panel = capture
-      ? app.locator('html')
-      : settings.selector
-        ? app.locator(settings.selector).first()
-        : app
-            .getByRole('region', { name: settings.region, exact: true })
-            .or(app.getByRole('dialog', { name: settings.region, exact: true }))
-            .first();
-    if (!capture) {
-      if (!(await panel.count()))
-        throw new CliError('COMPARE_TARGET_NOT_FOUND', 'Frame capture target does not exist.');
-      await panel.scrollIntoViewIfNeeded();
-    }
-    const { implementation, settled } = await settle(async () => {
-      const result: TextMeasurement = await panel.evaluate(implementationTexts, capture);
-      if (adapter.texts) {
-        const additional = await adapterCall(adapter, 'texts', app!),
-          box = result.box;
-        if (
-          !Array.isArray(additional) ||
-          additional.some(
-            t =>
-              typeof t.text !== 'string' ||
-              !(['x', 'y', 'width', 'height'] as const).every(key => Number.isFinite(t[key])),
-          )
-        )
-          throw new CliError(
-            'CONFIG_INVALID',
-            'compare.texts must return text boxes in page coordinates; fix adg.config.mjs',
-          );
-        result.texts.push(
-          ...additional
-            .filter(
-              t =>
-                t.x >= box.x &&
-                t.y >= box.y &&
-                t.x + t.width <= box.x + box.width &&
-                t.y + t.height <= box.y + box.height,
-            )
-            .map(t => ({
-              ...t,
-              order: undefined,
-              x: t.x - box.x,
-              y: t.y - box.y,
-            })),
-        );
-      }
-      return result;
-    }, clock);
-    const implementationChecks = checkControlClipping(panel, capture);
-    if (screenshots) {
-      const screenshot = { path: path.join(target, 'implementation.png') };
-      if (capture) await app.screenshot({ ...screenshot, clip: capture });
-      else await panel.screenshot(screenshot);
+      if ([401, 403].includes(response?.status() as number))
+        throw new CliError('AUTH_REQUIRED', `Fixture navigation was refused with HTTP ${response!.status()}.`);
+      if (adapter.ready) await adapterCall(adapter, 'ready', app, fixtureName);
+      return readComparison(app, selection, adapter, clock);
+    };
+    const selection = {
+      capture: settings.page
+        ? { x: origin[0], y: origin[1], width: frameBox.width, height: frameBox.height }
+        : undefined,
+      clicks: settings.clicks,
+      selector: settings.selector,
+      region: settings.region,
+      screenshots,
+    };
+    const { implementation, settled, checks, png } =
+      'scene' in fixture
+        ? await (await ensureScenes()).compare(fixture.scene, fixture.theme, selection)
+        : await compareUrl(fixture);
+    if (png) {
+      writeFileSync(
+        path.join(target, 'implementation.png'),
+        typeof png === 'string' ? Buffer.from(png, 'base64') : png,
+      );
       overlayPage = await browser.newPage();
       await overlay(overlayPage, target);
     }
     const measurement = {
       ...compareReport(relative(config, file), frame, fixtureName, { ...design, box: frameBox }, implementation),
       settled,
-      controlChecks: { design: await designChecks, implementation: await implementationChecks },
+      controlChecks: { design: await designChecks, implementation: checks },
     };
     const report = { ...measurement, attention: reviewNotes(measurement) };
     writeFileSync(path.join(target, 'report.json'), JSON.stringify(report, null, 2) + '\n');
@@ -519,6 +557,8 @@ export async function compare(
     started = false,
     serverBinding: Binding = { port: config.compare?.port },
     primary: unknown;
+  let scenes: SceneWorker | undefined;
+  const ensureScenes = async () => (scenes ??= await openWorkingScene(config));
   const ensureBrowser = async () => {
     if (!browser) browser = await launchBrowser();
     return browser;
@@ -615,6 +655,7 @@ export async function compare(
           await compareFrame(config, file, frame, frameOptions, data, {
             ensureBrowser,
             ensureServer,
+            ensureScenes,
             clock,
             log,
             output,
@@ -680,7 +721,11 @@ export async function compare(
           throw primary;
         });
     } finally {
-      if (typeof stop === 'function') await cleanup(stop, primary);
+      try {
+        if (typeof stop === 'function') await cleanup(stop, primary);
+      } finally {
+        if (scenes) await cleanup(() => scenes!.close(), primary);
+      }
     }
   }
 }

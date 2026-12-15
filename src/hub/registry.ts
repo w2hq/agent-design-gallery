@@ -292,6 +292,7 @@ export async function projectMetadata(record: RegisteredProject) {
     requireMigration(record.path);
     if (!configFile(record.path)) throw new Error('Project config is missing; rescan registered roots.');
     const config = await loadConfig(record.path, { checkVersion: false });
+    const designs = listSources(config.design, config.sources).length;
     const relative = path.relative(record.path, config.design) || '.';
     const [branch, head, committedAt, dirty] = await Promise.all([
       git(record.path, ['symbolic-ref', '--short', 'HEAD']),
@@ -306,10 +307,7 @@ export async function projectMetadata(record: RegisteredProject) {
       branch,
       head,
       lastDesignChange: { committedAt: committedAt || null, dirty: !!dirty },
-      sourceCount:
-        listSources(config.design, config.sources).length +
-        archFiles(config.arch).length +
-        (config.sceneProvider?.scenes.length ?? 0),
+      sourceCount: (designs || config.sceneProvider?.scenes.length || 0) + archFiles(config.arch).length,
       compatibility: { version: VERSION, requires: config.requires, compatible: config.compatible },
     };
   } catch (error) {

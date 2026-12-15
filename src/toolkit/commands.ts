@@ -36,7 +36,7 @@ import { CliError, classifyError } from '../cli-output.ts';
 import { commandFailure, cleanup, emptySelection } from './results.ts';
 import { loadImplementationMap, validateImplementationMap } from './implementation-map.ts';
 import { captureExemptionKey, inspectCaptureExemptions } from './capture-exemptions.ts';
-import { compareFixtureUrl } from './compare-fixture.ts';
+import { resolveFixture } from './compare-fixture.ts';
 import { withImpacted } from './impact-selection.ts';
 import { mappingFacts, frameOwners } from './source-facts.ts';
 import { resolveThemes, systemTheme, type Theme } from './theme.ts';
@@ -778,7 +778,7 @@ export async function check(
           if (frame.proposed) data.proposed.push(proposedFrame(source, frame)!);
           if (!compareCoverage || frame.fixture === undefined) continue;
           try {
-            compareFixtureUrl(config.compare, await config.compare.fixture!(frame.fixture));
+            resolveFixture(config, await config.compare.fixture!(frame.fixture));
           } catch (cause) {
             invalidFixtures.add(frame);
             add(

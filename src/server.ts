@@ -667,8 +667,7 @@ export async function startServer({
       context = await contextFor(url),
       requested = url.searchParams.get('scope');
     const catalogue = sceneCatalog(sceneProvider());
-    data.assets.push(...catalogue.assets);
-    data.groups = [...data.groups, ...catalogue.groups];
+    const authored = data.assets.some(asset => asset.path.endsWith('.tsx'));
     let legacyScope;
     const oldPath = url.searchParams.get('target') ?? (requested?.startsWith('asset:') ? requested.slice(6) : null);
     const oldFrame = url.searchParams.get('target-frame') ?? url.searchParams.get('frame');
@@ -685,6 +684,18 @@ export async function startServer({
         throw new Error('This source now uses real scenes. Choose an exact legacy frame or open the Scenes board.');
     }
     const fixtureScope = fixtures?.states[url.searchParams.get('fixture')!]?.scope;
+    // Existing scene and chapter links still resolve, including historical comment targets.
+    const captureScope =
+      legacyScope ||
+      requested === 'layer:scenes' ||
+      catalogue.assets.some(asset => asset.path === oldPath) ||
+      catalogue.groups.some(
+        group => 'group:' + group.title === requested && !data.groups.some(item => item.title === group.title),
+      );
+    if (!authored || captureScope) {
+      data.assets.push(...catalogue.assets);
+      data.groups = [...data.groups, ...catalogue.groups];
+    }
     const desired = legacyScope ?? fixtureScope ?? requested ?? 'all';
     if (data.tokenSource) {
       try {
@@ -1341,7 +1352,7 @@ export async function startServer({
     cacheStats: () => ({ builds: buildStore?.stats(), viewer: viewerCache?.stats() }),
     stats: () => {
       const entries = [...files.keys()].filter(name => /\.(tsx|mmd)$/.test(name) && !isFeatureInternal(name, sources));
-      const sceneCount = sceneProvider()?.scenes.length ?? 0;
+      const sceneCount = entries.some(file => file.endsWith('.tsx')) ? 0 : (sceneProvider()?.scenes.length ?? 0);
       return {
         sourceCount: entries.length + sceneCount,
         frameCount: entries.every(name => frameCounts.has(name))

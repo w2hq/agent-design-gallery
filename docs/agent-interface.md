@@ -137,7 +137,7 @@ See the [provider protocol](design-toolkit.md#scenes). IDs and `legacyFrames: [{
 
 `adg render [source...] [--frame=<name>] [--theme=system|light|dark|both] [--scale=<n>] [--out-dir=<dir>] [--impacted --base=<rev>] --json` returns `{ project, themes, captures, sourcesWithoutCaptures, complete }`. Explicit sources that register zero frames produce a `SOURCE_WITHOUT_CAPTURES` warning and a `{ source, reason, ownerIndex }` row. `ownerIndex` identifies the owning feature entry when available. Empty capture selections need no browser unless architecture sources need evaluation. Default theme is `system` (`Dark` on macOS dark mode, else `light`).
 
-Use `adg render --scenes --json` to select the scene catalogue and return the scene capture shape. A project with both scenes and authored sources returns `USAGE_INVALID` on a default render without a track selection. A scene-only project defaults to scenes.
+Use `adg render --scenes --json` to select the scene catalogue and return the scene capture shape. A project with both scenes and authored sources renders the authored sources by default. A scene-only project defaults to scenes.
 
 ### Diff
 
@@ -157,7 +157,7 @@ Scene reviews save offline HTML screenshots in the system theme by default. `--t
 
 Scene data includes `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }`. This nested report version does not replace envelope `schemaVersion: 2`. `mode` is `selection` or `comparison`. Per-scene/theme rows include IDs, status, before/after sizes, image paths and pixel evidence. Statuses are `selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable` or `failed`. A missing endpoint catalogue is not evidence of addition/removal. Complete reviews exit 0, including visual changes; incomplete preparation/capture/comparison/cleanup exits 2 (`RENDER_FAILED`) with partial report data. Share `data.path` only after inspecting completion/failures.
 
-Use separate invocations for scene and TSX frame reviews. A project with both tracks returns `USAGE_INVALID` on a default review without an explicit selection; a scene-only project defaults to its catalogue.
+Use separate invocations for scene and TSX frame reviews. Mixed projects review authored sources by default. Scene-only projects default to their catalogue.
 
 ### Task review
 

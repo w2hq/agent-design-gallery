@@ -3,8 +3,8 @@ import type { RawConfig } from './src/toolkit/config.ts';
 
 export default {
   sceneProvider: { ...uiScenes, buildSnapshot: true },
-  sources: ['studies'],
-  requires: '>=0.21.1',
+  compare: { fixture: scene => ({ scene, theme: 'light' }) },
+  requires: '>=0.22.0',
   check: {
     strictLayers: true,
     strictMotion: true,

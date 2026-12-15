@@ -146,7 +146,7 @@ Start an open direction with a quick visual. For everyday changes, locate the ex
 
 For a read-only library audit, use `adg check --inventory --json`. It reports which designs use each part, linked product files and supporting artwork. Verify cleanup candidates against runtime consumers before removing anything.
 
-Register scenes in [`sceneProvider`](docs/design-toolkit.md#scenes). Each scene appears as `scenes/<id>.scene` in the Scenes tab and can also be classified under Components, Modules or Surfaces. The viewer captures the real UI on demand through an isolated worker.
+Build Gallery entries from authored views and local states. For repeatable runtime checks, optionally register a [scene provider](docs/design-toolkit.md#scenes). A [Compare fixture](docs/design-toolkit.md#compare) can reference one of its IDs. Captures run in an isolated worker. The stable `scenes/<id>.scene` links still open the captured UI.
 
 ```sh
 adg scene list --json
@@ -155,7 +155,7 @@ adg render --scenes --json
 adg review --scenes --base=<rev> --json
 ```
 
-In a mixed project, choose `--scenes` or explicit design sources for default render and review. A whole-project check validates both tracks. See [comment migration](docs/design-toolkit.md#scene-comments-and-migration) for retired frame and chapter links.
+In a mixed project, render and review use design sources by default. Use `--scenes` for runtime evidence. A whole-project check validates both tracks. See [comment migration](docs/design-toolkit.md#scene-comments-and-migration) for retired frame and chapter links.
 
 Design sources are TSX files directly in `design/components/`, `design/modules/` and `design/surfaces/`. Default discovery also includes `design/studies/` once it contains a direct TSX study; explicit `sources` lists remain unchanged. Fixtures and artwork stay in their supporting directories. Import `Frame` and `Icon` from `adg`, export reusable component functions, and default-export a function returning the declared frames. JSX builds static HTML and inline SVG without React or browser scripts. Tailwind v4 utilities resolve through the project's `design/tokens.css`; light and dark are selected by the document's `data-theme`.
 

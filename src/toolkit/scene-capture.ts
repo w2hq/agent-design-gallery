@@ -1,3 +1,4 @@
+import type { ComparisonResult, ComparisonTarget } from './compare.ts';
 import { CliError } from '../cli-output.ts';
 import { launch, readyResources } from './browser.ts';
 import { checkControls, type ControlChecks } from './control-checks.ts';
@@ -21,6 +22,7 @@ interface CapturedPage {
 interface Batch {
   controller: AbortController;
   jobs: Map<string, Promise<CapturedPage>>;
+  comparisons: Map<string, Promise<ComparisonResult>>;
   measures: Map<string, Promise<SpatialResult>>;
   acquisitions: Promise<void>[];
   cleanupFailures: unknown[];
@@ -87,6 +89,7 @@ function newBatch(): Batch {
   return {
     controller: new AbortController(),
     jobs: new Map(),
+    comparisons: new Map(),
     measures: new Map(),
     acquisitions: [],
     cleanupFailures: [],
@@ -116,7 +119,7 @@ export function createSceneCapture() {
     const work = start(batch).finally(async () => {
       jobs.delete(key);
       try {
-        if (!batch.jobs.size && !batch.measures.size && batches.get(provider) === batch) {
+        if (!batch.jobs.size && !batch.measures.size && !batch.comparisons.size && batches.get(provider) === batch) {
           batches.delete(provider);
           batch.controller.abort(cancelled());
           try {
@@ -144,6 +147,14 @@ export function createSceneCapture() {
     );
   }
   return {
+    compare(provider: Provider, scene: Scene, theme: Theme, options: ComparisonTarget) {
+      return schedule(
+        provider,
+        batch => batch.comparisons,
+        JSON.stringify([scene.id, theme, options]),
+        batch => run(batch, { provider, scene }, theme, { compare: options }),
+      );
+    },
     measure(provider: Provider, scene: Scene, theme: Theme, options: SpatialOptions) {
       const key = JSON.stringify([scene.id, theme, options]);
       return schedule(
@@ -221,16 +232,18 @@ function startSession(batch: Batch, provider: Provider) {
 
 type Source = { provider: Provider; scene: Scene } | LocalPage;
 type Render = { recording?: string; inspect: boolean };
+type Compare = { compare: ComparisonTarget };
 type Measure = { measure: SpatialOptions };
+function run(batch: Batch, source: Source, theme: Theme, job: Compare): Promise<ComparisonResult>;
 function run(batch: Batch, source: Source, theme: Theme, job: Render): Promise<CapturedPage>;
 function run(batch: Batch, source: Source, theme: Theme, job: Measure): Promise<SpatialResult>;
 async function run(
   batch: Batch,
   source: Source,
   theme: Theme,
-  job: Render | Measure,
-): Promise<CapturedPage | SpatialResult> {
-  const recording = 'measure' in job ? undefined : job.recording;
+  job: Render | Measure | Compare,
+): Promise<CapturedPage | SpatialResult | ComparisonResult> {
+  const recording = 'recording' in job ? job.recording : undefined;
   const local = 'target' in source ? source : undefined;
   const signal = AbortSignal.any([
     batch.controller.signal,
@@ -381,6 +394,11 @@ async function run(
       stage = 'record';
       await pause(1000, undefined, { signal });
       await abortable(() => page.screencast.stop(), signal);
+    }
+    if ('compare' in job) {
+      stage = 'compare';
+      const { readComparison } = await import('./compare.ts');
+      return await abortable(() => readComparison(page, job.compare), signal);
     }
     if ('measure' in job) {
       stage = 'measure';

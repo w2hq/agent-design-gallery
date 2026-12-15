@@ -67,7 +67,7 @@ Always identify the frontend stack (React, Vue, plain HTML/CSS, Tailwind, CSS cu
 
 ## Track B: Existing UI codebase without `design/`
 
-Choose the source track for the pilot area. For TSX, follow the steps below. For scenes, use the scene pilot workflow after Step 5.
+Start Gallery with a small set of authored TSX entries and local variants. Add optional runtime verification after Step 5 for hard-to-reach or high-risk product states. In ADG 0.22+ a Compare fixture can return `{ scene, theme }` to reuse a registered capture. Keep a scene-only pilot when the scope is runtime verification alone.
 
 Do **not** draw the whole application at once. Onboard one cohesive pilot first.
 
@@ -139,7 +139,7 @@ Frame authoring rules ([states, frame names, and fidelity](https://github.com/w2
 
 For a requested project adoption, record only project-specific ownership or approvals in the repository’s agent instructions. Direct ordinary UI work to `adg-design`. Keep library maintenance and related checks scoped to the assets the project explicitly manages.
 
-### Scene pilot and area migration
+### Optional runtime verification and scene migration
 
 1. Select one shipped UI area and register stable scenario IDs in `sceneProvider` using the [provider protocol](https://github.com/w2hq/agent-design-gallery/blob/main/docs/design-toolkit.md#scenes). Use real routes, deterministic state and semantic readiness. Classify scenes as needed; the default category is Scenes. Set `sources: []` only when the project has no authored TSX.
 2. Use `adg scene list --json` and `adg scene check <id> --json` for the pilot. Run whole-project `adg check --read-only --json` and share `adg review --scenes --json`. Use the dedicated TSX frame review for proposals and specimens.

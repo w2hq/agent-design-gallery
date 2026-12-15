@@ -6,6 +6,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "adg",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "strict": true,
     "paths": {
       "adg": [

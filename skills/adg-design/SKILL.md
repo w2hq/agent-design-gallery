@@ -135,7 +135,7 @@ adg review --base="$base" --head=HEAD --no-difference --json
 adg review design/modules/example.tsx --base="$base" --no-difference --json
 ```
 
-In mixed projects select explicit scenes or authored sources. For concurrent edits, pin a committed comparison with `--head=HEAD` or select specific inputs. `adg review <source>#<frame> --json` selects a frame without a Git diff. Use `--max-frames=0` for all previews.
+In ADG 0.22+ mixed projects default to authored sources. Request runtime captures with `--scenes`. For concurrent edits, pin a committed comparison with `--head=HEAD` or select specific inputs. `adg review <source>#<frame> --json` selects a frame without a Git diff. Use `--max-frames=0` for all previews.
 
 Use the reviewer's language for notes, labels and exemptions. Keep frame names in ASCII kebab-case. Return a clickable `data.localUrl` or the relevant item link. Keep IAB Annotation on the actual version and state. Iterate and share a revised link. Resolve `data.localUrlUnavailable` where possible. Use `--format=embed` only for explicit inline requests on supported reviews. For board comments, use `adg comments list --json` and `adg comments read <n> --json`. Reply or resolve after verification.
 
@@ -147,7 +147,7 @@ Reuse or extend the existing part, tokens and data. Keep affected states and the
 
 Before adding a frame, check whether the owning part already shows the case. In ADG 0.21+, extend its named `variants` for another same-host appearance. Keep independent choices in local slots and project only required Compare `samples`. Use a contextual `stateOf` render for a different host. Avoid generating combinations by default. See [choosing the owner](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#choose-the-smallest-owner).
 
-A lightweight TSX composition can coexist with a Scene exercising the same feature. Keep one owner for each decision. Promote reusable states, artwork and source inputs with durable value. Leave experiments and task evidence in scratch. Preserve independent product checks and keep runtime code independent of ADG.
+Drive Gallery from authored entries. In ADG 0.22+, reuse an existing runtime scenario with `compare.fixture: name => ({ scene: name, theme: "light" })` when fixture names match registered IDs. Keep one owner for each decision. Promote reusable states, artwork and source inputs with durable value. Leave experiments and task evidence in scratch. Preserve independent product checks and keep runtime code independent of ADG.
 
 ### Scenes
 

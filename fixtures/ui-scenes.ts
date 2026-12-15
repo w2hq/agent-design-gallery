@@ -121,7 +121,11 @@ export const uiScenes = {
     title,
     layer,
     board,
-    sources,
+    sources: [
+      ...sources,
+      ...(sources.includes('fixtures/task-preview.ts') ? ['design/fixtures/review.ts'] : []),
+      ...(sources.includes('fixtures/stable-hub.ts') ? ['design/fixtures/projects.ts'] : []),
+    ],
     ...(viewport ? { viewport } : {}),
   })),
   legacyFrames: catalogue.legacyFrames,
@@ -203,8 +207,10 @@ export const uiScenes = {
               ? '#projects .hub-empty, #projects .project-row'
               : '#app-directory[aria-controls="project-switcher"]';
         } else {
-          server = await resource('review-' + theme, async () => {
-            const directory = path.join(temporary, 'review-' + theme);
+          // Task review inputs must not appear in the standalone report's Git diff.
+          const key = (scene.fixture === 'task-review' ? 'task-' : 'report-') + theme;
+          server = await resource(key, async () => {
+            const directory = path.join(temporary, key);
             await mkdir(directory, { recursive: true });
             const close = await startReviewFixture(0, directory, { theme });
             return { url: close.url, close };

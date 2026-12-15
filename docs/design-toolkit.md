@@ -90,7 +90,7 @@ type SceneProvider = {
 };
 ```
 
-- `layer` matches `[a-z][a-z0-9_-]{0,31}`; `tokens`, `all` and `arch` are reserved. The default is `scenes`. `board` groups chapters within a category. The Scenes tab lists every scene; category tabs can also contain authored TSX. Classification leaves the stable virtual path `scenes/<id>.scene` and the capture viewport unchanged.
+- `layer` matches `[a-z][a-z0-9_-]{0,31}`; `tokens`, `all` and `arch` are reserved. The default is `scenes`. `board` groups chapters within a category. With TSX assets, the default canvas, category tabs and Hub counts describe the authored library. Existing scene links, explicit scene boards and scene-only projects retain their captures. Classification leaves the stable virtual path `scenes/<id>.scene` and the capture viewport unchanged.
 - IDs match `[a-z0-9][a-z0-9._-]{0,95}` and remain stable across title, board and code moves. The default board is Scenes. `viewport` is `WIDTHxHEIGHT`, defaults to `1440x900`, and permits 1–4096 pixels per side. Register separate phone scenarios where their forms need acceptance.
 - `scene.sources` is a string array of exact project-relative implementation paths, not globs; omission normalizes to `[]`. `--file` only filters this explicit index. A match or absence is not dependency analysis, impact coverage or proof that other scenes can be skipped.
 - Keep configuration and catalogue imports free of side effects. The CLI, standalone viewer and hub previews call `start` in a separate worker process. `start` starts a loopback preview and returns once ready. Captures may share a session and open concurrently: isolate scenario state, honor cancellation, clean up partial startup and make `close` idempotent. Restart the viewer after catalogue changes.
@@ -171,7 +171,7 @@ adg review --scene=home.populated --base=<rev> --json
 adg review --scenes --layer=surfaces --base=<rev> --head=<rev> --json
 ```
 
-Projects that contain both scenes and authored sources require an explicit track for default `render` and `review`. Choose `--scenes` or name design sources. In a scene-only project these commands default to all scenes. Render and review default to the system theme; use `--theme=both` for paired captures. `review --scene=<id>` selects one or more IDs, and `--layer=<category>` can filter either Git endpoint when used in scene mode.
+Projects with authored sources use them by default for `render` and `review`. Choose `--scenes` for runtime evidence. In a scene-only project these commands default to all scenes. Render and review default to the system theme; use `--theme=both` for paired captures. `review --scene=<id>` selects one or more IDs, and `--layer=<category>` can filter either Git endpoint when used in scene mode.
 
 Scene review writes offline HTML, either a current selection or a Git base comparison. Without `--head`, the comparison uses the working tree for the current side. The capture worker installs historical dependencies from the snapshot's lockfile and starts the provider at each endpoint. Set `sceneProvider.buildSnapshot: true` in the active project when historical scenes need generated assets. ADG runs the archived project's `npm run build` inside each Git snapshot after installing its dependencies. Reports include viewport, classification and pixel evidence. Check completion and follow [review handoff](#review-handoff). For proposal-to-implementation acceptance, bring the selected reference and implemented scene together in a [task review](#task-review).
 
@@ -202,11 +202,11 @@ Configure `check.compareFixtures` to control missing-fixture diagnostics (`warn`
 
 ## Implementation mappings
 
-`design/implementation.json` (version 1) maps design sources/frames to real implementation counterparts (`file`, optional `symbol` or unique `anchor`, optional `fixture`). `adg check --read-only` validates every binding against disk; `adg owner <file>` ranks owning design sources from mappings and imports.
+`design/implementation.json` maps design sources and parts to implementation files and symbols. Use version 2 for motion bindings.
 
 ### Migrate a mapping table
 
-Convert legacy or manual mapping tables into `design/implementation.json` version 1 entries without redundant anchors, using explicit unique anchors only for non-exported or non-JS/TS symbols, and verify with `adg check --read-only --json`.
+Use unique anchors for private or non-JS/TS symbols. Validate migrated mappings with `adg check --read-only --json` and locate owners with `adg owner --file=<path>`.
 
 ## Workflow
 
@@ -262,7 +262,9 @@ adg review --group=Plugins --proposed --json
 
 ## Compare
 
-`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] --json` renders design frames alongside live app fixtures configured in `adg.config.mjs` and reports text, layout, and position deltas as a review list. Use `--no-screenshots` for fast text/geometry checks; inspect PNG overlays when visual verification is needed. Read `attention` and both `controlChecks` even on a text match. Check capture bounds and fixture readiness before classifying drift. Inspect clipping on each side independently. The same mistake can appear in both renders.
+In 0.22+, `compare: { fixture: name => ({ scene: name, theme: 'light' }) }` maps frame or sample fixtures to registered scene IDs. The isolated worker runs the scene actions and readiness checks. Omit the capture viewport or match the scene exactly. URL hooks apply only to URL fixtures.
+
+`adg compare [--all | --impacted --base=<rev> | <source>] [--out-dir=<dir>] --json` reports text and position deltas. Inspect overlays, `attention` and both `controlChecks` even on matches. Use `--no-screenshots` for geometry alone.
 
 For offline illustrations or models, keep editable geometry, materials and generator inputs with retained exports. Same-stem artwork such as `design/art/fruit.blend` and `fruit.webp` appears together in inventory. ADG reads the files without running the generator. Use the export in a TSX composition or pass the PNG or static WebP directly to Task Review as `image`. Check transparent bounds with `review --read` and `--pixels` before comparing variants.
 

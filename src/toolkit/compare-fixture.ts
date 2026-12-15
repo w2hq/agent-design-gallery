@@ -1,5 +1,5 @@
 import { CliError } from '../cli-output.ts';
-import type { CompareFixture, CompareOptions } from './config.ts';
+import type { CompareFixture, CompareOptions, ProjectConfig } from './config.ts';
 
 export function validateCompareFixture(adapter: Pick<CompareOptions, 'start'>, fixture: CompareFixture) {
   if (
@@ -60,4 +60,18 @@ export function compareFixtureUrl(
     });
   }
   throw new CliError('CONFIG_INVALID', 'Fixture URL must use HTTP or HTTPS; fix compare.fixture');
+}
+
+export function resolveFixture(
+  config: ProjectConfig,
+  fixture: Awaited<ReturnType<NonNullable<CompareOptions['fixture']>>>,
+) {
+  if (fixture && typeof fixture === 'object' && 'scene' in fixture) {
+    const scene = config.sceneProvider?.scenes.find(item => item.id === fixture.scene);
+    if (!scene || !['light', 'dark'].includes(fixture.theme) || 'url' in fixture)
+      throw new CliError('CONFIG_INVALID', 'Use an existing scene and light or dark theme for compare.fixture.');
+    return { scene, theme: fixture.theme, locale: 'en-US', timezone: 'UTC' };
+  }
+  compareFixtureUrl(config.compare, fixture);
+  return fixture;
 }

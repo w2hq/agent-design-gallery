@@ -4,7 +4,7 @@ These rules cover explicitly maintained design libraries. A [task review](agent-
 
 ## Source tracks
 
-Choose a source by the decision it supports. Keep reusable controls, modules and compositions easy to assemble with TSX. Use Scenes for interactions, runtime integration and hard-to-reach states. A feature can use both. For example, an authored form can show each field state while a Scene follows an unsuccessful submission through recovery. Keep the shared view and data in one place. Link authored owners through `design/implementation.json` and runtime scenarios through `scene.sources`.
+Use authored TSX for Gallery entries, component variants and local interaction states. Use optional Scenes for runtime integration and hard-to-reach states. Reuse a registered scene as the Compare fixture for a frame or sample when they exercise the same result. Keep verification-only cases out of the design catalogue. A feature can use both. For example, an authored form can show each field state while a Scene follows an unsuccessful submission through recovery. Keep the shared view and data in one place. Link authored owners through `design/implementation.json` and runtime scenarios through `scene.sources`.
 
 Adding a Scene leaves existing TSX and bindings intact. When explicitly replacing a state, check its consumers, distinct variants, implementation mappings and [comment destinations](design-toolkit.md#scene-comments-and-migration) before retiring the superseded sources. Preserve independent proposals and specimens.
 
