@@ -1,3 +1,4 @@
+import { backdrop } from './explore-frame.js';
 import { cluster, offset, place, union } from './explore-space.js';
 import { camera } from './explore-camera.js';
 import { icon } from './icons.js';
@@ -564,6 +565,7 @@ export function splitView({ host, frame, parts = {}, model, onDepth, onTrail, ro
       const group = (a.group = add(layer, 'div', 'split-item'));
       a.copy = replica(body, a);
       a.hit = add(group, 'div', 'split-hit');
+      a.hit.style.backgroundColor = backdrop(node);
       a.hit.onclick = count && (!children.length || duplicates.get(key) > 3) ? () => preview(l, a) : enter;
       a.hit.setAttribute('aria-hidden', 'true');
       a.tag = add(group, 'div', 'split-label');
@@ -610,12 +612,20 @@ export function splitView({ host, frame, parts = {}, model, onDepth, onTrail, ro
     );
     const left = bounds.x - bounds.w / 2,
       top = bounds.y - bounds.h / 2;
+    // Preserve viewport media queries even when the separated pieces span a larger area.
+    const w = source.clientWidth || bounds.w,
+      h = source.clientHeight || bounds.h;
+    const scale = Math.max(1, bounds.w / w, bounds.h / h);
     Object.assign(body.ownerDocument.defaultView.frameElement.style, {
       left: px(left),
       top: px(top),
-      width: px(bounds.w),
-      height: px(bounds.h),
+      width: px(w),
+      height: px(h),
+      transformOrigin: '0 0',
+      transform: 'scale(' + scale + ')',
     });
+    body.style.transformOrigin = '0 0';
+    body.style.transform = 'scale(' + 1 / scale + ')';
     for (const a of nodes) {
       const x = a.box.x - (a.w * a.scale) / 2 - left,
         y = a.box.y - (a.h * a.scale) / 2 - top;

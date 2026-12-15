@@ -1,5 +1,15 @@
 import { fetchSource, formShell } from './assets.js';
 
+// Detached parts lose the opaque background underneath their transparent pixels.
+export function backdrop(node) {
+  for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+    const style = parent.ownerDocument.defaultView.getComputedStyle(parent);
+    const color = style.backgroundColor;
+    if (style.display !== 'contents' && !color.startsWith('rgba(') && !color.includes(' / ')) return color;
+  }
+  return '';
+}
+
 const recent = new Map();
 function load(ref) {
   if (!recent.has(ref)) {
@@ -40,13 +50,14 @@ export async function mount(container, ref) {
     if (!doc) throw new DOMException('Preview closed', 'AbortError');
     await doc.fonts.ready;
     const shell = doc.querySelector('[data-adg-frame]');
-    const box = shell.getBoundingClientRect();
-    const width = Math.ceil(form.width || box.width || shell.scrollWidth || 1);
-    const height = Math.ceil(form.height || box.height || shell.scrollHeight || 1);
-    iframe.width = width;
-    iframe.height = height;
     doc.documentElement.style.overflow = 'hidden';
     function fit() {
+      if (!iframe.isConnected || iframe.hasAttribute('data-sample')) return;
+      const box = shell.getBoundingClientRect();
+      const width = Math.ceil(form.width || box.width || shell.scrollWidth || 1);
+      const height = Math.ceil(form.height || box.height || shell.scrollHeight || 1);
+      if (+iframe.width !== width) iframe.width = width;
+      if (+iframe.height !== height) iframe.height = height;
       const scale = Math.min(
         container.clientWidth / width,
         container.clientHeight / height,
@@ -56,13 +67,14 @@ export async function mount(container, ref) {
     }
     const observer = new ResizeObserver(fit);
     observer.observe(container);
+    if ((!form.height || !form.width) && shell.querySelector('[data-adg-state]')) observer.observe(shell);
     fit();
     iframe.style.opacity = '1';
     const dispose = () => {
       observer.disconnect();
       iframe.remove();
     };
-    return { iframe, width, height, dispose, fit };
+    return { iframe, dispose, fit };
   } catch (error) {
     iframe.remove();
     throw error;
@@ -169,7 +181,7 @@ function hoverPopover(button, popup) {
   });
 }
 
-export function bindActions(iframe, ref, navigate, keydown) {
+export function bindActions(iframe, ref, navigate, keydown, onChange) {
   const doc = iframe.contentDocument;
   const [path] = ref.split('#');
   const targets = new Map();
@@ -202,8 +214,10 @@ export function bindActions(iframe, ref, navigate, keydown) {
     if (!targets.has(node) || event.target.closest(':disabled,[aria-disabled=true]')) return;
     event.preventDefault();
     const { to, change } = targets.get(node);
-    if (change) choose(node, change);
-    else navigate(to);
+    if (change) {
+      choose(node, change);
+      onChange();
+    } else navigate(to);
   }
   doc.addEventListener('click', activate);
   doc.addEventListener('submit', event => event.preventDefault());

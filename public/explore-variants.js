@@ -1,3 +1,4 @@
+import { backdrop } from './explore-frame.js';
 import { icon } from './icons.js';
 
 function element(parent, tag, className, text) {
@@ -283,6 +284,8 @@ export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mou
         }
         const sample = instances[item.i];
         if (!sample) return;
+        const choices = [];
+        let initial = true;
         // A variant can live in a dormant slot. Activate it only in this preview.
         for (
           let slot = sample.closest('[data-adg-state]');
@@ -290,11 +293,15 @@ export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mou
           slot = slot.parentElement?.closest('[data-adg-state]')
         ) {
           const state = slot.dataset.adgState;
+          initial &&= !slot.hidden;
+          choices.push(state.split('='));
           for (const node of iframe.contentDocument.querySelectorAll('[data-adg-state]')) {
             if (node.dataset.adgState.split('=')[0] === state.split('=')[0])
               node.hidden = node.dataset.adgState !== state;
           }
         }
+        result.fit();
+        tile.hit.style.backgroundColor = backdrop(sample);
         // A compact trigger can own a whole sheet of open menus or popovers.
         // Measure that sheet once, before focusing the iframe on one example.
         if (active && zoom < 0 && tile === tiles[0] && item.total === tiles.length && item.total > 1) {
@@ -307,7 +314,16 @@ export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mou
             position({ width, height });
           }
         }
-        const variant = sample.dataset.adgVariant?.trim() || (item.total > 1 && sample.dataset.adgIcon);
+        let variant = sample.dataset.adgVariant?.trim();
+        if (!variant && choices.length && item.total > 1) {
+          const matches = Object.values(index.gallery.presets).filter(preset => {
+            if (preset.frame !== item.id || !preset.title) return false;
+            const params = new URLSearchParams(preset.state);
+            return choices.every(([axis, value]) => params.get(axis) === value);
+          });
+          variant = initial ? getTitle(item.id) : matches.length === 1 && matches[0].title;
+        }
+        variant ||= item.total > 1 && sample.dataset.adgIcon;
         if (variant) {
           tile.title = variant;
           tile.name.textContent = tile.title;

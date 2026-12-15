@@ -712,13 +712,22 @@ export function start(config) {
         if (!splitter?.back()) void toggle(false);
       } else back();
     };
+    function updateCaption() {
+      live.fit();
+      const labels = [...selectedRefs()].map(id => index?.gallery.presets[id]?.title).filter(Boolean);
+      const current = labels.join(' · ') || name;
+      caption.textContent = live.iframe.title = current;
+      document.title = current + ' · ' + title;
+    }
     // Request the visible frame first, before the cold index starts its worker queue.
     const mounted = mount(view, ref).then(result => {
       if (active !== context) return result.dispose();
       live = result;
       live.iframe.title = name;
       done();
-      return bindActions(live.iframe, ref, navigate, keydown);
+      const bind = bindActions(live.iframe, ref, navigate, keydown, updateCaption);
+      updateCaption();
+      return bind;
     });
     Promise.all([mounted, ensureIndex()])
       .then(([bindLinks]) => {
@@ -733,10 +742,8 @@ export function start(config) {
         const state = states.get(ref);
         entry = state?.entry;
         name = state?.title ?? name;
-        document.title = name + ' · ' + title;
-        live.iframe.title = name;
         progress.remove();
-        caption.textContent = name;
+        updateCaption();
         if (entry) {
           select.title = entry.local ? '切换形态' : '切换页面状态';
           select.setAttribute('aria-label', select.title);
