@@ -1,3 +1,4 @@
+import { cluster, offset, place, union } from './explore-space.js';
 import { camera } from './explore-camera.js';
 import { icon } from './icons.js';
 
@@ -249,12 +250,6 @@ function placeLabels(rows, width, height, k) {
       rows[i].label = best;
     }
   }
-  const all = [...boxes, ...assigned.values()];
-  const left = Math.min(...all.map(b => b.x - b.w / 2)),
-    right = Math.max(...all.map(b => b.x + b.w / 2));
-  const top = Math.min(...all.map(b => b.y - b.h / 2)),
-    bottom = Math.max(...all.map(b => b.y + b.h / 2));
-  return { left, top, w: right - left, h: bottom - top };
 }
 
 function add(parent, tag, cls) {
@@ -333,210 +328,309 @@ function control(parent, label, action) {
   return button;
 }
 
+// Use one annotation style for both a component and its example frames.
+function annotate(item) {
+  const { box, label, group, hit, tag } = item;
+  const { x, y, w, p, q } = label;
+  group.style.transformOrigin = px(box.x) + ' ' + px(box.y);
+  Object.assign(hit.style, {
+    left: px(box.x - box.w / 2),
+    top: px(box.y - box.h / 2),
+    width: px(box.w),
+    height: px(box.h),
+  });
+  Object.assign(tag.style, { left: px(x), top: px(y), maxWidth: px(w), transform: 'translate(-50%,-50%)' });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML =
+    '<path d="M' + q.x + ' ' + q.y + 'L' + p.x + ' ' + p.y + '"/><circle cx="' + p.x + '" cy="' + p.y + '" r="3.5"/>';
+  group.append(svg);
+}
+
 export function splitView({ host, frame, parts = {}, model, onDepth }) {
   const root = frame.contentDocument.querySelector('[data-adg-frame]');
-  const path = [];
-  const cam = camera(host);
-  const board = add(cam.world, 'div', 'split-scene');
-  const mirrorBody = mirror(board, frame);
-  const layer = add(board, 'div', 'split-layer');
-  let rows = [],
-    selected,
-    scene,
-    k;
-  function layout(animate) {
-    if (!rows.length || !host.clientWidth) return;
-    const width = Math.max(370, host.clientWidth - 44);
-    const height = Math.max(440, host.clientHeight - 160);
-    const margin = Math.min(Math.max(...rows.map(a => a.desired)), width * 0.19);
-    k = pack(rows, width - 2 * margin - 42, height - 110);
-    if (width < 580 && rows.length > 4) {
-      const span = Math.max(...rows.map(a => Math.abs(a.y) * 2 + a.h * k));
-      const stretch = clamp((height - 115) / span, 1, 3);
-      for (const a of rows) a.y *= stretch;
-    }
-    const rect = placeLabels(rows, width, height, k);
-    board.style.width = px(rect.w + 20);
-    board.style.height = px(rect.h + 20);
-    scene = { x: rect.w / 2 + 10, y: rect.h / 2 + 10, w: rect.w + 20, h: rect.h + 20 };
-    for (const a of rows) {
-      const ox = 10 - rect.left,
-        oy = 10 - rect.top;
-      const { x, y, w, p, q } = a.label;
-      const cx = a.x + ox,
-        cy = a.y + oy;
-      a.center = { x: cx, y: cy };
-      const l = cx - (a.w * k) / 2,
-        t = cy - (a.h * k) / 2;
-      a.copy.style.transform = 'translate(' + px(l) + ',' + px(t) + ') scale(' + k + ')';
-      Object.assign(a.hit.style, {
-        left: px(l - 5),
-        top: px(t - 5),
-        width: px(a.w * k + 10),
-        height: px(a.h * k + 10),
-      });
-      Object.assign(a.tag.style, {
-        left: px(x + ox),
-        top: px(y + oy),
-        maxWidth: px(w),
-        transform: 'translate(-50%,-50%)',
-      });
-      a.wire.setAttribute('d', 'M' + (q.x + ox) + ' ' + (q.y + oy) + 'L' + (p.x + ox) + ' ' + (p.y + oy));
-      a.point.setAttribute('cx', p.x + ox);
-      a.point.setAttribute('cy', p.y + oy);
-      if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const delta = px(-a.x * 0.12) + ' ' + px(-a.y * 0.12);
-        for (const el of [a.hit, a.copy])
-          el.animate(
-            [
-              { translate: delta, opacity: 0.3 },
-              { translate: '0 0', opacity: 1 },
-            ],
-            { duration: 360, easing: 'cubic-bezier(.2,.75,.25,1)' },
-          );
+  const cam = camera(host),
+    levels = [];
+  const size = () => host.clientWidth + 'x' + host.clientHeight;
+  function begin(name, anchor, from) {
+    const el = add(cam.world, 'section', 'split-scene');
+    el.style.setProperty('--tone-angle', String([0, -28, -93, 122][levels.length % 4]));
+    el.setAttribute('aria-label', name);
+    const level = {
+      el,
+      name,
+      anchor,
+      from,
+      nodes: [],
+      depth: levels.length,
+      prior: cam.save(),
+      size: size(),
+      focus: document.activeElement,
+    };
+    levels.push(level);
+    return level;
+  }
+  function whole() {
+    return union(
+      levels.map(l => l.rect),
+      8,
+    );
+  }
+  function present(animate = true) {
+    const last = levels.at(-1),
+      all = whole();
+    if (last.preview?.detail()) return last.preview.present();
+    let box = all;
+    if (last.anchor && cam.fitted(all, 1).k < 0.73) {
+      const previous = levels.at(-2);
+      box = union([previous.rect, last.rect], 12);
+      if (cam.fitted(box, 1).k < 0.76)
+        box = union(
+          [
+            last.rect,
+            offset(last.anchor.box, previous.pos),
+            ...(last.anchor.label ? [offset(last.anchor.label, previous.pos)] : []),
+          ],
+          18,
+        );
+      // Keep the near edge of a large parent in view without shrinking every label.
+      if (cam.fitted(box, 1).k < 0.74) {
+        const active = last.rect;
+        const context = { ...box };
+        for (const [axis, span] of [
+          ['x', 'w'],
+          ['y', 'h'],
+        ]) {
+          const excess = Math.max(0, box[span] - active[span] - 230);
+          context[span] -= excess;
+          context[axis] += (Math.sign(active[axis] - box[axis]) * excess) / 2;
+        }
+        box = union([context, active], 8);
       }
     }
-    cam.fit(scene, false);
+    cam.fit(box, animate, last.depth ? 1.18 : 1, all);
   }
-
-  function expand(key, node, sourceOnly = false, afterClose) {
-    if (selected?.node === node) return model.dismiss();
-    const initial = selected?.initial ?? cam.save();
-    afterClose ??= selected?.afterClose;
-    model.dismiss(false);
-    const origin = rows.find(a => a.node === node);
-    const focus = document.activeElement;
-    const anchor = origin?.center ?? scene;
-    const w = host.clientWidth,
-      h = host.clientHeight;
-    const box = origin ?? clipBox(node, root);
-    if (!box || !anchor) return;
-    const original = add(cam.world, 'div', 'ev-origin');
-    const scale = Math.min(2, 248 / box.w, 166 / box.h);
-    const art = add(original, 'div', 'ev-original');
-    const copy = replica(mirror(art, frame), { ...box, node });
-    copy.style.transform = 'scale(' + scale + ')';
-    Object.assign(art.style, { width: px(box.w * scale), height: px(box.h * scale) });
-    Object.assign(original.style, { left: px(anchor.x), top: px(anchor.y) });
-    const title = parts[key]?.title || key.split('#').at(-1) || origin?.title || root.dataset.adgFrame;
-    const collapse = control(original, '收起 ' + title, () => model.dismiss());
-    collapse.innerHTML = icon('minus', 14);
-    add(collapse, 'span').textContent = title;
-    collapse.title = title;
-    board.inert = true;
-    board.classList.add('folded');
-    if (origin) origin.tag.querySelector('button:last-child').setAttribute('aria-expanded', 'true');
-    selected = { node, initial, afterClose };
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const ratio = origin ? k / scale : Math.min(scene.w / box.w, scene.h / box.h) / scale;
-      original.animate([{ scale: String(ratio) }, { scale: '1' }], {
-        duration: 350,
-        easing: 'cubic-bezier(.2,.75,.25,1)',
-      });
+  function refresh() {
+    const last = levels.at(-1);
+    for (const l of levels) {
+      l.el.classList.toggle('upstream', l !== last);
+      l.preview?.activate(l === last);
     }
-    model.show({
-      key,
-      node,
-      sourceOnly,
-      cam,
-      host,
-      anchor,
-      original,
-      title,
-      close(restore) {
-        original.remove();
-        board.inert = false;
-        board.classList.remove('folded');
-        origin?.tag.querySelector('button:last-child').removeAttribute('aria-expanded');
-        selected = null;
-        if (!restore) return;
-        if (focus?.isConnected) focus.focus({ preventScroll: true });
-        if (w !== host.clientWidth || h !== host.clientHeight) layout(false);
-        else cam.restore(initial);
-        afterClose?.();
-      },
+    const wrapper = last.wrapper;
+    onDepth(
+      levels.slice(1).map(l => l.name),
+      go,
+      { node: wrapper?.node, key: wrapper?.key, count: wrapper?.key ? model.count(wrapper.key) : 0 },
+    );
+  }
+  function prune(depth) {
+    for (const l of levels.splice(depth + 1).reverse()) {
+      l.preview?.destroy();
+      l.el.remove();
+      l.anchor?.group?.classList.remove('chosen');
+      l.trigger?.removeAttribute('aria-expanded');
+    }
+  }
+  function go(depth) {
+    const removed = levels[depth + 1];
+    if (!removed) return present();
+    prune(depth);
+    refresh();
+    if (removed.focus?.isConnected) removed.focus.focus({ preventScroll: true });
+    if (removed.size !== size()) present();
+    else cam.restore(removed.prior);
+    removed.afterClose?.();
+  }
+  function select(l, a, type, trigger, build) {
+    const next = levels[l.depth + 1];
+    if (next?.anchor === a && next.type === type) return go(l.depth);
+    const prior = next?.prior ?? cam.save();
+    prune(l.depth);
+    const child = begin(a.title, a, l);
+    child.type = type;
+    child.trigger = trigger;
+    child.prior = prior;
+    a.group?.classList.add('chosen');
+    trigger?.setAttribute('aria-expanded', 'true');
+    build(child);
+    refresh();
+    present();
+  }
+  function finish(l, nodes, scatter = false) {
+    l.nodes = nodes;
+    if (scatter) cluster(nodes);
+    for (const item of nodes) if (item.label) annotate(item);
+    place(l, levels.slice(0, l.depth), cam);
+  }
+  function preview(l, a, sourceOnly = false, afterClose) {
+    const trigger = a.tag?.lastElementChild;
+    select(l, a, sourceOnly ? 'source' : 'examples', trigger, child => {
+      if (l.name === a.title) child.name = sourceOnly ? '来源' : '形态';
+      child.afterClose = afterClose;
+      child.preview = model.show({
+        key: a.key || '',
+        node: a.node,
+        sourceOnly,
+        cam,
+        host,
+        branch: child.el,
+        contextRef: a.ref,
+        close: () => go(l.depth),
+        activate: () => {
+          if (child !== levels.at(-1)) {
+            prune(child.depth);
+            refresh();
+          }
+        },
+        inspect: (tile, sample) => {
+          const nodes = groups(sample, sample.closest('[data-adg-frame]'), parts);
+          if (!nodes.length) return false;
+          tile.enter = () => select(child, tile, 'parts', tile.hit, sub => split(sub, nodes));
+          return true;
+        },
+        place: tiles => {
+          finish(child, tiles, tiles.length > 1 || !!tiles[0].label);
+          if (child.preview) present();
+        },
+        showAll: () => present(),
+        magnify: tile => cam.fit(offset(tile.box, child.pos), true, 3.1, whole()),
+      });
     });
   }
-  function go(level) {
-    const restore = path[level]?.node;
-    const keyboard = layer.contains(document.activeElement) || document.activeElement?.matches(':focus-visible');
-    path.length = level;
-    model.dismiss(false);
-    layer.replaceChildren();
-    mirrorBody.replaceChildren();
-    const active = path.at(-1);
-    const current = active ? { rows: groups(active.node, root, parts), wrapper: active } : firstLevel(root, parts);
-    rows = current.rows;
-    for (const [index, a] of rows.entries()) {
+  function expand(key, node, sourceOnly = false, afterClose) {
+    const l = key ? levels.at(-1) : levels[0];
+    if (!l) return;
+    const a = l.nodes.find(a => a.node === node);
+    if (a) return preview(l, a, sourceOnly, afterClose);
+    // A breadcrumb refers to the composition itself. Anchor its branch to
+    // the outside of the whole composition instead of duplicating the frame.
+    if (!key && levels[1]?.anchor?.node === node && levels[1]?.type === 'source') return go(0);
+    const wrapper = l.wrapper?.node === node ? l.wrapper : { node, key, title: root.dataset.adgFrame };
+    wrapper.box = offset(l.rect, { x: -l.pos.x, y: -l.pos.y });
+    preview(l, wrapper, sourceOnly, afterClose);
+  }
+  function split(l, nodes) {
+    if (l.anchor?.key) l.wrapper = { node: l.anchor.node, key: l.anchor.key, title: l.anchor.title, ref: l.anchor.ref };
+    const source = nodes[0].node.ownerDocument.defaultView.frameElement;
+    const body = mirror(l.el, source);
+    const layer = add(l.el, 'div', 'split-layer');
+    const duplicates = new Map();
+    for (const a of nodes) if (a.key) duplicates.set(a.key, (duplicates.get(a.key) || 0) + 1);
+    for (const a of nodes) {
       const { node, title, key } = a;
-      const children = groups(node, root, parts);
-      const count = key ? model.count(key) : 0;
-      const source = () => expand(key || '', node, true);
-      const enter = children.length
-        ? () => {
-            path.push(a);
-            go(path.length);
-          }
-        : source;
-      const name = (children.length ? '进入 ' : '查看来源 ') + title;
-      const group = add(layer, 'div', 'split-item');
-      group.style.setProperty('--tone-angle', String(index * 137.5));
-      a.copy = replica(mirrorBody, a);
+      const root = node.closest('[data-adg-frame]');
+      const children = groups(node, root, parts),
+        count = key ? model.count(key) : 0;
+      a.ref = l.anchor?.item?.id ?? l.anchor?.ref;
+      const source = () => preview(l, a, true);
+      const enter = children.length ? () => select(l, a, 'parts', button, sub => split(sub, children)) : source;
+      const group = (a.group = add(layer, 'div', 'split-item'));
+      a.copy = replica(body, a);
       a.hit = add(group, 'div', 'split-hit');
-      a.hit.onclick = enter;
+      a.hit.onclick = count && (!children.length || duplicates.get(key) > 3) ? () => preview(l, a) : enter;
       a.hit.setAttribute('aria-hidden', 'true');
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = '<path/><circle r="3.5"/>';
-      a.wire = svg.firstElementChild;
-      a.point = svg.lastElementChild;
-      group.append(svg);
       a.tag = add(group, 'div', 'split-label');
-      const button = control(a.tag, name, enter);
+      const button = control(a.tag, (children.length ? '进入 ' : '查看来源 ') + title, enter);
       add(button, 'span').textContent = title;
       if (children.length) button.insertAdjacentHTML('beforeend', icon('chevron-right', 12));
       if (count) {
-        const more = control(a.tag, '浏览 ' + title + ' 的 ' + count + ' 种形态', () => expand(key, node));
+        const more = control(a.tag, '浏览 ' + title + ' 的 ' + count + ' 种形态', () => preview(l, a));
         more.innerHTML = icon('layout-grid', 12);
         more.append(String(count));
-      } else if (children.length && key) {
-        control(a.tag, '查看来源 ' + title, source).innerHTML = icon('file', 12);
+      } else if (children.length && key) control(a.tag, '查看来源 ' + title, source).innerHTML = icon('file', 12);
+    }
+    for (const a of nodes) a.desired = a.tag.offsetWidth + 1;
+    const small = l.depth && nodes.length <= 6 && nodes.every(a => a.h <= 90 && a.w <= 245);
+    const width = l.depth
+      ? Math.min(838, Math.max(710, host.clientWidth * 0.71))
+      : Math.max(390, host.clientWidth - 50);
+    const height = l.depth ? 600 : Math.max(440, host.clientHeight - 160);
+    const margin = Math.min(Math.max(...nodes.map(a => a.desired)), width * 0.19);
+    const k = small ? 1 : pack(nodes, width - 2 * margin - 42, height - 110);
+    if (!small) {
+      if ((width < 580 || (duplicates.size && Math.max(...duplicates.values()) > 3)) && nodes.length > 4) {
+        const span = Math.max(...nodes.map(a => Math.abs(a.y) * 2 + a.h * k));
+        for (const a of nodes) a.y *= clamp((height - 115) / span, 1, 3);
+      }
+      placeLabels(nodes, width, height, k);
+    }
+    const labeled = new Set();
+    const leftmost = Math.min(...nodes.map(a => a.x));
+    for (const a of nodes) {
+      a.scale = small ? clamp(52 / Math.max(a.h, 1), 1, 2.65) : k;
+      a.box = { x: a.x || 0, y: a.y || 0, w: a.w * a.scale + 14, h: a.h * a.scale + 14 };
+      if (small) a.label = { w: Math.min(238, a.desired), h: 31 };
+      if (duplicates.get(a.key) > 3) {
+        const region = a.key + Math.sign(a.x) + Math.sign(a.y);
+        if (labeled.has(region) && a.x !== leftmost) a.group.classList.add('minor');
+        labeled.add(region);
       }
     }
-    for (const a of rows) a.desired = a.tag.offsetWidth + 1;
-    layout(true);
-    if (keyboard) (rows.find(a => a.node === restore) ?? rows[0])?.tag.querySelector('button').focus();
-    onDepth(
-      path.map(a => a.title),
-      go,
-      {
-        key: current.wrapper?.key ?? '',
-        node: current.wrapper?.node ?? root,
-        count: current.wrapper?.key ? model.count(current.wrapper.key) : 0,
-      },
+    finish(l, nodes, small);
+    const bounds = union(
+      nodes.map(a => a.box),
+      2,
     );
+    const left = bounds.x - bounds.w / 2,
+      top = bounds.y - bounds.h / 2;
+    Object.assign(body.ownerDocument.defaultView.frameElement.style, {
+      left: px(left),
+      top: px(top),
+      width: px(bounds.w),
+      height: px(bounds.h),
+    });
+    for (const a of nodes) {
+      const x = a.box.x - (a.w * a.scale) / 2 - left,
+        y = a.box.y - (a.h * a.scale) / 2 - top;
+      a.copy.style.transform = 'translate(' + px(x) + ',' + px(y) + ') scale(' + a.scale + ')';
+      if (l.anchor && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const o = offset(l.anchor.box, l.from.pos);
+        const dx = o.x - a.box.x - l.pos.x,
+          dy = o.y - a.box.y - l.pos.y;
+        a.copy.animate(
+          [
+            { translate: px(dx) + ' ' + px(dy), opacity: 0 },
+            { translate: '0px 0px', opacity: 1 },
+          ],
+          {
+            duration: 490,
+            delay: Math.min(135, Math.hypot(dx, dy) * 0.15),
+            easing: 'cubic-bezier(.2,.76,.2,1)',
+            fill: 'backwards',
+          },
+        );
+      }
+    }
   }
-  go(0);
-  let size = host.clientWidth + 'x' + host.clientHeight;
+  const initial = firstLevel(root, parts);
+  if (!initial.rows.length) {
+    cam.destroy();
+    throw Error('没有可拆解的可见内容');
+  }
+  const base = begin(root.dataset.adgFrame);
+  base.wrapper = initial.wrapper;
+  split(base, initial.rows);
+  refresh();
+  present(false);
+  let lastSize = size();
   const resize = new ResizeObserver(() => {
-    const next = host.clientWidth + 'x' + host.clientHeight;
-    if (next === size) return;
-    size = next;
-    if (selected) model.resize();
-    else layout(false);
+    if (lastSize !== size()) {
+      lastSize = size();
+      present(false);
+    }
   });
   resize.observe(host);
   return {
     expand,
     back() {
-      if (model.back()) return true;
-      if (!path.length) return false;
-      go(path.length - 1);
+      if (levels.at(-1).preview?.back()) return true;
+      if (levels.length === 1) return false;
+      go(levels.length - 2);
       return true;
     },
     destroy() {
       resize.disconnect();
-      model.dismiss(false);
+      prune(-1);
       cam.destroy();
     },
   };

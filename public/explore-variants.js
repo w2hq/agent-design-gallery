@@ -74,7 +74,7 @@ function focusInstance(host, iframe, instance) {
   iframe.height = iframe.clientHeight + 2 * pad;
   const box = bounds(instance);
   const update = () => {
-    const scale = Math.min(1.45, host.clientWidth / (box.width + pad * 2), host.clientHeight / (box.height + pad * 2));
+    const scale = Math.min(2.6, host.clientWidth / (box.width + pad * 2), host.clientHeight / (box.height + pad * 2));
     iframe.style.setProperty(
       '--ev-transform',
       `scale(${scale}) translate(${-box.x - box.width / 2}px,${-box.y - box.height / 2}px)`,
@@ -156,42 +156,41 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
     return groups(key).examples.length;
   }
 
-  let active;
-  function show({ key, node, sourceOnly, cam, host, anchor, original: origin, title, close }) {
+  function show({
+    key,
+    node,
+    sourceOnly,
+    cam,
+    host,
+    branch,
+    close,
+    activate,
+    inspect,
+    place,
+    showAll,
+    magnify,
+    contextRef = ref,
+  }) {
     const { examples, uses } = groups(key);
     let tab = sourceOnly ? 'source' : examples.length ? 'examples' : uses.length ? 'uses' : 'source';
     let zoom = -1,
       cleanup = [],
       tiles = [],
-      overview,
-      observer;
-    const branch = element(cam.world, 'section', 'explore-variants');
-    branch.setAttribute('aria-label', title + ' · 组件预览');
-    Object.assign(branch.style, { left: anchor.x + 'px', top: anchor.y + 'px' });
+      observer,
+      active = true;
     const bar = element(host, 'div', 'ev-nav');
     const footer = element(host, 'div', 'ev-footer');
     const content = element(branch, 'div', 'ev-content');
-    const wires = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    wires.classList.add('ev-wires');
-    wires.setAttribute('aria-hidden', 'true');
-    branch.prepend(wires);
-
     function reset() {
       observer?.disconnect();
+      tiles[zoom]?.release?.();
+      zoom = -1;
       for (const dispose of cleanup) dispose();
       cleanup = [];
       tiles = [];
       content.replaceChildren();
-      wires.replaceChildren();
+      branch.querySelector('.split-outline')?.remove();
       footer.replaceChildren();
-    }
-    function dismiss(restore = true) {
-      reset();
-      branch.remove();
-      bar.remove();
-      footer.remove();
-      active = null;
-      close(restore);
     }
     function jump(id) {
       const link = element(footer, 'a', 'ev-legacy', '原始画布');
@@ -217,11 +216,24 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         }
         const sample = instances[item.i];
         if (!sample) return;
+        if (item.total > 1 && sample.dataset.adgIcon) {
+          tile.title = sample.dataset.adgIcon;
+          tile.name.textContent = tile.title;
+          const detail = tile.tag.lastElementChild;
+          detail.title = '放大查看 ' + tile.title;
+          detail.setAttribute('aria-label', detail.title);
+          tile.hit.setAttribute('aria-label', '放大查看 ' + tile.title + ' · ' + item.id);
+        }
         const stop = focusInstance(pane, iframe, sample);
         if (stop) cleanup.push(stop);
+        if (inspect(tile, sample)) {
+          tile.name.insertAdjacentHTML('beforeend', icon('chevron-right', 12));
+          tile.hit.setAttribute('aria-label', '展开 ' + tile.title);
+          tile.hit.title = '展开 ' + tile.title;
+        }
         if (
           !node ||
-          (item.id === ref && owned(node.ownerDocument, key)[item.i] === node) ||
+          (item.id === contextRef && owned(node.ownerDocument, key)[item.i] === node) ||
           node.tagName !== sample.tagName ||
           node.dataset.adgKeys !== sample.dataset.adgKeys ||
           node.getAttribute('data-slot') !== sample.getAttribute('data-slot')
@@ -248,7 +260,7 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         pane.style.visibility = '';
       };
       try {
-        current = await mount(context, ref);
+        current = await mount(context, contextRef);
         if (!context.isConnected || !previewSlot(current.iframe, node, tile.sample)) {
           current.dispose();
           context.remove();
@@ -273,8 +285,8 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         for (const value of values) element(info, 'code', '', value);
       }
       if (key) row('设计组件', [key]);
-      row('当前界面', [ref]);
-      const files = index.implementations?.[key || ref];
+      row('当前界面', [contextRef]);
+      const files = index.implementations?.[key || contextRef];
       if (files?.length) row('实现文件', files);
       if (examples.length) {
         element(info, 'h3', '', '形态示例');
@@ -284,130 +296,95 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
           focus(0);
         });
       }
-      tiles.push({ el: info });
-      jump(ref);
+      info.style.width = Math.min(445, host.clientWidth - 36) + 'px';
+      tiles.push({ group: info, box: { x: 0, y: 0, w: info.offsetWidth, h: info.offsetHeight } });
+      info.style.left = -info.offsetWidth / 2 + 'px';
+      info.style.top = -info.offsetHeight / 2 + 'px';
+      jump(contextRef);
     }
     function card(item, i) {
       const frame = all.get(item.id);
-      const label =
-        (frame.variant || getTitle(item.id) || frame.name) +
+      const title =
+        (frame.title || frame.variant || getTitle(item.id) || frame.name) +
         (item.total > 1 ? ' · ' + (item.i + 1) + '/' + item.total : '');
-      const el = element(content, 'button', 'ev-card');
-      el.type = 'button';
-      el.setAttribute('aria-label', '放大查看 ' + label + ' · ' + frame.source);
-      el.title = item.id;
-      const art = element(el, 'span', 'ev-art');
+      const group = element(content, 'div', 'split-item ev-item');
+      const hit = element(group, 'button', 'split-hit ev-card');
+      hit.type = 'button';
+      hit.setAttribute('aria-label', '放大查看 ' + title + ' · ' + item.id);
+      hit.title = item.id;
+      const art = element(hit, 'span', 'ev-art');
       art.setAttribute('aria-busy', 'true');
-      const caption = element(el, 'span', 'ev-title');
-      element(caption, 'span', 'ev-no', String(i + 1).padStart(2, '0'));
-      element(caption, 'strong', '', label);
-      caption.insertAdjacentHTML('beforeend', icon('maximize', 13));
-      if (tab === 'uses' || frame.variant) element(el, 'code', 'ev-path', frame.source);
-      const tile = { el, item, art, load: () => (tile.promise ??= preview(tile)) };
-      el.onclick = () => focus(zoom === i ? -1 : i);
+      const tag = element(group, 'div', 'split-label');
+      const name = control(tag, '', () => hit.click());
+      name.title = item.id;
+      const text = element(name, 'span', '', title);
+      const detail = control(
+        tag,
+        '放大查看 ' + title,
+        () => {
+          activate();
+          focus(zoom === i ? -1 : i);
+        },
+        'maximize',
+      );
+      detail.innerHTML = icon('maximize', 12);
+      const tile = { group, tag, name: text, title, hit, item, art, load: () => (tile.promise ??= preview(tile)) };
+      hit.onclick = async () => {
+        if (zoom === i) {
+          activate();
+          return focus(-1);
+        }
+
+        if (tab === 'examples') await tile.load();
+        if (!hit.isConnected) return;
+        if (tile.enter) tile.enter();
+        else {
+          activate();
+          focus(i);
+        }
+      };
       tiles.push(tile);
     }
     function position() {
-      const mobile = host.clientWidth < 620;
-      const source = tab === 'source';
-      const compact =
-        tab === 'examples' &&
-        bounds(node).height < 95 &&
-        !tiles.some(t => t.item.total === 1 && all.get(t.item.id)?.height > 300);
-      const width = source ? Math.min(445, host.clientWidth - 36) : mobile ? 190 : compact ? 266 : 278;
-      const height = source ? 0 : (compact ? 88 : mobile ? 130 : 158) + (tab === 'uses' ? 18 : 0);
-      const step = height + (compact ? 14 : 20);
-      const half = Math.ceil(tiles.length / 2);
-      const gap = mobile ? 54 : 86;
-      const ox = origin.offsetWidth / 2,
-        oy = origin.offsetHeight / 2;
-      let left = -ox,
-        right = ox,
-        top = -oy,
-        bottom = oy;
-      wires.replaceChildren();
-      for (const [i, tile] of tiles.entries()) {
-        const el = tile.el;
-        el.style.width = width + 'px';
-        if (!source) el.style.height = height + 'px';
-        const h = el.offsetHeight;
-        const sign = i < half ? -1 : 1;
-        const n = i < half ? half : tiles.length - half;
-        const j = i < half ? i : i - half;
-        let x, y, startX, startY, endX, endY, trunk;
-        const side = source ? 1 : sign;
-        if (mobile) {
-          // Keep a clear lane between columns for the branches to more distant rows.
-          const rank = Math.floor((side < 0 ? n - 1 - j : j) / 2);
-          const count = Math.min(2, n - rank * 2);
-          const first = side < 0 ? n - rank * 2 - count : rank * 2;
-          x = (j - first - (count - 1) / 2) * (width + 16);
-          y = side * (oy + gap + h / 2 + rank * step);
-          startX = 0;
-          startY = side * oy;
-          endX = x;
-          endY = y - (side * h) / 2;
-          if (rank) trunk = endY - (side * (step - h)) / 2;
-        } else {
-          // Even inner columns leave the horizontal centre line free.
-          const perColumn = compact ? 8 : half > 5 ? 4 : 5;
-          const col = Math.floor(j / perColumn);
-          const count = Math.min(perColumn, n - col * perColumn);
-          x = side * (ox + gap + width / 2 + col * (width + 28));
-          y = ((j % perColumn) - (count - 1) / 2) * step;
-          startX = side * ox;
-          startY = 0;
-          endX = x - (side * width) / 2;
-          endY = y;
-          if (col) trunk = endX - side * 14;
+      if (tab !== 'source') {
+        const size = bounds(node);
+        const compact = tab === 'examples' && size.height < 96 && size.width < 260;
+        for (const tile of tiles) {
+          const frame = all.get(tile.item.id);
+          const single = tile.item.total === 1;
+          const w = compact
+            ? Math.min(216, Math.max(54, ((single && frame.width) || size.width) + 18))
+            : tab === 'uses'
+              ? 250
+              : Math.min(264, Math.max(142, size.width * 0.75));
+          const h = compact
+            ? Math.min(112, Math.max(54, ((single && frame.height) || size.height) + 16))
+            : tab === 'uses'
+              ? 154
+              : Math.min(176, Math.max(128, size.height * 0.75));
+          tile.box = { x: 0, y: 0, w, h };
+          tile.label = { w: Math.min(226, Math.max(86, tile.tag.offsetWidth + 15)), h: 31 };
+          if (tile.item.total > 1) tile.label.w = Math.min(tile.label.w, 171);
         }
-        const wire = document.createElementNS(wires.namespaceURI, 'path');
-        const mid = mobile ? (startY + endY) / 2 : (startX + endX) / 2;
-        const curve = mobile ? [startX, mid, endX, mid] : [mid, startY, mid, endY];
-        const path = !trunk
-          ? 'C' + curve.join(' ') + ' ' + endX + ' ' + endY
-          : mobile
-            ? 'V' + trunk + ' H' + endX + ' V' + endY
-            : 'H' + trunk + ' V' + endY + ' H' + endX;
-        wire.setAttribute('d', 'M' + startX + ' ' + startY + path);
-        wires.append(wire);
-        tile.wire = wire;
-        // Keep the adjacent samples in view when comparing compact controls.
-        tile.box = { x: anchor.x + x, y: anchor.y + y, w: width, h: compact && !mobile ? h + 2 * step : h };
-        el.style.left = x - width / 2 + 'px';
-        el.style.top = y - h / 2 + 'px';
-        el.style.setProperty('--from-x', -x + 'px');
-        el.style.setProperty('--from-y', -y + 'px');
-        el.style.setProperty('--delay', Math.min(140, j * 23) + 'ms');
-        left = Math.min(left, x - width / 2);
-        right = Math.max(right, x + width / 2);
-        top = Math.min(top, y - h / 2);
-        bottom = Math.max(bottom, y + h / 2);
       }
-      overview = {
-        x: anchor.x + (left + right) / 2,
-        y: anchor.y + (top + bottom) / 2,
-        w: right - left + 16,
-        h: bottom - top + 16,
-      };
-      present();
+      place(tiles);
     }
     function present() {
-      const detail = zoom >= 0;
-      cam.fit(detail ? tiles[zoom].box : overview, true, detail ? 3.15 : 1.16);
+      if (zoom >= 0) magnify(tiles[zoom]);
+      else showAll();
     }
     function focus(i) {
       if (i >= tiles.length || i < -1) return;
       const before = tiles[zoom];
       before?.release?.();
-      before?.el.removeAttribute('aria-current');
-      before?.wire.classList.remove('active');
+      before?.hit.removeAttribute('aria-current');
+
       footer.replaceChildren();
       zoom = i;
       const current = tiles[i];
       if (current) {
-        current.el.setAttribute('aria-current', 'true');
-        current.wire.classList.add('active');
+        current.hit.setAttribute('aria-current', 'true');
+
         const overview = control(footer, '返回总览', () => focus(-1));
         overview.insertAdjacentHTML('afterbegin', icon('arrow-left', 14));
         const unit = tab === 'examples' ? '形态' : '位置';
@@ -417,12 +394,10 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         jump(current.item.id);
         void offerSwap(current);
         overview.focus({ preventScroll: true });
-      } else before?.el.focus({ preventScroll: true });
+      } else before?.hit.focus({ preventScroll: true });
       present();
     }
     function render() {
-      tiles[zoom]?.release?.();
-      zoom = -1;
       reset();
       bar.replaceChildren();
       for (const [id, label, n] of [
@@ -440,9 +415,9 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         });
         if (n) element(button, 'span', '', n);
         button.setAttribute('aria-pressed', String(tab === id));
-        if (tab === id) button.focus({ preventScroll: true });
+        if (tab === id && document.activeElement?.matches(':focus-visible')) button.focus({ preventScroll: true });
       }
-      control(bar, '收起预览', () => active.dismiss(true), 'x');
+      control(bar, '收起预览', close, 'x');
       if (tab === 'source') sources();
       else (tab === 'examples' ? examples : uses).forEach(card);
       position();
@@ -451,7 +426,7 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         entries => {
           for (const { target, isIntersecting } of entries)
             if (isIntersecting) {
-              const tile = tiles.find(t => t.el === target);
+              const tile = tiles.find(t => t.hit === target);
               if (tile) {
                 void tile.load();
                 observer.unobserve(target);
@@ -460,38 +435,37 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         },
         { root: cam.viewport, rootMargin: '180px' },
       );
-      for (const t of tiles) observer.observe(t.el);
+      for (const t of tiles) observer.observe(t.hit);
     }
     function arrows(event) {
-      if (zoom < 0 || !['ArrowLeft', 'ArrowRight'].includes(event.key) || event.target.closest('input')) return;
+      if (!active || zoom < 0 || !['ArrowLeft', 'ArrowRight'].includes(event.key) || event.target.closest('input'))
+        return;
       event.preventDefault();
       const i = zoom + (event.key === 'ArrowLeft' ? -1 : 1);
       if (i >= 0 && i < tiles.length) focus(i);
     }
     window.addEventListener('keydown', arrows, true);
-    active = {
-      position,
-      dismiss(restore) {
+    render();
+    return {
+      present,
+      detail: () => zoom >= 0,
+      activate(on) {
+        active = on;
+        bar.hidden = footer.hidden = !on;
+      },
+      destroy() {
+        active = false;
         window.removeEventListener('keydown', arrows, true);
-        tiles[zoom]?.release?.();
-        dismiss(restore);
+        reset();
+        bar.remove();
+        footer.remove();
       },
       back() {
-        if (zoom >= 0) focus(-1);
-        else active.dismiss(true);
+        if (zoom < 0) return false;
+        focus(-1);
+        return true;
       },
     };
-    render();
   }
-  return {
-    count,
-    show,
-    resize: () => active?.position(),
-    dismiss: (restore = true) => active?.dismiss(restore),
-    back() {
-      if (!active) return false;
-      active.back();
-      return true;
-    },
-  };
+  return { count, show };
 }

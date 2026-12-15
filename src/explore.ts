@@ -251,6 +251,7 @@ export async function exploreIndex(
         kind: frame.kind,
         fixture: frame.fixture,
         group: frame.group,
+        title: frame.title,
         variant: frame.variant,
         owners: [...counts.keys()],
         instances: repeated.length ? Object.fromEntries(repeated) : undefined,

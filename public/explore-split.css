@@ -5,8 +5,7 @@
 }
 .split-board.dragging,.split-board.dragging * {cursor:grabbing!important}
 .split-world,.split-scene {position:absolute;left:0;top:0;transform-origin:0 0;}
-.split-scene {transition:opacity .2s}
-.split-scene.folded {opacity:0;pointer-events:none}
+
 .split-camera,.ev-nav,.ev-footer {
   position:absolute;z-index:4;display:flex;align-items:center;gap:3px;padding:4px;
   background:var(--surface);border:1px solid var(--line);border-radius:13px;
@@ -38,7 +37,7 @@
   pointer-events: none;
   z-index: 1;
 }
-.split-item {
+.split-scene {
   --tone:var(--iris);
   @supports (color:oklch(from red l c h)) {
     --tone: oklch(from var(--iris) l min(c,.16) calc(h + var(--tone-angle)));
@@ -135,3 +134,24 @@
   .split-label, .split-item>svg { animation: split-reveal .3s .11s backwards; }
 }
 @keyframes split-reveal {from {opacity:0}}
+.split-outline{position:absolute;overflow:visible;left:0;top:0;width:1px;height:1px;pointer-events:none;color:var(--tone)}
+.split-outline path:first-child{fill:currentColor;fill-opacity:.043;stroke:currentColor;stroke-opacity:.26;stroke-dasharray:4 5;stroke-width:1.3}
+.split-outline path+path{fill:none;stroke:currentColor;stroke-opacity:.75;stroke-width:1.7}
+.split-outline circle{fill:currentColor;stroke:var(--surface);stroke-width:1.4}
+.split-scene{isolation:isolate}
+.split-scene :is(.split-layer,.ev-content){position:absolute;inset:0}
+.split-item{position:absolute;left:0;top:0}
+.split-item > svg{width:1px;height:1px;overflow:visible}
+.split-item.chosen .split-hit{box-shadow:0 0 0 2px var(--tone),0 0 0 7px var(--tint),var(--shadow-float)}
+.split-item.chosen .split-label{color:white;background:var(--tone);border-color:var(--tone)}
+.split-item.chosen .split-label button:first-child:before{background:white}
+.split-item.chosen .split-label button+button,.split-item.chosen .split-label button:hover{background:#ffffff26;color:white}
+.split-item.minor:not(:is(:hover,:focus-within,.chosen)) > :is(.split-label,svg){opacity:0;pointer-events:none}
+.split-item.minor > .split-label {transition:opacity .14s,pointer-events .14s allow-discrete}
+.split-item.minor:not(:is(:hover,:focus-within,.chosen))>.split-label{transition-delay:.32s;pointer-events:none}
+.split-item.minor:is(:hover,:focus-within) > .split-label{visibility:visible;transition-delay:0s}
+.split-item.minor:has(:focus-visible) > .split-label{visibility:visible}
+.split-item:is(:hover,:focus-within) .split-label{z-index:5}
+.upstream .split-item:not(:is(:hover,:focus-within,.chosen,.minor)) .split-label{opacity:.78}
+.split-camera button:last-child{font-size:12px}
+@media(prefers-reduced-motion:no-preference){.split-outline{animation:split-reveal .44s .1s backwards}}

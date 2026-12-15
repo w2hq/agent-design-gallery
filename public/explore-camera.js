@@ -29,7 +29,7 @@ export function camera(host) {
   button('缩小画布', 'minus', () => zoom(1 / 1.2));
   const readout = button('恢复 100%', '', () => zoom(1 / view.k));
   button('放大画布', 'plus', () => zoom(1.2));
-  button('适应画布 (0)', 'scan', () => move(home, true));
+  button('全览 (0)', 'scan', () => move(home, true)).insertAdjacentText('beforeend', '全览');
 
   function paint({ x, y, k }) {
     view = { x, y, k };
@@ -57,14 +57,17 @@ export function camera(host) {
     }
     animation = requestAnimationFrame(step);
   }
-  function fit(box, animate = true, limit = 1) {
+  function fitted(box, limit) {
     const k = Math.min(
       limit,
       (viewport.clientWidth - 32) / Math.max(1, box.w),
       Math.max(90, viewport.clientHeight - 142) / Math.max(1, box.h),
     );
-    home = { x: box.x, y: box.y, k: Math.max(0.05, k) };
-    move(home, animate);
+    return { x: box.x, y: box.y, k: Math.max(0.05, k) };
+  }
+  function fit(box, animate = true, limit = 1, all = box) {
+    home = fitted(all, 1.15);
+    move(fitted(box, limit), animate);
   }
   function zoom(factor, at = center(), dx = 0, dy = 0) {
     const k = Math.max(Math.min(0.12, home.k), Math.min(6, view.k * factor)),
@@ -163,6 +166,7 @@ export function camera(host) {
     world,
     tools,
     fit,
+    fitted,
     save: () => ({ view, home }),
     restore(state) {
       home = state.home;
