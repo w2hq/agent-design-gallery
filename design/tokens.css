@@ -13,10 +13,15 @@
   --motion-fast: 120ms;
   --motion-glide: 260ms;
   --motion-switcher: 160ms;
+  --motion-slow: 380ms;
+  --motion-long: 490ms;
   --motion-spinner: 900ms;
+  --motion-loop: 1s;
   --ease-standard: ease;
   --ease-glide: cubic-bezier(.2,.78,.18,1);
   --ease-switcher: ease-out;
+  --ease-quart-out: linear(0,.3439,.5904,.7599,.8704,.9375,.9744,.9919,.9984,.9999,1);
+  --ease-expand: cubic-bezier(.2,.76,.2,1);
   --ease-spinner: linear;
 
   /* Shape */

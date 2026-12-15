@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "roles": {"easing-loop": "--ease-spinner"},
+  "roles": {"duration-fast": "--motion-fast", "easing-exit": "--ease-standard", "easing-loop": "--ease-spinner"},
   "ignore": [
     {"file": "public/motion-paint.js", "match": "web:requestAnimationFrame", "within": "playTimeline", "reason": "Advances the prototype player clock. The played edge owns the motion."},
     {"file": "public/motion-specimens.js", "match": "web:animate", "within": "animateStage", "reason": "Runs the currently selected pattern specimen from its catalog parameters."},
@@ -45,6 +45,7 @@
       "reduced": "instant",
       "consumers": [
         {"file": "public/access.css", "match": "css:.access-submit"},
+        {"file": "public/explore-split.css", "match": "css:.split-item .split-hit"},
         {"file": "public/hub.css", "match": "css:.project-row,.instance-row,#hub button,.review-link"},
         {"file": "public/style.css", "match": "css::is(#app-bar,.zoom) button"},
         {"file": "src/toolkit/task-styles.ts", "match": "css:.bar button,.tools button,nav button,.pill,#entries a,.enlarge", "within": "taskStyles"}
@@ -59,6 +60,7 @@
       "interrupt": "retarget",
       "reduced": "instant",
       "consumers": [
+        {"file": "public/explore.css", "match": "css:.ex-thumb"},
         {"file": "public/hub.css", "match": "css:.hub-chevron,.project-folder::after,.project-folder>span,.hub-external,.theme-preview,.review-cover img"},
         {"file": "src/toolkit/task-styles.ts", "match": "css:.bar .glyph,.primary .glyph,.split-handle .glyph,#entries .thumb,.open-image .glyph,#player .glyph,#reset .glyph", "within": "taskStyles"},
         {"file": "src/toolkit/task-styles.ts", "match": "css:.mini,.appearances .glyph,.options button span,.options button span:before", "within": "taskStyles"}
@@ -130,6 +132,75 @@
       "reduced": "instant",
       "consumers": [
         {"file": "src/toolkit/task-styles.ts", "match": "css:.moving-rail #rail,.moving-rail .brand", "within": "taskStyles"}
+      ]
+    },
+    "explore-camera": {
+      "kind": "continuous",
+      "action": "follow",
+      "effect": "follow",
+      "properties": ["transform", "background-position", "background-size"],
+      "parameters": {"duration": "--motion-slow", "easing": "--ease-quart-out"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/explore-camera.js", "match": "web:requestAnimationFrame", "within": "move"},
+        {"file": "public/explore-camera.js", "match": "web:requestAnimationFrame", "within": "step"}
+      ]
+    },
+    "explore-expand": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "slide",
+      "properties": ["transform", "translate", "opacity"],
+      "parameters": {"duration": "--motion-long", "easing": "--ease-expand"},
+      "interrupt": "cancel",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/explore-space.js", "match": "web:animate", "within": "place"},
+        {"file": "public/explore-split.js", "match": "web:animate", "within": "split"}
+      ]
+    },
+    "explore-reveal": {
+      "extends": "fade",
+      "parameters": {"duration": "--motion-glide", "easing": "--ease-standard"},
+      "consumers": [
+        {"file": "public/explore.css", "match": "css:.ex-thumb iframe"},
+        {"file": "public/explore-split.css", "match": "keyframes:split-reveal"},
+        {"file": "public/explore-split.css", "match": "css:.split-label,.split-item>svg"}
+      ]
+    },
+    "explore-outline": {
+      "extends": "fade",
+      "parameters": {"duration": "--motion-long", "easing": "--ease-standard"},
+      "consumers": [
+        {"file": "public/explore-split.css", "match": "css:.split-outline"}
+      ]
+    },
+    "explore-label": {
+      "kind": "transition",
+      "action": "enter",
+      "effect": "fade",
+      "properties": ["opacity", "pointer-events"],
+      "parameters": {"duration": "--motion-fast", "easing": "--ease-standard"},
+      "interrupt": "retarget",
+      "reduced": "instant",
+      "consumers": [
+        {"file": "public/explore-split.css", "match": "css:.split-item.minor>.split-label"},
+        {"file": "public/explore-split.css", "match": "css:.split-item.minor:not(:is(:hover,:focus-within,.chosen))>.split-label"}
+      ]
+    },
+    "explore-loading": {
+      "kind": "ambient",
+      "action": "loop",
+      "effect": "spin",
+      "properties": ["transform"],
+      "parameters": {"duration": "--motion-loop", "easing": "--ease-spinner"},
+      "interrupt": "cancel",
+      "reduced": "static",
+      "consumers": [
+        {"file": "public/explore.css", "match": "keyframes:ex-spin"},
+        {"file": "public/explore.css", "match": "css:.ex-loading:before"},
+        {"file": "public/explore-variants.css", "match": "css:.ev-art[aria-busy=true]:before"}
       ]
     },
     "busy-spinner": {
