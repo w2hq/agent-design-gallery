@@ -155,13 +155,13 @@ export const artwork = __mod.artwork;
 `,
     };
   }
-  if (name === 'adg:design-jsx/jsx-runtime' || name === 'adg:design-jsx/jsx-dev-runtime') {
+  if (name === 'adg:design-jsx/jsx-runtime' || name === 'adg:design-jsx/jsx-dev-runtime' || name === 'adg:view-jsx') {
     return {
       loader: 'js',
       contents: `import * as __R from ${reactUrl};
 import * as __J from ${jsxUrl};
 import { createDesignJsxRuntime } from ${helper};
-const __rt = createDesignJsxRuntime(__R, __J);
+const __rt = createDesignJsxRuntime(__R, __J, ${name === 'adg:view-jsx'});
 export const Fragment = __rt.Fragment;
 export const jsx = __rt.jsx;
 export const jsxs = __rt.jsxs;
@@ -310,6 +310,12 @@ export function Icon(props: IconProps): any;
       await read(packageJson, 'utf8');
     }
 
+    const viewRoots = config.kit.owners.map(dir => path.resolve(physicalRoot, dir));
+    const isView = (file: string) =>
+      file.endsWith('.tsx') &&
+      viewRoots.some(dir => isWithinDirectory(file, dir)) &&
+      !isWithinDirectory(file, base) &&
+      !isKitUiFile(file, config.kit, physicalRoot);
     const resolveReact = (args: OnResolveArgs): OnResolveResult | null => {
       if (args.namespace === 'adg-kit') {
         if (REACT_PACKAGE_SPECIFIERS.has(args.path) && urls[args.path as keyof ReactUrls]) {
@@ -336,6 +342,8 @@ export function Icon(props: IconProps): any;
         if (args.path === 'react') return { path: 'adg:kit-react', namespace: 'adg-kit' };
         return { path: url, external: true };
       }
+      if ((args.path === 'react/jsx-dev-runtime' || args.path === 'react/jsx-runtime') && isView(args.importer))
+        return { path: 'adg:view-jsx', namespace: 'adg-kit' };
       if (args.path === 'react/jsx-dev-runtime') return { path: 'adg:plain-jsx/jsx-dev-runtime', namespace: 'adg-kit' };
       return { path: url, external: true };
     };
@@ -524,7 +532,10 @@ export function Icon(props: IconProps): any;
               return registeredSource(args.path, sourcePath, original);
             }
           }
-          return { contents: await read(args.path, 'utf8'), loader: 'tsx' };
+          const original = await read(args.path, 'utf8');
+          if (isView(args.path))
+            return registeredSource(args.path, path.relative(base, args.path).split(path.sep).join('/'), original);
+          return { contents: original, loader: 'tsx' };
         });
 
         api.onLoad({ filter: /\.(?:[cm]?js|jsx|mts|cts|ts|json)$/ }, async args => {

@@ -104,6 +104,12 @@ export function normalizeKitConfig(raw: unknown, root: string) {
     ...new Set(normalizeStringList(raw.ui, 'kit.ui').map(item => normalizeRelativePath(item, 'kit.ui', root))),
   ].sort(lexical);
 
+  const owners = [
+    ...new Set(
+      normalizeStringList(raw.owners, 'kit.owners').map(item => normalizeRelativePath(item, 'kit.owners', root)),
+    ),
+  ].sort(lexical);
+
   const packageSet = new Set<string>();
   if (raw.packages !== undefined) {
     if (!Array.isArray(raw.packages)) {
@@ -152,6 +158,7 @@ export function normalizeKitConfig(raw: unknown, root: string) {
     paths,
     roots,
     ui,
+    owners,
     packages,
     tokens: tokens as 'tailwind-kit' | 'strict',
     css,

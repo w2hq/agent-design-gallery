@@ -75,7 +75,8 @@ export async function readExplore(directory: string): Promise<Explore | null> {
     if (data.parts !== undefined && !object(data.parts)) throw Error('Expected a parts object.');
     for (const [id, part] of Object.entries(data.parts ?? {})) {
       if (
-        !reference(id) ||
+        // Kit part keys are identifiers relative to design/, checked against actual rendered owners.
+        !reference(id.replace(/^(?:\.\.\/)+/, '')) ||
         !object(part) ||
         (part.title !== undefined && !text(part.title)) ||
         (part.transparent !== undefined && typeof part.transparent !== 'boolean') ||

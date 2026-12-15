@@ -113,13 +113,13 @@ adg open . --asset=scenes/home.populated.scene
 
 ### Component-library kits
 
-Relative CSS `@import` paths in kit stylesheets resolve from the importing file and stay within the project root.
+React kits use `roots`, `ui`, `packages`, `css` and `tokens: 'tailwind-kit'` to reuse stateless views and primitives. CSS imports resolve relative to the importer within the project.
 
-Set `kit` in `adg.config.mjs` (`engine: 'react'`, `roots`, `ui`, `packages`, `css`, `tokens: 'tailwind-kit'`) so design TSX imports real shared primitives and stateless Level 2 views directly while `adg check` enforces token parity and import boundaries.
+ADG 0.21.1+ exposes named function components in allowed TSX views with `kit.owners: ['src/views']`. This excludes `kit.ui`. Use export names in `subjects` and design-relative keys such as `../src/views/List.tsx#ResultList` in `parts`.
 
 ### Capture exemptions
 
-Mark frames that intentionally opt out of static pixel-capture assertions (for example native desktop-only frames or dynamic host shells) with explicit capture-exemption metadata on `<Frame>` so `adg check` and `adg compare` record the exemption explicitly rather than failing or silently skipping.
+For native-only or dynamic hosts, set capture exemptions on `<Frame>` for both `adg check` and `adg compare`.
 
 ## Styling
 

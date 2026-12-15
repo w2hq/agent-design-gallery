@@ -137,7 +137,7 @@ function validateKey(key: unknown) {
   }
 }
 
-export function createDesignJsxRuntime(React: ReactModule, realJsxRuntime: JsxRuntime) {
+export function createDesignJsxRuntime(React: ReactModule, realJsxRuntime: JsxRuntime, view = false) {
   const ownedWrappers = new WeakMap<object, (props: Props) => object>();
   const realJsx = (realJsxRuntime.jsx ?? realJsxRuntime.default?.jsx)!;
   const realJsxs = realJsxRuntime.jsxs ?? realJsxRuntime.default?.jsxs ?? realJsx;
@@ -166,6 +166,10 @@ export function createDesignJsxRuntime(React: ReactModule, realJsxRuntime: JsxRu
   ) {
     const source = rest.length >= 2 ? rest[1] : undefined;
     try {
+      if (view) {
+        const owner = typeof type === 'function' && componentOwner(type);
+        return create(owner ? getOwnedWrapper(type as object, owner) : type, props, key, ...rest);
+      }
       validateKey(key);
       if (typeof type === 'string') {
         assertStaticElement(type, props as Props | undefined);
@@ -294,8 +298,8 @@ function flattenFrameResults(value: unknown, Fragment: unknown, out: unknown[] =
   return out;
 }
 
-function separateStyleResources(html: string) {
-  if (!html.includes('precedence=')) return { html };
+function separateHeadResources(html: string) {
+  if (!html.includes('precedence=') && !html.includes('rel="preload"')) return { html };
   const ranges = parseFragment(html, { sourceCodeLocationInfo: true })
     .childNodes.filter((node): node is DefaultTreeAdapterTypes.Element => {
       if (
@@ -305,6 +309,9 @@ function separateStyleResources(html: string) {
         return false;
       const element = node as DefaultTreeAdapterTypes.Element;
       const attrs = new Map(element.attrs.map(({ name, value }) => [name, value]));
+      // React 19 hoists image hints ahead of the rendered component.
+      if (element.tagName === 'link' && attrs.get('rel') === 'preload' && attrs.get('as') === 'image')
+        return !!(attrs.get('href') || attrs.get('imagesrcset'));
       const precedence = attrs.get('data-precedence') ?? attrs.get('precedence');
       return (
         !!precedence &&
@@ -366,7 +373,7 @@ export function renderReactFrames(
       }
       return frameCases(((item as FrameElement).props ?? {}) as FrameProps).map(({ children, ...frameProps }) => {
         const rawHtml = renderToStaticMarkup(children ?? null);
-        const frame = { frame: true, ...frameProps, ...separateStyleResources(unwrapAdgMarkers(rawHtml)) };
+        const frame = { frame: true, ...frameProps, ...separateHeadResources(unwrapAdgMarkers(rawHtml)) };
         transferFrameOrigin(item, frame);
         return frame;
       });
