@@ -32,3 +32,4 @@
 .ev-item .split-label{font:550 13px/1 var(--font-ui)}
 .ev-item .ev-action span{display:flex;align-items:center;gap:4px}
 .ev-item .ev-action span svg{flex:none}
+.ev-bucket {background:var(--wash);border:0;border-radius:8px;font:550 13px var(--font-ui);color:var(--ink);padding:7px 8px;max-width:220px;cursor:pointer}

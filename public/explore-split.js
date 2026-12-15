@@ -355,11 +355,30 @@ function annotate(item) {
   group.append(svg);
 }
 
-export function splitView({ host, frame, parts = {}, model, onDepth }) {
+export function splitView({ host, frame, parts = {}, model, onDepth, onTrail, route, saved }) {
   const root = frame.contentDocument.querySelector('[data-adg-frame]');
   const cam = camera(host),
     levels = [];
   const size = () => host.clientWidth + 'x' + host.clientHeight;
+  let restoring = true,
+    located;
+  // Name parts within their parent, and samples by frame + occurrence, so a
+  // change in the order of unrelated siblings doesn't invalidate shared links.
+  function step(a) {
+    if (a.item) return '@' + a.item.id + '~' + (a.item.i ?? 0);
+    return a.step ?? (a.node === root ? '$' : '^');
+  }
+  function publish() {
+    if (restoring) return;
+    const path = levels.slice(1).map(l => {
+      const tab = l.preview?.tab();
+      const page = tab === 'uses' ? l.nodes[0]?.item?.id : null;
+      return step(l.anchor) + (tab ? ':' + tab : '') + (page ? ':' + page : '');
+    });
+    const detail = levels.at(-1).preview?.selected();
+    if (detail) path.push(step(detail) + ':detail');
+    onTrail(path, located && route.locate);
+  }
   function begin(name, anchor, from) {
     const el = add(cam.world, 'section', 'split-scene');
     el.style.setProperty('--tone-angle', String([0, -28, -93, 122][levels.length % 4]));
@@ -416,7 +435,7 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
         box = union([context, active], 8);
       }
     }
-    cam.fit(box, animate, last.depth ? 1.18 : 1, all);
+    cam.fit(box, animate && !restoring, last.depth ? 1.18 : 1, all);
   }
   function refresh() {
     const last = levels.at(-1);
@@ -430,8 +449,11 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
       go,
       { node: wrapper?.node, key: wrapper?.key, count: wrapper?.key ? model.count(wrapper.key) : 0 },
     );
+    publish();
   }
   function prune(depth) {
+    located?.group.classList.remove('chosen');
+    located = null;
     for (const l of levels.splice(depth + 1).reverse()) {
       l.preview?.destroy();
       l.el.remove();
@@ -447,7 +469,6 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
     if (removed.focus?.isConnected) removed.focus.focus({ preventScroll: true });
     if (removed.size !== size()) present();
     else cam.restore(removed.prior);
-    removed.afterClose?.();
   }
   function select(l, a, type, trigger, build) {
     const next = levels[l.depth + 1];
@@ -470,15 +491,17 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
     for (const item of nodes) if (item.label) annotate(item);
     place(l, levels.slice(0, l.depth), cam);
   }
-  function preview(l, a, sourceOnly = false, afterClose) {
+  function preview(l, a, sourceOnly = false, initialTab, initialUse) {
     const trigger = a.tag?.lastElementChild;
     select(l, a, sourceOnly ? 'source' : 'examples', trigger, child => {
       if (l.name === a.title) child.name = sourceOnly ? '来源' : '形态';
-      child.afterClose = afterClose;
       child.preview = model.show({
         key: a.key || '',
         node: a.node,
         sourceOnly,
+        initialTab,
+        initialUse,
+        changed: () => child.preview && publish(),
         cam,
         host,
         branch: child.el,
@@ -505,17 +528,17 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
       });
     });
   }
-  function expand(key, node, sourceOnly = false, afterClose) {
+  function expand(key, node, sourceOnly = false, initialTab, initialUse) {
     const l = key ? levels.at(-1) : levels[0];
     if (!l) return;
     const a = l.nodes.find(a => a.node === node);
-    if (a) return preview(l, a, sourceOnly, afterClose);
+    if (a) return preview(l, a, sourceOnly, initialTab, initialUse);
     // A breadcrumb refers to the composition itself. Anchor its branch to
     // the outside of the whole composition instead of duplicating the frame.
     if (!key && levels[1]?.anchor?.node === node && levels[1]?.type === 'source') return go(0);
     const wrapper = l.wrapper?.node === node ? l.wrapper : { node, key, title: root.dataset.adgFrame };
     wrapper.box = offset(l.rect, { x: -l.pos.x, y: -l.pos.y });
-    preview(l, wrapper, sourceOnly, afterClose);
+    preview(l, wrapper, sourceOnly, initialTab, initialUse);
   }
   function split(l, nodes) {
     if (l.anchor?.key) l.wrapper = { node: l.anchor.node, key: l.anchor.key, title: l.anchor.title, ref: l.anchor.ref };
@@ -523,15 +546,21 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
     const body = mirror(l.el, source);
     const layer = add(l.el, 'div', 'split-layer');
     const duplicates = new Map();
+    const occurrences = new Map();
     for (const a of nodes) if (a.key) duplicates.set(a.key, (duplicates.get(a.key) || 0) + 1);
     for (const a of nodes) {
       const { node, title, key } = a;
+      const name = key?.split('#').at(-1) || encodeURIComponent(title);
+      const occurrence = (occurrences.get(name) ?? 0) + 1;
+      occurrences.set(name, occurrence);
+      a.step = occurrence === 1 ? name : name + '~' + occurrence;
       const root = node.closest('[data-adg-frame]');
       const children = groups(node, root, parts),
         count = key ? model.count(key) : 0;
       a.ref = l.anchor?.item?.id ?? l.anchor?.ref;
       const source = () => preview(l, a, true);
-      const enter = children.length ? () => select(l, a, 'parts', button, sub => split(sub, children)) : source;
+      if (children.length) a.enter = () => select(l, a, 'parts', button, sub => split(sub, children));
+      const enter = a.enter ?? source;
       const group = (a.group = add(layer, 'div', 'split-item'));
       a.copy = replica(body, a);
       a.hit = add(group, 'div', 'split-hit');
@@ -610,6 +639,76 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
       }
     }
   }
+  function locate(target) {
+    for (;;) {
+      const l = levels.at(-1);
+      const part = l.nodes.find(a => a.node?.contains(target));
+      if (!part) break;
+      if (part.node === target) {
+        located = part;
+        part.group.classList.add('chosen');
+        const focus = cam.fitted(l.rect, 1.45).k >= 1 ? l.rect : offset(union([part.box, part.label], 90), l.pos);
+        cam.fit(focus, false, 1.45, whole());
+        break;
+      }
+      if (!part.enter) break;
+      part.enter();
+    }
+  }
+  async function restore(target) {
+    if (target) locate(target);
+    else {
+      for (const entry of route.path.slice(0, 32)) {
+        const l = levels.at(-1);
+        const [id, tab, page] = entry.split(':');
+        if (id === '$' && !l.depth && tab === 'source') {
+          expand('', root, true);
+        } else if (id === '^' && l.wrapper && tab) {
+          expand(l.wrapper.key, l.wrapper.node, tab === 'source', tab, page);
+        } else {
+          const part = l.nodes.find(a => step(a) === id);
+          if (!part) break;
+          if (tab === 'detail' && part.item) {
+            l.preview.focus(l.nodes.indexOf(part));
+            break;
+          }
+          if (tab) {
+            if (!part.node || !['examples', 'uses', 'source'].includes(tab)) break;
+            preview(l, part, tab === 'source', tab, page);
+          } else {
+            if (part.item) {
+              await part.load();
+              if (levels.at(-1) !== l || !part.hit.isConnected) break;
+            }
+            if (!part.enter) break;
+            part.enter();
+          }
+        }
+        // The first item can resize the entire sheet once its sample is measured.
+        // Let that settle before restoring a camera or opening a nested detail.
+        const current = levels.at(-1);
+        if (current.preview && (saved || current.depth < route.path.length)) {
+          const first = current.nodes[0];
+          if (first?.item?.total > 1 && first.item.total === current.nodes.length) {
+            await first.load();
+            if (levels.at(-1) !== current || !first.hit.isConnected) break;
+          }
+        }
+      }
+    }
+    if (!levels.length) return;
+    restoring = false;
+    if (saved?.size === size()) cam.restore(saved.camera, false);
+    publish();
+  }
+  const target =
+    !!route.locate &&
+    [...root.querySelectorAll('[data-adg-owners]')].find(
+      node =>
+        owner(node, parts) === route.locate &&
+        node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+    );
+  if (target) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const initial = firstLevel(root, parts);
   if (!initial.rows.length) {
     cam.destroy();
@@ -620,6 +719,7 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
   split(base, initial.rows);
   refresh();
   present(false);
+  void restore(target);
   let lastSize = size();
   const resize = new ResizeObserver(() => {
     if (lastSize !== size()) {
@@ -630,6 +730,7 @@ export function splitView({ host, frame, parts = {}, model, onDepth }) {
   resize.observe(host);
   return {
     expand,
+    save: () => ({ size: size(), camera: cam.save() }),
     back() {
       if (levels.at(-1).preview?.back()) return true;
       if (levels.length === 1) return false;

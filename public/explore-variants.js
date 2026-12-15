@@ -123,7 +123,7 @@ function previewSlot(iframe, node, sample) {
   return true;
 }
 
-export function createVariants({ index, parts = {}, getTitle, ref, mount, openFrame, original }) {
+export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mount, openFrame, original }) {
   const all = new Map();
   const references = new Map();
   for (const frame of index.frames) {
@@ -160,6 +160,9 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
     key,
     node,
     sourceOnly,
+    initialTab,
+    initialUse,
+    changed,
     cam,
     host,
     branch,
@@ -173,6 +176,70 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
   }) {
     const { examples, uses } = groups(key);
     let tab = sourceOnly ? 'source' : examples.length ? 'examples' : uses.length ? 'uses' : 'source';
+    if (initialTab === 'uses' && uses.length) tab = initialTab;
+    // Only materialize a small neighborhood, even for ubiquitous controls.
+    const pageSize = 8;
+    const buckets = new Map();
+    if (uses.length > pageSize) {
+      for (const item of uses) {
+        const entry = getEntry(item.id);
+        const name =
+          entry?.title ??
+          (item.id.startsWith('surfaces/') ? '其他界面' : item.id.startsWith('modules/') ? '模块' : '组件');
+        if (!buckets.has(name)) buckets.set(name, []);
+        const items = buckets.get(name);
+        if (entry?.cover === item.id) items.unshift(item);
+        else items.push(item);
+      }
+    }
+    let bucket = getEntry(initialUse ?? ref)?.title;
+    if (initialUse) bucket = [...buckets].find(([, items]) => items.some(item => item.id === initialUse))?.[0];
+    if (!buckets.has(bucket))
+      bucket = uses.map(item => getEntry(item.id)?.title).find(Boolean) ?? buckets.keys().next().value;
+    let page = Math.max(
+      0,
+      Math.floor((buckets.get(bucket)?.findIndex(item => item.id === initialUse) ?? 0) / pageSize),
+    );
+    function positions() {
+      if (tab !== 'uses' || !buckets.size) return;
+      const select = element(footer, 'select', 'ev-bucket');
+      select.setAttribute('aria-label', '使用场景');
+      const options = [...buckets.keys()].sort(
+        (a, b) => Number(['组件', '模块'].includes(a)) - Number(['组件', '模块'].includes(b)),
+      );
+      for (const name of options) {
+        const option = element(select, 'option', '', name + ' · ' + buckets.get(name).length);
+        option.value = name;
+      }
+      select.value = bucket;
+      select.onchange = () => {
+        bucket = select.value;
+        page = 0;
+        render();
+      };
+      const total = Math.ceil(buckets.get(bucket).length / pageSize);
+      if (total > 1) {
+        control(
+          footer,
+          '上一组位置',
+          () => {
+            page--;
+            render();
+          },
+          'chevron-right',
+        ).disabled = !page;
+        element(footer, 'span', 'ev-count', page + 1 + ' / ' + total);
+        control(
+          footer,
+          '下一组位置',
+          () => {
+            page++;
+            render();
+          },
+          'chevron-right',
+        ).disabled = page + 1 === total;
+      }
+    }
     let zoom = -1,
       cleanup = [],
       tiles = [],
@@ -198,7 +265,7 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
       link.target = '_blank';
       link.rel = 'noopener';
       link.insertAdjacentHTML('beforeend', icon('arrow-up-right', 14));
-      if (id !== ref) control(footer, '打开此界面', () => openFrame(id));
+      if (id !== ref) control(footer, '打开此界面', () => openFrame(id, tab === 'uses' ? key : undefined));
     }
     async function preview(tile) {
       const { item, art } = tile;
@@ -378,7 +445,7 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
             : tab === 'uses'
               ? 154
               : wide
-                ? Math.max(68, Math.min(140, 24 + (w * size.height) / size.width))
+                ? Math.max(single ? 128 : 68, Math.min(140, 24 + (w * size.height) / size.width))
                 : Math.min(176, Math.max(128, size.height * 0.75));
           tile.box = { x: 0, y: 0, w, h };
           tile.label = { w: Math.min(226, Math.max(86, tile.tag.offsetWidth + 15)), h: 31 };
@@ -412,8 +479,12 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         jump(current.item.id);
         void offerSwap(current);
         overview.focus({ preventScroll: true });
-      } else before?.hit.focus({ preventScroll: true });
+      } else {
+        positions();
+        before?.hit.focus({ preventScroll: true });
+      }
       present();
+      changed();
     }
     function render() {
       reset();
@@ -437,8 +508,13 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
       }
       control(bar, '收起预览', close, 'x');
       if (tab === 'source') sources();
-      else (tab === 'examples' ? examples : uses).forEach(card);
+      else if (tab === 'examples') examples.forEach(card);
+      else {
+        positions();
+        (buckets.get(bucket) ?? uses).slice(page * pageSize, (page + 1) * pageSize).forEach(card);
+      }
       position();
+      changed();
       if (tab === 'source') return;
       observer = new IntersectionObserver(
         entries => {
@@ -466,6 +542,9 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
     render();
     return {
       present,
+      tab: () => tab,
+      selected: () => tiles[zoom],
+      focus,
       detail: () => zoom >= 0,
       activate(on) {
         active = on;

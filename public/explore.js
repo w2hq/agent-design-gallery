@@ -31,6 +31,12 @@ function href(ref, split = false) {
   if (split) url.searchParams.set('mode', 'split');
   return url;
 }
+function localState() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  params.delete('trail');
+  params.delete('locate');
+  return params;
+}
 function original(ref) {
   const url = href();
   if (ref) {
@@ -72,7 +78,6 @@ export function start(config) {
     ({ entries, actions, parts } = gallery);
     for (const entry of entries) for (const state of entry.states) states.set(state.frame, { ...state, entry });
   }
-  if (entries[0].states) register(config);
   const root = document.querySelector('.gallery');
   root.id = 'explore';
   const top = el('header', 'ex-top'),
@@ -99,7 +104,7 @@ export function start(config) {
     closeMenu = () => {},
     homeScroll = 0;
   function ensureIndex() {
-    const route = actions ? 'explore-index' : 'explore-index?gallery';
+    const route = 'explore-index?gallery';
     pending ??= dataFetch(route)
       .then(response => (response.status === 409 ? dataFetch(route) : response))
       .then(async response => {
@@ -109,7 +114,7 @@ export function start(config) {
           location.reload();
           throw new DOMException('Gallery changed', 'AbortError');
         }
-        if (data.gallery) register(data.gallery);
+        register(data.gallery);
         index = data;
         return data;
       })
@@ -121,15 +126,17 @@ export function start(config) {
   }
   const library = button('搜索全部设计资产', 'search', () => choose(), '全部资产');
   library.append(el('kbd', '', /Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'));
-  function navigate(ref, split = false) {
+  function navigate(ref, split = false, ownerKey) {
     if (ref === 'back') {
       back();
       return;
     }
     if (!active) homeScroll = body.scrollTop;
     const url = href(ref, split);
-    if (ref && active && states.get(ref)?.entry && states.get(ref).entry === states.get(active.ref)?.entry)
-      url.hash = location.hash;
+    const same = ref && active && states.get(ref)?.entry && states.get(ref).entry === states.get(active.ref)?.entry;
+    const params = same ? localState() : new URLSearchParams();
+    if (ownerKey) params.set('locate', ownerKey);
+    url.hash = params.toString();
     history.pushState({ explore: true }, '', url);
     render();
   }
@@ -210,23 +217,59 @@ export function start(config) {
       const labels = { surfaces: '界面', modules: '模块', components: '组件' };
       const layer = ref => ref.split('/')[0];
       const layers = new Set(rows.map(layer));
+      const sections = new Map();
+      const records = rows.map(ref => {
+        const state = states.get(ref);
+        const [source, frame] = ref.split('#');
+        const title = state?.title || frame;
+        const keys = owners.get(ref) ?? [];
+        const group = state?.group;
+        const record = {
+          ref,
+          state,
+          source,
+          frame,
+          title,
+          keys,
+          search: [ref, state?.entry.title, group, title, ...keys].join(' ').toLowerCase(),
+        };
+        if (entry && group) {
+          if (!sections.has(group)) sections.set(group, []);
+          sections.get(group).push(record);
+        }
+        return record;
+      });
+      const expanded = new Set([states.get(active?.ref)?.group]);
       function filter() {
         current = null;
         list.replaceChildren();
-        const query = search.value.toLowerCase().trim().split(/\s+/);
+        const query = search.value.toLowerCase().trim();
+        const words = query.split(/\s+/);
         let selected;
-        for (const ref of rows) {
-          if (category && layer(ref) !== category) continue;
-          const state = states.get(ref);
-          const [source, frame] = ref.split('#');
-          const text = state?.title || frame;
-          const key = [ref, state?.entry.title, text, ...(owners.get(ref) ?? [])].join(' ').toLowerCase();
-          if (!query.every(word => key.includes(word))) continue;
+        function append({ ref, state, source, frame, title, keys }) {
           const row = el('button', 'ex-row');
           const names = el('span', 'ex-name');
-          names.append(el('strong', '', text), el('small', '', state ? state.entry.title + ' / ' + frame : source));
+          const locate =
+            !entry &&
+            state &&
+            query &&
+            keys.find(key => words.includes(key.split('#').pop().toLowerCase()) && !parts?.[key]?.transparent);
+          const detail = locate
+            ? '定位 ' + locate.split('#').pop() + ' · ' + state.entry.title
+            : state
+              ? [entry ? null : state.entry.title, state.group, frame].filter(Boolean).join(' / ')
+              : source;
+          names.append(el('strong', '', title), el('small', '', detail));
           row.append(
-            glyph(layer(ref) === 'surfaces' ? 'app-window' : layer(ref) === 'modules' ? 'layers' : 'component'),
+            glyph(
+              locate
+                ? 'scan'
+                : layer(ref) === 'surfaces'
+                  ? 'app-window'
+                  : layer(ref) === 'modules'
+                    ? 'layers'
+                    : 'component',
+            ),
             names,
           );
           if (ref === active?.ref) {
@@ -237,12 +280,47 @@ export function start(config) {
           row.dataset.ref = ref;
           row.onclick = () => {
             close();
-            if (ref !== active?.ref) navigate(ref, !!active?.split);
+            if (locate || ref !== active?.ref) navigate(ref, !!locate || !!active?.split, locate);
           };
           row.onpointerenter = row.onfocus = () => focus(row, ref);
           list.append(row);
         }
-        const initial = selected || list.firstChild;
+        if (entry && !query) {
+          for (const record of records) if (!record.state?.group) append(record);
+          for (const [name, items] of sections) {
+            const header = el('button', 'ex-group');
+            header.append(glyph('chevron-right', 14), el('strong', '', name), el('span', '', String(items.length)));
+            header.setAttribute('aria-expanded', expanded.has(name));
+            header.onclick = () => {
+              if (expanded.has(name)) expanded.delete(name);
+              else expanded.add(name);
+              const y = list.scrollTop;
+              filter();
+              list.scrollTop = y;
+              [...list.querySelectorAll('.ex-group')]
+                .find(h => h.querySelector('strong').textContent === name)
+                ?.focus({ preventScroll: true });
+            };
+            list.append(header);
+            if (expanded.has(name)) for (const item of items) append(item);
+          }
+        } else {
+          const matches = records.filter(
+            record =>
+              (!category || layer(record.ref) === category) && words.every(word => record.search.includes(word)),
+          );
+          let start = 0;
+          const more = el('button', 'ex-more', '显示更多');
+          function batch() {
+            more.remove();
+            for (const item of matches.slice(start, start + 60)) append(item);
+            start += 60;
+            if (start < matches.length) list.append(more);
+          }
+          more.onclick = batch;
+          batch();
+        }
+        const initial = selected || list.querySelector('.ex-row');
         if (initial) {
           focus(initial, initial.dataset.ref);
           initial.scrollIntoView({ block: 'nearest' });
@@ -280,8 +358,10 @@ export function start(config) {
         }
         if (['ArrowUp', 'ArrowDown'].includes(e.key) && current) {
           e.preventDefault();
-          const next = e.key === 'ArrowDown' ? current.nextElementSibling : current.previousElementSibling;
+          const from = e.target.closest('.ex-group,.ex-more') ?? current;
+          const next = e.key === 'ArrowDown' ? from.nextElementSibling : from.previousElementSibling;
           if (next) {
+            if (!next.dataset.ref) return next.focus();
             focus(next, next.dataset.ref);
             next.scrollIntoView({ block: 'nearest' });
           }
@@ -317,75 +397,79 @@ export function start(config) {
     const heading = el('div', 'ex-heading');
     heading.append(el('h1', '', title + ' Gallery'));
     const grid = el('div', 'ex-grid');
-    const removers = [];
-    const counts = new Map();
+    const mounted = new Map();
+    const covers = new IntersectionObserver(
+      changes => {
+        for (const { target, isIntersecting } of changes) {
+          if (!home.isConnected) break;
+          if (!isIntersecting) {
+            mounted.get(target)?.();
+            mounted.delete(target);
+            target.replaceChildren();
+            continue;
+          }
+          const thumbnail = el('div', 'ex-thumb');
+          thumbnail.inert = true;
+          target.append(thumbnail);
+          const done = placeholder(target);
+          mount(thumbnail, target.dataset.ref)
+            .then(result => {
+              done();
+              if (thumbnail.isConnected) mounted.set(target, result.dispose);
+              else result.dispose();
+            })
+            .catch(done);
+        }
+      },
+      { root: body, rootMargin: '120px' },
+    );
     home.append(heading, grid);
     body.append(home);
     for (const entry of entries) {
       const card = el('a', 'ex-card');
       card.href = href(entry.cover);
       card.onclick = e => {
-        if (!actions || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         navigate(entry.cover);
       };
-      const cover = el('div', 'ex-cover'),
-        thumbnail = el('div', 'ex-thumb');
-      thumbnail.inert = true;
-      cover.append(thumbnail);
+      const cover = el('div', 'ex-cover');
+      cover.dataset.ref = entry.cover;
       const description = el('div', 'ex-desc');
       const caption = el('div', 'ex-caption');
-      const count = el('span', 'ex-badge');
-      count.hidden = true;
-      counts.set(entry.cover, count);
-      caption.append(el('h2', '', entry.title), count);
+      caption.append(el('h2', '', entry.title), glyph('chevron-right', 15));
       description.append(caption, el('p', '', entry.description));
       card.append(cover, description);
       grid.append(card);
-      const done = placeholder(cover);
-      mount(thumbnail, entry.cover)
-        .then(result => {
-          done();
-          if (!home.isConnected) {
-            result.dispose();
-            return;
-          }
-          removers.push(result.dispose);
-        })
-        .catch(done);
+      covers.observe(cover);
     }
     body.scrollTop = homeScroll;
     dispose = () => {
-      for (const remove of removers) remove();
+      covers.disconnect();
+      for (const remove of mounted.values()) remove();
     };
-    ensureIndex()
-      .then(() => {
-        for (const entry of entries) {
-          const count = counts.get(entry.cover);
-          count.textContent = entry.states.length + ' 个状态';
-          count.hidden = false;
-        }
-      })
-      .catch(error => {
-        if (error.name !== 'AbortError') heading.append(el('span', 'ex-failure', error.message));
-      });
   }
 
   function scene(ref, initialSplit) {
-    const state = states.get(ref);
-    const name = state?.title ?? ref.split('#').at(-1);
-    const entry = state?.entry;
+    let entry = states.get(ref)?.entry;
+    let name = states.get(ref)?.title ?? entries.find(e => e.cover === ref)?.title ?? ref.split('#').at(-1);
     document.title = name + ' · ' + title;
     const context = { ref, split: false };
     active = context;
     const home = button('功能入口', 'layout-grid', () => navigate());
-    const previous = button('返回上个界面', 'arrow-left', back);
-    const select = button(entry ? '切换页面状态' : '查找设计资产', '', () => choose(entry));
+    const previous = button('返回上一级', 'arrow-left', () => {
+      if (!splitter?.back()) back();
+    });
+    const select = button('查找设计资产', '', () => choose(entry));
     select.classList.add('ex-current');
-    if (entry) select.append(el('span', 'ex-section', entry.title), glyph('chevron-right', 14));
-    select.append(el('strong', '', name), glyph('chevron-down', 14));
+    const caption = el('strong', '', name);
+    const progress = el('small', '', '索引中…');
+    progress.setAttribute('role', 'status');
+    select.append(caption, glyph('chevron-down', 14));
+    if (!index) select.append(progress);
     left.replaceChildren(home);
-    if (history.state?.explore) left.append(previous);
+    previous.hidden = !history.state?.explore;
+    left.append(previous);
     left.append(select);
     const play = button('交互', 'play', () => toggle(false), '交互');
     const split = button('拆解', 'layers', () => toggle(true), '拆解');
@@ -395,16 +479,15 @@ export function start(config) {
       hints.setAttribute('aria-pressed', on);
     });
     hints.hidden = true;
-    const source = button('当前设计来源', 'file', async () => {
-      const playing = !context.split;
-      if (playing) await toggle(true);
-      if (active === context)
-        splitter?.expand(
-          '',
-          live.iframe.contentDocument.querySelector('[data-adg-frame]'),
-          true,
-          playing ? () => toggle(false) : undefined,
-        );
+    const source = button('当前设计来源', 'file', () => {
+      if (context.split)
+        return splitter?.expand('', live.iframe.contentDocument.querySelector('[data-adg-frame]'), true);
+      const state = localState();
+      state.set('trail', '$:source');
+      const url = href(ref, true);
+      url.hash = state.toString();
+      history.pushState({ explore: true, fromPlay: true }, '', url);
+      void toggle(true);
     });
     right.replaceChildren(
       hints,
@@ -436,17 +519,20 @@ export function start(config) {
           index: data,
           parts,
           getTitle: id => states.get(id)?.title,
+          getEntry: id => states.get(id)?.entry,
           mount,
-          openFrame: r => navigate(r),
+          openFrame: (r, key) => navigate(r, !!key, key),
           original,
           ref,
         });
       }
       return model;
     }
-    let transition = 0;
+    let transition = 0,
+      saved;
     async function toggle(on) {
       if (!live || context !== active || (context.split === on && play.hasAttribute('aria-pressed'))) return;
+      if (!on && history.state?.fromPlay) return history.back();
       const version = ++transition;
       context.split = on;
       const url = href(ref, on);
@@ -455,6 +541,8 @@ export function start(config) {
       play.setAttribute('aria-pressed', !on);
       split.setAttribute('aria-pressed', on);
       hints.hidden = on || !context.actions;
+      if (splitter) saved = { ...splitter.save(), hash: location.hash };
+      previous.hidden = !history.state?.explore;
       splitter?.destroy();
       splitter = null;
       view.inert = on;
@@ -469,11 +557,38 @@ export function start(config) {
         void toggle(false);
         return;
       }
+      const params = new URLSearchParams(location.hash.slice(1));
+      const route = { path: params.getAll('trail'), locate: params.get('locate') };
+      let first = true;
       splitter = splitView({
         host,
         frame: live.iframe,
         parts,
         model: library,
+        route,
+        saved: saved?.hash === location.hash ? saved : null,
+        onTrail(path, locate) {
+          if (context !== active || version !== transition) return;
+          const hash = localState();
+          if (locate) hash.set('locate', locate);
+          for (const part of path) hash.append('trail', part);
+          const dest = new URL(location.href);
+          dest.hash = hash.toString();
+          previous.hidden = !history.state?.explore && !path.length;
+          const initial = first;
+          first = false;
+          if (!initial && !path.length && history.state?.fromPlay) return history.back();
+          if (dest.href === location.href) return;
+          const parents = history.state?.parents ?? [];
+          const ancestor = parents.lastIndexOf(dest.hash);
+          if (!initial && ancestor >= 0) {
+            // The breadcrumb/Escape already applied this step. Keep native Forward working.
+            context.popped = dest.href;
+            history.go(ancestor - parents.length);
+          } else if (!initial && path.length > new URLSearchParams(location.hash.slice(1)).getAll('trail').length) {
+            history.pushState({ ...history.state, parents: [...parents, location.hash] }, '', dest);
+          } else history.replaceState(history.state, '', dest);
+        },
         onDepth(names, go, current) {
           trail.replaceChildren();
           for (const [level, label] of [entry?.title ?? name, ...names].entries()) {
@@ -500,26 +615,48 @@ export function start(config) {
         if (!splitter?.back()) void toggle(false);
       } else back();
     };
-    mount(view, ref)
-      .then(result => {
-        done();
-        if (active !== context) {
-          result.dispose();
-          return;
-        }
-        live = result;
+    // Request the visible frame first, before the cold index starts its worker queue.
+    const mounted = mount(view, ref).then(result => {
+      if (active !== context) return result.dispose();
+      live = result;
+      live.iframe.title = name;
+      done();
+      return bindActions(live.iframe, ref, navigate, keydown);
+    });
+    Promise.all([mounted, ensureIndex()])
+      .then(([bindLinks]) => {
+        if (active !== context) return;
+        const state = states.get(ref);
+        entry = state?.entry;
+        name = state?.title ?? name;
+        document.title = name + ' · ' + title;
         live.iframe.title = name;
-        context.actions = bindActions(live.iframe, ref, actions, navigate, keydown).size;
+        progress.remove();
+        caption.textContent = name;
+        if (entry) {
+          select.title = '切换页面状态';
+          select.setAttribute('aria-label', select.title);
+          select.prepend(el('span', 'ex-section', entry.title), glyph('chevron-right', 14));
+        }
+        context.actions = bindLinks(actions);
         play.disabled = split.disabled = source.disabled = false;
         void toggle(initialSplit);
       })
-      .catch(done);
+      .catch(error => {
+        done();
+        progress.remove();
+        if (active === context) placeholder(stage)(error);
+      });
     dispose = () => {
       splitter?.destroy();
       live?.dispose();
     };
   }
   function render() {
+    if (active?.popped === location.href) {
+      active.popped = null;
+      return;
+    }
     closeMenu();
     dispose();
     active = null;

@@ -8,7 +8,7 @@ import type { IndexedFrameMetadata } from './toolkit/project-index.ts';
 import { frameOwners, frameOwnerInstances } from './toolkit/source-facts.ts';
 import type { ProjectConfig } from './toolkit/config.ts';
 
-type State = { frame: string; title: string };
+type State = { frame: string; title: string; group?: string };
 interface Explore {
   title: string;
   entries: {
@@ -139,7 +139,11 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
       titles.set(id, title);
       const entry = frame.entry ? byId.get(frame.entry) : bySource.get(source);
       if (frame.entry && !entry) issues.add(id + ': unknown entry ' + frame.entry);
-      if (entry) entry.states.push({ frame: id, title });
+      if (entry) {
+        const group =
+          frame.group || (frame.kind === 'specimen' ? '组件示例' : frame.kind === 'host' ? '平台差异' : undefined);
+        entry.states.push({ frame: id, title, group: entry.cover === id ? undefined : group });
+      }
       for (const subject of new Set(frame.subjects?.split(/\s+/))) {
         const matches = keys.filter(key => key === subject || key.endsWith('#' + subject));
         if (matches.length !== 1) {
@@ -168,7 +172,7 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
   }
   for (const [i, entry] of entries.entries()) {
     for (const state of entry.states) titles.set(state.frame, state.title);
-    if (!config.entries[i].states) {
+    if (!config.entries[i].states?.length) {
       const cover = entry.states.findIndex(state => state.frame === entry.cover);
       if (cover < 0) issues.add('Cover outside entry: ' + entry.cover);
       else entry.states.unshift(...entry.states.splice(cover, 1));

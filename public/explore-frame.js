@@ -89,14 +89,39 @@ function localChoices(doc) {
     return true;
   }
   for (const key of groups.keys()) apply(key, selected.get(key));
+  // A search result may exist only in a different draft (e.g. staged files).
+  // Prefer the current draft, and never activate a menu to reveal an instance.
+  const locate = selected.get('locate');
+  if (locate && groups.size && !selected.has('trail')) {
+    const matches = [...doc.querySelectorAll('[data-adg-owners]')].filter(node =>
+      JSON.parse(node.dataset.adgOwners).some(o => o.source + '#' + o.export === locate),
+    );
+    if (!matches.some(node => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) {
+      const hidden = '[data-adg-state][hidden]';
+      const target = matches.find(
+        node => node.closest(hidden) && !node.closest('[popover],[hidden]:not([data-adg-state])'),
+      );
+      if (target) {
+        for (let el = target.closest(hidden); el; el = el.parentElement?.closest(hidden)) {
+          const [key, value] = el.dataset.adgState.split('=');
+          if (apply(key, value)) selected.set(key, value);
+        }
+        const url = new URL(location.href);
+        url.hash = selected.toString();
+        history.replaceState(history.state, '', url);
+      }
+    }
+  }
   return (node, change) => {
     const [key, value] = change.split('=');
     const menu = node.closest(':popover-open');
     if (!apply(key, value)) return;
     if (menu?.matches(':popover-open')) menu.hidePopover();
-    selected.set(key, value);
     const url = new URL(location.href);
-    url.hash = selected.toString();
+    // Split navigation can change the trail while the live frame stays mounted.
+    const current = new URLSearchParams(url.hash.slice(1));
+    current.set(key, value);
+    url.hash = current.toString();
     history.replaceState(history.state, '', url);
   };
 }
@@ -136,25 +161,10 @@ function hoverPopover(button, popup) {
   });
 }
 
-export function bindActions(iframe, ref, actions, navigate, keydown) {
+export function bindActions(iframe, ref, navigate, keydown) {
   const doc = iframe.contentDocument;
   const [path] = ref.split('#');
   const targets = new Map();
-  for (const action of actions) {
-    if (action.from !== '*' && action.from !== ref && action.from !== path + '#*') continue;
-    for (const node of doc.querySelectorAll(action.selector)) {
-      if (node.closest('[inert],[aria-hidden=true],:disabled,[aria-disabled=true]')) continue;
-      if (targets.has(node) && action.from !== ref) continue;
-      targets.set(node, action);
-      node.dataset.adgAction = '';
-      node.title = action.title;
-      if (!node.matches('button,input,select,textarea')) {
-        node.tabIndex = 0;
-        if (!node.hasAttribute('role')) node.setAttribute('role', 'button');
-      }
-      if (!node.getAttribute('aria-label')) node.setAttribute('aria-label', action.title);
-    }
-  }
   const choose = localChoices(doc);
   for (const node of doc.querySelectorAll('[data-adg-set]')) {
     const trigger = node.matches('button,[role=button],[role=menuitem]')
@@ -194,5 +204,23 @@ export function bindActions(iframe, ref, actions, navigate, keydown) {
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-adg-action]')) activate(event);
     else keydown(event);
   });
-  return targets;
+  // The project-wide index can arrive after local controls are already live.
+  return actions => {
+    for (const action of actions) {
+      if (action.from !== '*' && action.from !== ref && action.from !== path + '#*') continue;
+      for (const node of doc.querySelectorAll(action.selector)) {
+        if (node.closest('[inert],[aria-hidden=true],:disabled,[aria-disabled=true]')) continue;
+        if (targets.has(node) && (targets.get(node).change || action.from !== ref)) continue;
+        targets.set(node, action);
+        node.dataset.adgAction = '';
+        node.title = action.title;
+        if (!node.matches('button,input,select,textarea')) {
+          node.tabIndex = 0;
+          if (!node.hasAttribute('role')) node.setAttribute('role', 'button');
+        }
+        if (!node.getAttribute('aria-label')) node.setAttribute('aria-label', action.title);
+      }
+    }
+    return targets.size;
+  };
 }

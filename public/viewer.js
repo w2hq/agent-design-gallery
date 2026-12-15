@@ -9,7 +9,7 @@ const home =
 let config;
 if (home) {
   try {
-    const route = url.searchParams.has('show') ? 'explore' : 'explore?covers';
+    const route = 'explore?covers';
     let response = await dataFetch(route);
     if (response.status === 409) response = await dataFetch(route);
     if (response.ok) config = await response.json();

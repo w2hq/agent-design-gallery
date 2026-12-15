@@ -13,6 +13,7 @@ export function camera(host) {
   host.append(viewport, tools);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let view = { x: 0, y: 0, k: 1 },
+    target = view,
     home,
     animation;
   const center = () => ({ x: viewport.clientWidth / 2, y: viewport.clientHeight / 2 });
@@ -44,6 +45,7 @@ export function camera(host) {
   }
   function move(next, animate = false) {
     cancelAnimationFrame(animation);
+    target = next;
     if (!animate || reduced.matches) return paint(next);
     const from = view,
       start = performance.now();
@@ -149,7 +151,7 @@ export function camera(host) {
       e.metaKey ||
       e.altKey ||
       e.defaultPrevented ||
-      e.target.closest('input,textarea,[contenteditable],:popover-open')
+      e.target.closest('input,textarea,select,[contenteditable],:popover-open')
     )
       return;
     if (['+', '='].includes(e.key)) zoom(1.2);
@@ -167,10 +169,10 @@ export function camera(host) {
     tools,
     fit,
     fitted,
-    save: () => ({ view, home }),
-    restore(state) {
+    save: () => ({ view: target, home }),
+    restore(state, animate = true) {
       home = state.home;
-      move(state.view, true);
+      move(state.view, animate);
     },
     destroy() {
       cancelAnimationFrame(animation);

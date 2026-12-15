@@ -1101,7 +1101,12 @@ export async function startServer({
         if (url.pathname === '/explore' && url.searchParams.has('covers'))
           return json(response, 200, {
             title: config.title,
-            entries: config.entries.map(({ title, description, cover }) => ({ title, description, cover })),
+            entries: config.entries.map(({ title, description, cover, aliases }) => ({
+              title,
+              description,
+              cover,
+              aliases,
+            })),
             revision,
           });
         if (exploration?.revision !== version) {
