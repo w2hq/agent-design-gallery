@@ -1,7 +1,11 @@
 # Changelog
 
-## 0.21.0
+## 0.23.0
 
+- Open prototype reviews directly in the interactive design. Switch between options using the thumbnail sidebar or bottom strip without losing form state. Export the current viewport as a PNG at up to 4×, including from an offline HTML file.
+- Keep shared HTML small by embedding the original prototypes and thumbnails by default. For saved PNG evidence, pass `--scale=1` or `--scale=2` when creating the review. Use `--mode=screenshot` to open on a captured image. Existing reviews and prototype links remain readable.
+- Build Gallery and Explore navigation from authored views. Mixed projects now render and review design sources by default. Use `--scenes` to capture runtime evidence. Existing scene links still work.
+- Trace React view owners in configured kit directories and keep image preloads separate from rendered content.
 - Keep named component and module variants under one Gallery entry. Search by the original frame name or switch within the family. Existing render, review and motion references keep their names.
 - Project Compare samples from local state and group contextual layouts with their primary screen. Inspect library growth and possible variant sets with `adg check --inventory --json`.
 
