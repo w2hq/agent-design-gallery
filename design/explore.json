@@ -1,0 +1,10 @@
+{
+  "title": "ADG",
+  "entries": [
+    { "title": "设计画布", "description": "导航、检查器、批注与动效播放", "cover": "scenes/viewer.board.scene" },
+    { "title": "项目中心", "description": "项目切换、搜索、访问验证与手机布局", "cover": "scenes/hub.populated.scene" },
+    { "title": "任务评审", "description": "方案对照、分屏与评审详情", "cover": "scenes/review.task.scene" },
+    { "title": "评审报告", "description": "提交对比、缩放与嵌入式报告", "cover": "scenes/review.report.scene" },
+    { "title": "基础控件", "description": "列表选择、批注编辑器与图标", "cover": "scenes/component.editor-filled.scene" }
+  ]
+}

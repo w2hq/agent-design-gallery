@@ -4,7 +4,7 @@ import type { RawConfig } from './src/toolkit/config.ts';
 export default {
   sceneProvider: { ...uiScenes, buildSnapshot: true },
   sources: ['studies'],
-  requires: '>=0.17.17',
+  requires: '>=0.21.1',
   check: {
     strictLayers: true,
     strictMotion: true,

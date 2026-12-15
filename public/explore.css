@@ -135,3 +135,7 @@
 #explore .ex-branch[aria-expanded=true] .ex-icon {transform:rotate(90deg)}
 #explore .ex-child {padding-left:32px;background:linear-gradient(var(--line),var(--line)) 18px 0/1px 100% no-repeat}
 #explore .ex-child .ex-name strong {font-size:13px}
+
+.ex-capture {position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;border-radius:10px;box-shadow:var(--shadow-lift)}
+.ex-scene-count {white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.ex-modes:has(.ex-scene-count) .ex-button:first-child .ex-icon {transform:rotate(180deg)}

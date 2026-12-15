@@ -37,7 +37,7 @@ The default TSX builder uses string JSX with `Frame` and `Icon` imports from `ad
 
 ### Explore gallery
 
-Use `design/explore.json` with `{title, entries: [{id?,title,description,cover}]}`. A `source.tsx#frame` cover includes its chapter or file. Frame props:
+Use `design/explore.json` with `{title, entries: [{id?,title,description,cover}]}`. A `source.tsx#frame` cover includes its chapter or file. A `scenes/<id>.scene` cover browses its provider board as captured previews. Use the original canvas for comments. Frame props:
 
 - `title` defaults to variant or name. `entry` selects an entry id.
 - `stateOf="inbox"` nests another render (e.g. a different viewport) under a same-source primary.

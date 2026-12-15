@@ -1,3 +1,4 @@
+import { dataFetch } from './auth.js';
 import { fetchSource, formShell } from './assets.js';
 
 // Detached parts lose the opaque background underneath their transparent pixels.
@@ -10,11 +11,29 @@ export function backdrop(node) {
   return '';
 }
 
+// Leave room in the shared capture worker for other open viewers.
+const captures = new Set();
+async function captureScene(id) {
+  while (captures.size >= 2) await Promise.race(captures);
+  const request = dataFetch('scene-preview/' + encodeURIComponent(id) + '?theme=light', { cache: 'no-store' });
+  const pending = request.catch(() => {});
+  captures.add(pending);
+  try {
+    const response = await request;
+    if (!response.ok) throw Error((await response.json().catch(() => null))?.error ?? '场景加载失败');
+    return response.blob();
+  } finally {
+    captures.delete(pending);
+  }
+}
+
 const recent = new Map();
 function load(ref) {
   if (!recent.has(ref)) {
     const [path, onlyFrame] = ref.split('#');
-    const request = fetchSource({ path, onlyFrame, version: '' }, 'light').then(JSON.parse);
+    const request = path.endsWith('.scene')
+      ? captureScene(onlyFrame)
+      : fetchSource({ path, onlyFrame, version: '' }, 'light').then(JSON.parse);
     recent.set(ref, request);
     request.catch(() => recent.delete(ref));
     if (recent.size > 20) recent.delete(recent.keys().next().value);
@@ -22,8 +41,41 @@ function load(ref) {
   return recent.get(ref);
 }
 
+// Several mutually exclusive slots may render the same product IDs. Keep label and
+// control references stable by letting only the active instance claim a shared ID.
+function slotIds(shell) {
+  const ids = new Map();
+  for (const node of shell.querySelectorAll('[data-adg-state] [id], [data-adg-state][id]')) {
+    if (!ids.has(node.id)) ids.set(node.id, []);
+    ids.get(node.id).push(node);
+  }
+  const shared = [...ids].filter(([, nodes]) => nodes.length > 1);
+  return (restore = false) => {
+    for (const [id, nodes] of shared) {
+      for (const node of nodes) {
+        if (!restore && node.closest('[data-adg-state][hidden]')) node.removeAttribute('id');
+        else if (!node.id) node.id = id;
+      }
+    }
+  };
+}
+
 export async function mount(container, ref) {
   const built = await load(ref);
+  if (built instanceof Blob) {
+    const image = new Image();
+    image.alt = ref;
+    image.className = 'ex-capture';
+    image.src = URL.createObjectURL(built);
+    try {
+      await image.decode();
+      if (!container.isConnected) throw new DOMException('Preview closed', 'AbortError');
+      container.append(image);
+      return { image, dispose: () => image.remove() };
+    } finally {
+      URL.revokeObjectURL(image.src);
+    }
+  }
   const form = built.frames[0];
   const iframe = document.createElement('iframe');
   iframe.title = ref;
@@ -50,9 +102,11 @@ export async function mount(container, ref) {
     if (!doc) throw new DOMException('Preview closed', 'AbortError');
     await doc.fonts.ready;
     const shell = doc.querySelector('[data-adg-frame]');
+    const syncIds = slotIds(shell);
     doc.documentElement.style.overflow = 'hidden';
     function fit() {
       if (!iframe.isConnected || iframe.hasAttribute('data-sample')) return;
+      syncIds();
       const box = shell.getBoundingClientRect();
       const width = Math.ceil(form.width || box.width || shell.scrollWidth || 1);
       const height = Math.ceil(form.height || box.height || shell.scrollHeight || 1);
@@ -74,7 +128,7 @@ export async function mount(container, ref) {
       observer.disconnect();
       iframe.remove();
     };
-    return { iframe, dispose, fit };
+    return { iframe, dispose, fit, syncIds };
   } catch (error) {
     iframe.remove();
     throw error;

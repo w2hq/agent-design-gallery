@@ -3,6 +3,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CliError } from './cli-output.ts';
 import { implementationFiles, loadImplementationMap } from './toolkit/implementation-map.ts';
+import { sceneFromSource, scenePath, type NormalizedSceneProvider } from './toolkit/scene-provider.ts';
 import { portablePath } from './toolkit/owner-locators.ts';
 import type { IndexedFrameMetadata } from './toolkit/project-index.ts';
 import { frameOwners, frameOwnerInstances } from './toolkit/source-facts.ts';
@@ -39,14 +40,28 @@ function reference(value: unknown, wildcard = false) {
 
 export const exploreFile = 'explore.json';
 
-export async function readExplore(directory: string): Promise<Explore | null> {
+export async function readExplore(directory: string, provider?: NormalizedSceneProvider): Promise<Explore | null> {
   const file = path.join(directory, exploreFile);
   try {
     if (!(await lstat(file)).isFile()) throw Error('Expected a regular file.');
     const data: Explore = JSON.parse(await readFile(file, 'utf8'));
     if (!text(data?.title) || !Array.isArray(data.entries) || !data.entries.length)
       throw Error('Set title and at least one entry.');
+    const boards = new Set<string>();
     for (const [i, entry] of data.entries.entries()) {
+      const id = sceneFromSource(entry?.cover);
+      if (id && text(entry.title) && text(entry.description)) {
+        const cover = provider?.scenes.find(scene => scene.id === id);
+        if (!cover || !provider) throw Error('Unknown scene cover: ' + id);
+        if (entry.states || entry.aliases || boards.has(cover.board))
+          throw Error('Use one cover per scene board without explicit states or aliases: ' + cover.board);
+        boards.add(cover.board);
+        entry.states = [cover, ...provider.scenes.filter(scene => scene.board === cover.board && scene !== cover)].map(
+          scene => ({ frame: scenePath(scene.id) + '#' + scene.id, title: scene.title }),
+        );
+        entry.cover = entry.states[0].frame;
+        continue;
+      }
       if (
         !text(entry?.title) ||
         !text(entry.description) ||
@@ -221,6 +236,7 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
     if (!known.has(key)) issues.add('Unknown frame: ' + key);
   }
   for (const entry of entries) {
+    if (sceneFromSource(entry.cover.split('#')[0])) continue;
     check(entry.cover);
     for (const state of entry.states) check(state.frame);
   }

@@ -631,7 +631,7 @@ export async function check(
       }
     }
     const directories = sourceDirectories(config);
-    const explore = !session && !args.length ? await readExplore(config.design) : null;
+    const explore = !session && !args.length ? await readExplore(config.design, config.sceneProvider) : null;
     const groups = readGroups(config.design, directories);
     const chapterSources = listSources(config.design, directories);
     const chapterFiles = chapterSources.map(file => relative({ root: config.design }, file));

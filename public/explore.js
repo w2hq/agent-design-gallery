@@ -47,7 +47,7 @@ function original(ref) {
   return url.href;
 }
 function canvas(ref) {
-  const title = ref ? '在画布中查看原始 frame' : '全部画布';
+  const title = ref?.includes('.scene#') ? '在画布中查看场景' : ref ? '在画布中查看原始 frame' : '全部画布';
   const link = el('a', 'ex-button');
   link.href = original(ref);
   link.title = title;
@@ -226,7 +226,7 @@ export function start(config) {
           const result = await mount(preview, ref);
           if (row !== current || !dialog.isConnected) result.dispose();
           else {
-            result.iframe.inert = true;
+            (result.image ?? result.iframe).inert = true;
             cleanup = result.dispose;
           }
           done();
@@ -247,7 +247,7 @@ export function start(config) {
     dialog.dataset.dock = entry ? 'left' : 'right';
     search.focus();
     function draw(rows) {
-      const labels = { surfaces: '界面', modules: '模块', components: '组件' };
+      const labels = { scenes: '场景', surfaces: '界面', modules: '模块', components: '组件' };
       const layer = ref => ref.split('/')[0];
       const layers = new Set(rows.map(layer));
       const sections = new Map();
@@ -567,7 +567,8 @@ export function start(config) {
     left.append(select);
     const play = button('交互', 'play', () => toggle(false), '交互');
     const split = button('拆解', 'layers', () => toggle(true), '拆解');
-    modes.append(play, split);
+    const captured = ref.includes('.scene#');
+    if (!captured) modes.append(play, split);
     const hints = button('显示交互位置', 'scan', () => {
       const on = live.iframe.contentDocument.body.toggleAttribute('data-adg-hints');
       hints.setAttribute('aria-pressed', on);
@@ -589,6 +590,7 @@ export function start(config) {
       source,
       canvas(ref),
     );
+    source.hidden = captured;
     const stage = el('div', 'ex-stage'),
       view = el('div', 'ex-view'),
       trail = el('div', 'ex-trail'),
@@ -713,6 +715,11 @@ export function start(config) {
       } else back();
     };
     function updateCaption() {
+      if (live.image) {
+        live.image.alt = caption.textContent = name;
+        document.title = name + ' · ' + title;
+        return;
+      }
       live.fit();
       const labels = [...selectedRefs()].map(id => index?.gallery.presets[id]?.title).filter(Boolean);
       const current = labels.join(' · ') || name;
@@ -723,8 +730,8 @@ export function start(config) {
     const mounted = mount(view, ref).then(result => {
       if (active !== context) return result.dispose();
       live = result;
-      live.iframe.title = name;
       done();
+      if (live.image) return;
       const bind = bindActions(live.iframe, ref, navigate, keydown, updateCaption);
       updateCaption();
       return bind;
@@ -749,7 +756,29 @@ export function start(config) {
           select.setAttribute('aria-label', select.title);
           select.prepend(el('span', 'ex-section', entry.title), glyph('chevron-right', 14));
         }
-        context.actions = bindLinks(actions, index.gallery.presets);
+        if (live.image) {
+          const list = entry?.states ?? [];
+          const i = list.findIndex(state => state.frame === ref);
+          if (i >= 0) {
+            const step = delta => navigate(list[(i + delta + list.length) % list.length].frame);
+            const count = el('span', 'ex-scene-count', '场景预览  ' + (i + 1) + ' / ' + list.length);
+            if (list.length === 1) modes.append(count);
+            else
+              modes.append(
+                button('上一个场景', 'chevron-right', () => step(-1)),
+                count,
+                button('下一个场景', 'chevron-right', () => step(1)),
+              );
+          }
+          return;
+        }
+        // Resolve authored ID selectors across dormant slots before restoring active IDs.
+        live.syncIds(true);
+        try {
+          context.actions = bindLinks(actions, index.gallery.presets);
+        } finally {
+          live.syncIds();
+        }
         play.disabled = split.disabled = source.disabled = false;
         void toggle(initialSplit);
       })

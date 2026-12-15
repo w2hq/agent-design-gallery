@@ -1095,7 +1095,7 @@ export async function startServer({
           if (closing || version !== revision)
             throw Object.assign(Error('Gallery changed; retry after refresh.'), { name: 'AbortError' });
         };
-        const config = root ? await readExplore(root) : null;
+        const config = root ? await readExplore(root, sceneProvider()) : null;
         current();
         if (!config || !activeProject || !root) return json(response, 200, null);
         if (url.pathname === '/explore' && url.searchParams.has('covers'))
