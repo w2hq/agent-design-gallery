@@ -76,7 +76,7 @@ async function prototype(dir: string, file: string, signal?: AbortSignal) {
 export async function prototypeTask(
   files: string[],
   root: string,
-  options: { title?: string; labels?: string[]; viewport?: string; scale?: number },
+  options: { title?: string; labels?: string[]; viewport?: string; scale?: number; startPrototype?: boolean },
   theme: Theme,
   signal: AbortSignal,
 ) {
@@ -102,7 +102,15 @@ export async function prototypeTask(
     const title = options.labels?.[i]?.trim() || label || path.parse(file).name;
     const target = sceneTarget({ url: 'http://127.0.0.1/' });
     const { png, capture, preview, controlChecks } = await captureLocalPage(
-      { target, viewport, html, signal, locale: 'en-US', preview: true, scale: density(viewport, options.scale) },
+      {
+        target,
+        viewport,
+        html,
+        signal,
+        locale: 'en-US',
+        preview: !options.startPrototype,
+        scale: density(viewport, options.scale ?? (options.startPrototype ? 1 : undefined)),
+      },
       theme,
     );
     const proposal = {

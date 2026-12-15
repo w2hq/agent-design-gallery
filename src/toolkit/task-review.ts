@@ -272,8 +272,10 @@ export async function taskReview(config: ProjectConfig, file: string | string[],
 
 async function generate(config: ProjectConfig, file: string | string[], options: TaskOptions, signal: AbortSignal) {
   const [theme] = resolveThemes(options.theme ?? 'system');
+  const shortcut = Array.isArray(file);
+  const startLive = options.startPrototype ?? shortcut;
   const { task, previews, checks, jobs, reference, files, pages, dir } = Array.isArray(file)
-    ? await prototypeTask(file, config.root, options, theme, signal)
+    ? await prototypeTask(file, config.root, { ...options, startPrototype: startLive }, theme, signal)
     : await withTaskImages(signal, readImage => loadTask(path.resolve(config.root, file), readImage));
   if (options.startPrototype && !task.items.some(item => Object.values(item.sides).some(m => m.prototype)))
     invalid('--mode=prototype requires an embedded HTML prototype.');
@@ -305,6 +307,11 @@ async function generate(config: ProjectConfig, file: string | string[], options:
     for (const row of task.items) {
       signal.throwIfAborted();
       const { approved, proposal, implemented } = row.sides;
+      if (shortcut && startLive && !options.scale && proposal?.image) {
+        row.thumbnail = await comparison.thumbnail(proposal.image);
+        thumbnail ??= row.thumbnail;
+        delete proposal.image;
+      }
       const design = approved ?? proposal ?? row.sides.before;
       const target = design?.image;
       const attention: string[] = [];
@@ -384,7 +391,16 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   signal.throwIfAborted();
   const directory = options.local ? localReviewDirectory(config.root) : config.output;
   const sibling = !options.out && reference?.file === path.join(directory, 'task-' + reference?.sha256 + '.html');
-  const html = await taskReport(task, previews, theme, thumbnail, sibling, 'offline', options.startPrototype);
+  const live =
+    options.startPrototype ??
+    (shortcut ||
+      task.items.every(row => {
+        const sides = Object.values(row.sides);
+        return (
+          sides.length === 1 && sides[0].prototype && !sides[0].video && !row.focus && !sides[0].capture?.actions.length
+        );
+      }));
+  const html = await taskReport(task, previews, theme, thumbnail, sibling, 'offline', live);
   const sha256 = digest(html);
   const output = path.resolve(config.root, options.out ?? path.join(directory, 'task-' + sha256 + '.html'));
   const reserved = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(output))?.[1];

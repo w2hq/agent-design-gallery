@@ -4,8 +4,9 @@ import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 const hash = (source: string) => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
 
 // Data frames inherit the report policy. A top-level prototype needs its own HTTP sandbox.
-export function taskPolicy(prototypes: string[], runtime?: string) {
+export function taskPolicy(prototypes: string[], runtime?: string, exporter?: string) {
   const hashes = new Set(runtime ? [hash(runtime)] : []);
+  if (exporter) hashes.add(hash(exporter));
   const handlers = new Set<string>();
   function visit(node: DefaultTreeAdapterTypes.Node) {
     if ('attrs' in node)

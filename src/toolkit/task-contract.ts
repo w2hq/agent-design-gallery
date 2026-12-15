@@ -18,6 +18,7 @@ export type TaskItem = {
   focus?: Rect | Partial<Record<Role, Rect>>;
   markers?: { atMs: number; label: string }[];
   sides: Partial<Record<Role, Media>>;
+  thumbnail?: string;
   difference?: string;
   attention?: string[];
 };

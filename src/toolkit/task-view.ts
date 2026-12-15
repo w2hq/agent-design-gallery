@@ -2,6 +2,7 @@ import type { ReviewControls } from './review-controls.ts';
 import type { Task, TaskItem, Role, recordedMarkers, standaloneUrl } from './task-contract.ts';
 import type { taskStage, StageState } from './task-stage.ts';
 import type { taskPlayback, PlaybackState } from './task-playback.ts';
+import type { prototypeExport } from './prototype-export.ts';
 import type { taskOptions } from './task-options.ts';
 import type { taskLoupe } from './task-loupe.ts';
 import type { taskImage } from './task-image.ts';
@@ -15,6 +16,7 @@ export function mountTask(
   snapshot: typeof taskImage,
   timeline: typeof recordedMarkers,
   standalone: typeof standaloneUrl,
+  exporter: typeof prototypeExport,
 ) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const btn = (id: string) => el<HTMLButtonElement>(id);
@@ -69,9 +71,9 @@ export function mountTask(
       el('feedback').hidden = true;
     }, 3000);
   }
-  const preview = options(standalone);
+  const preview = options(standalone, controls, exporter);
   if (items.length === 1 && !narrow.matches) root.classList.add('collapsed');
-  btn('scale').addEventListener('click', () => stage?.fit());
+  btn('scale')?.addEventListener('click', () => stage?.fit());
   const loupe = magnifier();
   matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change', change => {
     if (change.matches)
@@ -79,7 +81,10 @@ export function mountTask(
         if (motion instanceof CSSTransition || motion instanceof CSSAnimation) motion.cancel();
   });
   btn('close-guide').onclick = () => modal('guide').close();
-  btn('keys').onclick = () => modal('guide').showModal();
+  btn('keys').onclick = () => {
+    el('preferences').hidePopover();
+    modal('guide').showModal();
+  };
   function indicator(track: HTMLElement) {
     const active = track.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!active || !active.offsetWidth) return;
@@ -178,7 +183,7 @@ export function mountTask(
     const format = el('format');
     btn('still').hidden = !pictures;
     btn('movie').hidden = !videos || (!replay && pictures);
-    format.hidden = format.querySelectorAll('button:not([hidden])').length < 2;
+    format.hidden = format.hasAttribute('data-live-only') || format.querySelectorAll('button:not([hidden])').length < 2;
     btn('movie').setAttribute('aria-pressed', String(!live && state.film));
     btn('still').setAttribute('aria-pressed', String(!live && !state.film));
     for (const b of format.querySelectorAll<HTMLButtonElement>('[data-demo]'))
@@ -303,9 +308,6 @@ export function mountTask(
         }
       }
     }
-    el('count').textContent = index + 1 + ' / ' + items.length;
-    btn('prev').disabled = !index;
-    btn('next').disabled = index + 1 === items.length;
     el('note').textContent = row.note ?? '';
     const messages: Record<string, string | undefined> = {
       gap: row.gap,
@@ -330,7 +332,10 @@ export function mountTask(
     el('empty').querySelector('p')!.textContent = media.length ? '' : warning;
     const demos = roles(row);
     const requested = query.get('try');
-    live = demos.find(role => role === requested) ?? (start ? demos[0] : undefined);
+    const simple = demos.length === 1 && media.length === 1 && !media[0].video && !row.focus;
+    const primary = simple && (root.hasAttribute('data-start-prototype') || !media[0].image);
+    live = demos.find(role => role === requested) ?? (start || primary ? demos[0] : undefined);
+    el('format').toggleAttribute('data-live-only', primary);
     for (const role of demos) {
       const b = button(demos.length > 1 ? headings[role] + ' · 原型' : '交互原型', 'MousePointer2', () =>
         selectPrototype(role),
@@ -357,8 +362,6 @@ export function mountTask(
   const step = (d: number) => {
     if (items[index + d]) location.hash = destination(items[index + d]);
   };
-  btn('prev').onclick = () => step(-1);
-  btn('next').onclick = () => step(1);
   if (el('pending'))
     btn('pending').onclick = () => {
       for (let i = 1; i <= items.length; i++) {
@@ -380,11 +383,11 @@ export function mountTask(
         const sides = [row.sides.implemented, row.sides.proposal, row.sides.approved, row.sides.before];
         const media = sides.find(side => side?.image) ?? sides.find(side => side?.video);
         const thumb = link.querySelector<HTMLElement>('.thumb')!;
-        if (media?.image) {
+        if (row.thumbnail || media?.image) {
           const image = new Image();
           image.alt = '';
           image.decoding = 'async';
-          image.src = media.image;
+          image.src = row.thumbnail ?? media!.image!;
           thumb.replaceChildren(image);
         } else if (media?.video) {
           const video = document.createElement('video');
@@ -479,7 +482,12 @@ export function mountTask(
     else if ((key === 'z' || (key === 'escape' && loupe.enabled())) && !btn('loupe').hidden) btn('loupe').click();
     else if (key === 'b') directory();
     else if (key === 'f' || (key === 'escape' && root.classList.contains('studio'))) studio();
-    else if (key === 'escape' && live && Object.values(items[index].sides).some(side => side.image || side.video))
+    else if (
+      key === 'escape' &&
+      live &&
+      !el('format').hidden &&
+      Object.values(items[index].sides).some(side => side.image || side.video)
+    )
       selectPrototype(undefined);
     else if (key === '?') modal('guide').showModal();
     else if (!el('player').hidden && (key === ',' || key === '.')) player?.step(key === ',' ? -1 : 1);

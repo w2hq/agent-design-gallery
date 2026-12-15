@@ -172,7 +172,7 @@ adg review --read=<file.html|hub-url> [--item=<id>] --blind --out-dir=<folder> -
 adg review --read=<file.html|hub-url> [--item=<id>] --pixels=<x,y,width,height[,threshold]>... [--out-dir=<folder>] --json
 ```
 
-**Prototype shortcut.** Isolated Chromium captures trusted HTML at 1440×900 by default. Each option includes HTML and a PNG (2× through 4,194,304 CSS pixels, otherwise 1×). Use physical pixels for crops and `--pixels`, CSS pixels for controls. Titles use `<title>` or ordered `--label` values. Hub and offline reports start on screenshots unless `--mode=prototype` or a direct link overrides it. Switching preserves state until reset or reload.
+**Prototype shortcut.** Isolated Chromium checks trusted HTML at 1440×900 by default. Hub and offline files open live and retain only HTML and thumbnails. Titles use `<title>` or ordered `--label` values. **导出当前画面** renders the current viewport locally at 1–4× (8192 per edge, 16 MP). Use `--scale=1|2` to keep PNGs for blind reviews, crops and pixel checks. `--mode=screenshot` starts on stored PNGs (2× through 4,194,304 CSS pixels, otherwise 1×). Control checks use CSS pixels.
 
 Overview and zoom can show a script-free snapshot for a single matching prototype without focus or recording. Capture-size mismatches fall back to PNG. Comparisons, loupe and exports retain captured pixels.
 

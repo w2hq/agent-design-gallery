@@ -1,6 +1,12 @@
 import type { TaskItem, Role, standaloneUrl } from './task-contract.ts';
+import type { ReviewControls } from './review-controls.ts';
+import type { prototypeExport } from './prototype-export.ts';
 
-export function taskOptions(standalone: typeof standaloneUrl) {
+export function taskOptions(
+  standalone: typeof standaloneUrl,
+  controls: ReviewControls,
+  exporter: typeof prototypeExport,
+) {
   const root = document.documentElement,
     menu = document.getElementById('preferences')!;
   const system = matchMedia('(prefers-color-scheme:dark)');
@@ -41,13 +47,55 @@ export function taskOptions(standalone: typeof standaloneUrl) {
         'translate(-50%,-50%) scale(' + Math.min(host.clientWidth / width, host.clientHeight / height) + ')';
   }
   new ResizeObserver(fit).observe(host);
+  const menuPng = document.getElementById('export-options')!;
+  const download = document.getElementById('export-current')!;
+  let filename = '';
+  const helper = '<script>(' + exporter.toString() + ')()<' + '/script>';
+  const bytes = Array.from(new TextEncoder().encode(helper), c => String.fromCharCode(c)).join('');
+  function request(frame: HTMLIFrameElement, scale: number) {
+    return new Promise<Blob>((resolve, reject) => {
+      const { port1, port2 } = new MessageChannel();
+      const timer = setTimeout(() => {
+        port1.close();
+        reject(new Error());
+      }, 15000);
+      port1.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        port1.close();
+        if (data instanceof Blob && data.type === 'image/png') resolve(data);
+        else reject(new Error());
+      };
+      frame.contentWindow!.postMessage({ type: 'adg-export', scale }, '*', [port2]);
+    });
+  }
+  function placeMenu() {
+    menuPng.style.right =
+      Math.max(12, Math.min(innerWidth - 220, innerWidth - download.getBoundingClientRect().right)) + 'px';
+  }
+  menuPng.addEventListener('beforetoggle', event => {
+    if (!current || (event as ToggleEvent).newState !== 'open') return;
+    placeMenu();
+    const width = current.clientWidth,
+      height = current.clientHeight;
+    for (const choice of menuPng.querySelectorAll('button')) {
+      const scale = Number(choice.value);
+      choice.querySelector('span')!.textContent = width * scale + ' × ' + height * scale;
+      choice.disabled = width * height * scale ** 2 > 16777216 || Math.max(width, height) * scale > 8192;
+      choice.title = choice.disabled ? '超出导出尺寸上限，请选择较小的倍数' : '';
+      choice.onclick = () => {
+        menuPng.hidePopover();
+        const frame = current!;
+        controls.exportPng(download, () => request(frame, scale), filename + '@' + scale + 'x.png');
+      };
+    }
+  });
   return (item: TaskItem, role: Role | undefined, title: string) => {
     const media = role && item.sides[role];
     host.hidden = !media?.prototype;
     if (current) current.hidden = true;
     if (!role || !media?.prototype) return;
     const key = item.id + '.' + role;
-    const src = media.prototype.replace('data:text/html;base64,', 'data:text/html;charset=utf-8;base64,');
+    filename = key;
     let frame = frames.get(key);
     if (!frame) {
       frame = document.createElement('iframe');
@@ -60,7 +108,8 @@ export function taskOptions(standalone: typeof standaloneUrl) {
         frame.height = h;
         frame.style.colorScheme = media.capture.theme;
       }
-      frame.src = src;
+      const source = atob(media.prototype.split(',')[1]);
+      frame.src = 'data:text/html;charset=utf-8;base64,' + btoa(source + bytes);
       frames.set(key, frame);
       host.append(frame);
     }
@@ -71,7 +120,7 @@ export function taskOptions(standalone: typeof standaloneUrl) {
     link.hidden = !href;
     if (href) link.href = href;
     reset.onclick = () => {
-      frame.src = src;
+      frame.src = frame.getAttribute('src')!;
     };
   };
 }

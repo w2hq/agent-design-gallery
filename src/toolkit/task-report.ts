@@ -1,3 +1,4 @@
+import { prototypeExport } from './prototype-export.ts';
 import { icons } from 'lucide';
 import { taskPlayback } from './task-playback.ts';
 import { taskOptions } from './task-options.ts';
@@ -15,10 +16,7 @@ import { taskCatalogTag } from './task-catalog.ts';
 
 import { recordedMarkers, taskPayloadTag, standaloneUrl } from './task-contract.ts';
 const symbols = [
-  'ChevronLeft',
-  'ChevronDown',
   'Scaling',
-  'ChevronRight',
   'PanelLeft',
   'Settings2',
   'Grid2X2',
@@ -122,7 +120,7 @@ function directory(task: Task) {
         heading +
         `<a href="#${item.id}" data-index="${index}" aria-label="${index + 1} · ${escape(item.title)} · ${type}" ${needs ? 'data-attention' : ''}>
       <span class="ordinal" aria-hidden="true">${index + 1}</span><span class="thumb" aria-hidden="true">${glyph(icon)}</span>
-      <span class="entry"><strong title="${escape(item.title)}">${escape(item.title)}</strong><span title="${type}">${glyph(icon)}${needs ? type : ''}</span></span>
+      <span class="entry"><strong title="${escape(item.title)}">${escape(item.title)}</strong>${needs ? `<span>${glyph(icon)}${type}</span>` : ''}</span>
     </a>`
       );
     })
@@ -149,6 +147,7 @@ export async function taskReport(
     taskImage,
     recordedMarkers,
     standaloneUrl,
+    prototypeExport,
   );
   const prototypes = task.items.flatMap(row => Object.values(row.sides).flatMap(side => side.prototype ?? []));
   const payload = mode === 'shell' ? '' : JSON.stringify(task).replaceAll('<', '\\u003c');
@@ -158,24 +157,28 @@ export async function taskReport(
   return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${startPrototype ? 'data-start-prototype' : ''} ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${mode === 'offline' ? taskCatalogTag({ ...task, thumbnail }) : ''}
-  <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script)}">
+  <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script, prototypes.length ? '(' + prototypeExport.toString() + ')()' : undefined)}">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="${icon}"><title>${escape(task.title)} · ADG</title>
   <style>${tokens}${controlStyles}${taskStyles}</style></head>
   <body><svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>${sprite()}</defs></svg>
   <header class="bar">
     <div class="brand"><img width="30" height="30" alt="" src="${icon}"><b>ADG</b>${tool('directory', 'PanelLeft', '评审目录', '显示或隐藏目录 (B)', 'aria-controls="outline" aria-expanded="true"')}</div>
-    <div class="identity"><h1><button id="brief" type="button" popovertarget="brief-content" title="查看评审摘要" aria-label="${escape(task.title)}"><span>${escape(task.title)}</span>${glyph('ChevronDown')}</button></h1><p id="summary">${escape(task.summary)}</p></div>
-    <div class="pager">${tool('prev', 'ChevronLeft', '上一项', '上一项 (←)')}<output id="count" aria-label="评审进度"></output>${tool('next', 'ChevronRight', '下一项', '下一项 (→)')}</div>
+    <div class="item-title"><h1 id="subject" aria-live="polite"></h1><span id="media-info"></span></div>
+    <div id="png-tools"></div>
+    <div id="prototype-tools" hidden>
+      ${tool('reset', 'RotateCcw', '重新开始')}
+      ${tool('export-current', 'Download', '导出当前画面', '导出当前画面为 PNG', 'popovertarget="export-options"')}
+      <a id="standalone" class="tool" hidden aria-label="独立打开原型" title="独立打开原型（从初始状态打开）">${glyph('ExternalLink')}</a>
+    </div>
+    ${tool('studio', 'Maximize2', '专注模式', '专注模式 (F)')}
     <span class="divider"></span>${tool('settings', 'Settings2', '查看设置', '查看设置', 'popovertarget="preferences" aria-controls="preferences"')}
     ${tool('copy-view', 'Images', '复制当前画面', '复制当前画面 · 按住 ⌥ / Alt 下载', 'data-png="copy"')}
     <button id="copy-link" type="button" aria-label="复制链接" title="复制当前画面链接" class="pill">${glyph('Link2')}<span>复制链接</span></button>
   </header>
-  <section id="brief-content" popover aria-label="评审摘要">
-    <h2>${escape(task.title)}</h2>
-    <p>${escape(task.summary)}</p>
-    <div>${task.items.length} 项内容${attention ? ' · ' + attention + ' 项需关注' : ''}${selected ? ' · 设计快照 ' + selected : ''}</div>
-    <a class="ref original" hidden>${glyph('Pin')}查看选稿</a>
+  <section id="export-options" popover aria-label="导出当前画面">
+    <h3>导出 PNG</h3>
+    ${[1, 2, 3, 4].map(scale => `<button type="button" value="${scale}">${scale}×<span></span></button>`).join('')}
   </section>
   <section id="preferences" popover aria-label="查看设置">
     <h3>评审外观</h3>
@@ -193,32 +196,26 @@ export async function taskReport(
     </div>
     <div class="options">
       <button type="button" id="grid" role="switch" aria-checked="true">${glyph('Grid2X2')}画布网格<span></span></button>
-      <button type="button" id="scale" role="switch" aria-checked="true">${glyph('Scaling')}并排时使用相同缩放比例<span></span></button>
-      <button type="button" id="loop" role="switch" aria-checked="false">${glyph('Repeat')}循环播放<span></span></button>
+      ${task.items.some(item => Object.keys(item.sides).length > 1) ? `<button type="button" id="scale" role="switch" aria-checked="true">${glyph('Scaling')}并排时使用相同缩放比例<span></span></button>` : ''}
+      ${task.items.some(item => Object.values(item.sides).some(m => m.video)) ? `<button type="button" id="loop" role="switch" aria-checked="false">${glyph('Repeat')}循环播放<span></span></button>` : ''}
+      <button type="button" id="keys">${glyph('Keyboard')}键盘快捷键<kbd>?</kbd></button>
       ${mode === 'offline' ? '' : `<a id="offline" href="?download=1" download>${glyph('Download')}下载离线评审</a>`}
     </div>
+    <div class="about"><b>${escape(task.title)}</b><p>${escape(task.summary)}</p><a class="ref original" hidden>${glyph('Pin')}查看选稿</a></div>
   </section>
   <div class="workspace">
     <aside id="rail">
       <nav id="outline" aria-label="评审目录">
         <div class="rail-head"><b>评审目录</b>${attention ? `<button type="button" id="pending" title="跳到下一项需要关注的内容">${glyph('CircleAlert')}${attention} 需关注</button>` : ''}${tool('hide-rail', 'X', '关闭目录')}</div>
         <div id="entries">${directory(task)}</div>
-        <div class="rail-foot">${selected ? `<span class="ref" title="设计快照 ${task.reference}">${glyph('Pin')}设计快照 <code>${selected}</code></span><a class="ref original" hidden>${glyph('Pin')}查看选稿 <code>${selected}</code></a>` : ''}${tool('keys', 'Keyboard', '键盘快捷键', '键盘快捷键 (?)')}</div>
+        ${selected ? `<div class="rail-foot"><span class="ref" title="设计快照 ${task.reference}">${glyph('Pin')}设计快照 <code>${selected}</code></span><a class="ref original" hidden>${glyph('Pin')}查看选稿 <code>${selected}</code></a></div>` : ''}
       </nav>
     </aside>
     <main>
       <div class="item-head">
-        <div class="item-title"><h2 id="subject" aria-live="polite"></h2><span id="media-info"></span></div>
-        <div class="item-actions">
-          <div id="format" class="segment" role="group" aria-label="评审模式">
-            <button id="still" type="button">${glyph('Image')}截图预览</button>
-            <button id="movie" type="button">${glyph('CirclePlay')}回放</button>
-          </div>
-          <div id="png-tools"></div>
-          <div id="prototype-tools" hidden>
-            ${tool('reset', 'RotateCcw', '重新开始')}
-            <a id="standalone" class="tool" hidden aria-label="独立打开原型" title="独立打开原型（从初始状态打开）">${glyph('ExternalLink')}</a>
-          </div>
+        <div id="format" class="segment" role="group" aria-label="评审模式">
+          <button id="still" type="button">${glyph('Image')}截图预览</button>
+          <button id="movie" type="button">${glyph('CirclePlay')}回放</button>
         </div>
         <p id="note"></p><p id="gap"></p>
       </div>
@@ -242,7 +239,7 @@ export async function taskReport(
         </div>
         <div class="dock">
           <div id="modes" class="segment" role="group" aria-label="对照方式"></div>
-          <div id="actions"></div>${tool('loupe', 'ScanSearch', '联动放大镜', '联动放大镜 (Z)', 'aria-pressed="false"')}${tool('studio', 'Maximize2', '专注模式', '专注模式 (F)')}
+          <div id="actions"></div>${tool('loupe', 'ScanSearch', '联动放大镜', '联动放大镜 (Z)', 'aria-pressed="false"')}
         </div>
       </div>
     </main>

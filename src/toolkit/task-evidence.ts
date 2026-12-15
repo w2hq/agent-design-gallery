@@ -100,7 +100,7 @@ function validate(task: Task) {
   check(Array.isArray(task.items) && task.items.length, 'items');
   const ids = new Set<string>();
   for (const item of task.items) {
-    fields(item, [...metadata, 'sides', 'difference', 'labels'], 'item');
+    fields(item, [...metadata, 'sides', 'difference', 'labels', 'thumbnail'], 'item');
     const { id, title, group, note, gap, issue, selectedFrom, focus, markers, sides, attention, difference } = item;
     check(itemId(id) && !ids.has(id), 'item id');
     ids.add(id);
@@ -126,6 +126,11 @@ function validate(task: Task) {
       check(
         Object.values(sides).some(media => media.video),
         id + '.markers',
+      );
+    if (item.thumbnail !== undefined)
+      check(
+        typeof item.thumbnail === 'string' && /^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(item.thumbnail),
+        id + '.thumbnail',
       );
     if (difference !== undefined) mediaData(difference, 'image', id + '.difference');
   }
@@ -276,7 +281,7 @@ export async function taskEvidence(
   if (position?.prototype && !selected[0].sides[position.prototype as keyof TaskItem['sides']]?.prototype)
     invalid('This item does not contain the linked prototype.');
   if ((options.blind || regions) && !selected.some(item => Object.values(item.sides).some(side => side.image)))
-    invalid('No saved PNG in the selection. Choose an item with a still image.');
+    invalid('No saved PNG. Choose a still or create the prototype review with --mode=screenshot.');
   let browser: Browser | undefined, page: Page | undefined;
   async function offlinePage() {
     browser ??= await (await import('playwright')).chromium.launch();
@@ -294,7 +299,7 @@ export async function taskEvidence(
         items.push(await inspectImages(item, offlinePage, outDir, regions));
         continue;
       }
-      const { sides: media, difference: _difference, ...summary } = item;
+      const { sides: media, difference: _difference, thumbnail: _thumbnail, ...summary } = item;
       const sides = Object.entries(media);
       const evidence = Object.fromEntries(sides.map(([role, media]) => [role, kinds.filter(kind => media[kind])]));
       const captures = Object.fromEntries(sides.filter(([, m]) => m.capture).map(([role, m]) => [role, m.capture]));
