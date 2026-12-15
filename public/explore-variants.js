@@ -216,6 +216,18 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         }
         const sample = instances[item.i];
         if (!sample) return;
+        // A compact trigger can own a whole sheet of open menus or popovers.
+        // Measure that sheet once, before focusing the iframe on one example.
+        if (active && zoom < 0 && tile === tiles[0] && item.total === tiles.length && item.total > 1) {
+          const boxes = instances.map(bounds);
+          const width = Math.max(...boxes.map(b => b.width));
+          const height = Math.max(...boxes.map(b => b.height));
+          if (width > tile.box.w * 2 && height > tile.box.h * 2) {
+            branch.querySelector('.split-outline')?.remove();
+            for (const t of tiles) t.group.querySelector(':scope > svg')?.remove();
+            position({ width, height });
+          }
+        }
         const variant = sample.dataset.adgVariant?.trim() || (item.total > 1 && sample.dataset.adgIcon);
         if (variant) {
           tile.title = variant;
@@ -346,9 +358,9 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
       };
       tiles.push(tile);
     }
-    function position() {
+    function position(size) {
       if (tab !== 'source') {
-        const size = bounds(node);
+        size ??= bounds(node);
         const compact = tab === 'examples' && size.height < 96 && size.width < 260;
         const wide = tab === 'examples' && size.width >= 420 && size.width >= 2.5 * size.height;
         for (const tile of tiles) {

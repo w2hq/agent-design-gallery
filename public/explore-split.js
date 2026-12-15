@@ -44,6 +44,10 @@ function clipBox(node, root) {
       bottom = Math.max(bottom, rect.bottom);
     }
   }
+  // A scroll viewport determines visibility, not the extracted component's size.
+  // Keep actual masks (carousels, overflow:hidden) and large scroll content clipped.
+  let visibleTop = top,
+    visibleBottom = bottom;
   for (let p = node.parentElement; p; p = p.parentElement) {
     const style = styleOf(p),
       rect = p.getBoundingClientRect();
@@ -54,6 +58,10 @@ function clipBox(node, root) {
       right = Math.min(right, rect.right);
     }
     if (p === root || style.overflowY !== 'visible') {
+      visibleTop = Math.max(visibleTop, rect.top);
+      visibleBottom = Math.min(visibleBottom, rect.bottom);
+      if (visibleBottom - visibleTop < 2) return null;
+      if (p !== root && ['auto', 'scroll'].includes(style.overflowY) && box.height <= p.clientHeight) continue;
       top = Math.max(top, rect.top);
       bottom = Math.min(bottom, rect.bottom);
     }

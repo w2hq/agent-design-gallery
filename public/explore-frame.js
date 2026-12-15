@@ -69,6 +69,73 @@ export async function mount(container, ref) {
   }
 }
 
+// A state can drive several slots (e.g. both a trigger and its menu).
+// Only choices present in this frame can be selected or restored from a link.
+function localChoices(doc) {
+  const groups = new Map();
+  const selected = new URLSearchParams(location.hash.slice(1));
+  for (const el of doc.querySelectorAll('[data-adg-state]')) {
+    const [key, value] = el.dataset.adgState.split('=');
+    if (!key || !value) continue;
+    if (!groups.has(key)) groups.set(key, new Map());
+    const group = groups.get(key);
+    if (!group.has(value)) group.set(value, []);
+    group.get(value).push(el);
+  }
+  function apply(key, value) {
+    const group = groups.get(key);
+    if (!group?.has(value)) return false;
+    for (const [choice, nodes] of group) for (const el of nodes) el.hidden = choice !== value;
+    return true;
+  }
+  for (const key of groups.keys()) apply(key, selected.get(key));
+  return (node, change) => {
+    const [key, value] = change.split('=');
+    const menu = node.closest(':popover-open');
+    if (!apply(key, value)) return;
+    if (menu?.matches(':popover-open')) menu.hidePopover();
+    selected.set(key, value);
+    const url = new URL(location.href);
+    url.hash = selected.toString();
+    history.replaceState(history.state, '', url);
+  };
+}
+
+function hoverPopover(button, popup) {
+  let close,
+    opened = false;
+  const cancel = () => clearTimeout(close);
+  const leave = () => {
+    cancel();
+    close = setTimeout(() => {
+      if (opened && !popup.matches(':focus-within')) popup.hidePopover();
+    }, 180);
+  };
+  button.addEventListener('pointerenter', event => {
+    cancel();
+    if (event.pointerType === 'mouse' && !popup.matches(':popover-open')) {
+      popup.showPopover({ source: button });
+      opened = true;
+    }
+  });
+  button.addEventListener('pointerleave', leave);
+  popup.addEventListener('pointerenter', cancel);
+  popup.addEventListener('pointerleave', leave);
+  popup.addEventListener('beforetoggle', event => {
+    if (event.newState === 'closed') {
+      cancel();
+      opened = false;
+    }
+  });
+  button.addEventListener('click', event => {
+    if (opened) {
+      event.preventDefault();
+      opened = false;
+      cancel();
+    }
+  });
+}
+
 export function bindActions(iframe, ref, actions, navigate, keydown) {
   const doc = iframe.contentDocument;
   const [path] = ref.split('#');
@@ -88,9 +155,21 @@ export function bindActions(iframe, ref, actions, navigate, keydown) {
       if (!node.getAttribute('aria-label')) node.setAttribute('aria-label', action.title);
     }
   }
+  const choose = localChoices(doc);
+  for (const node of doc.querySelectorAll('[data-adg-set]')) {
+    const trigger = node.matches('button,[role=button],[role=menuitem]')
+      ? node
+      : (node.querySelector('button') ?? node);
+    if (trigger.matches(':disabled,[aria-disabled=true]')) continue;
+    trigger.dataset.adgAction = '';
+    targets.set(trigger, { change: node.dataset.adgSet });
+  }
   // Native popovers keep their own activation and dismissal inside the design frame.
   for (const button of doc.querySelectorAll('button[popovertarget]:enabled')) {
-    if (button.popoverTargetElement?.hasAttribute('popover')) button.dataset.adgAction = '';
+    const popup = button.popoverTargetElement;
+    if (!popup?.hasAttribute('popover')) continue;
+    button.dataset.adgAction = '';
+    if (button.hasAttribute('data-adg-hover')) hoverPopover(button, popup);
   }
   for (const link of doc.querySelectorAll('a[href],area[href]')) link.removeAttribute('href');
   const style = doc.createElement('style');
@@ -104,11 +183,14 @@ export function bindActions(iframe, ref, actions, navigate, keydown) {
     const node = event.target.closest('[data-adg-action]');
     if (!targets.has(node) || event.target.closest(':disabled,[aria-disabled=true]')) return;
     event.preventDefault();
-    navigate(targets.get(node).to);
+    const { to, change } = targets.get(node);
+    if (change) choose(node, change);
+    else navigate(to);
   }
   doc.addEventListener('click', activate);
   doc.addEventListener('submit', event => event.preventDefault());
   doc.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && doc.querySelector(':popover-open')) return;
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-adg-action]')) activate(event);
     else keydown(event);
   });

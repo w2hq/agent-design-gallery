@@ -16,6 +16,7 @@ interface Explore {
     description: string;
     cover: string;
     id?: string;
+    aliases?: Record<string, string>;
     states?: State[];
   }[];
   actions?: { from: string; selector: string; to: string; title: string }[];
@@ -51,6 +52,9 @@ export async function readExplore(directory: string): Promise<Explore | null> {
         !text(entry.description) ||
         !reference(entry.cover) ||
         (entry.id !== undefined && !text(entry.id)) ||
+        (entry.aliases !== undefined &&
+          (!object(entry.aliases) ||
+            !Object.entries(entry.aliases).every(([key, value]) => reference(key) && text(value)))) ||
         (entry.states !== undefined &&
           (!Array.isArray(entry.states) || entry.states.some(state => !text(state?.title) || !reference(state.frame))))
       )

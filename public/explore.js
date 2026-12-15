@@ -127,7 +127,10 @@ export function start(config) {
       return;
     }
     if (!active) homeScroll = body.scrollTop;
-    history.pushState({ explore: true }, '', href(ref, split));
+    const url = href(ref, split);
+    if (ref && active && states.get(ref)?.entry && states.get(ref).entry === states.get(active.ref)?.entry)
+      url.hash = location.hash;
+    history.pushState({ explore: true }, '', url);
     render();
   }
   function back() {
@@ -446,7 +449,9 @@ export function start(config) {
       if (!live || context !== active || (context.split === on && play.hasAttribute('aria-pressed'))) return;
       const version = ++transition;
       context.split = on;
-      history.replaceState(history.state, '', href(ref, on));
+      const url = href(ref, on);
+      url.hash = location.hash;
+      history.replaceState(history.state, '', url);
       play.setAttribute('aria-pressed', !on);
       split.setAttribute('aria-pressed', on);
       hints.hidden = on || !context.actions;
@@ -522,7 +527,16 @@ export function start(config) {
     body.replaceChildren();
     body.scrollTop = 0;
     const query = new URLSearchParams(location.search);
-    const ref = query.get('show');
+    let ref = query.get('show');
+    if (ref && !states.has(ref)) {
+      const old = entries.find(entry => Object.hasOwn(entry.aliases ?? {}, ref));
+      if (old) {
+        const url = href(old.cover, query.get('mode') === 'split');
+        url.hash = old.aliases[ref];
+        ref = old.cover;
+        history.replaceState(history.state, '', url);
+      }
+    }
     if (ref) scene(ref, query.get('mode') === 'split');
     else gallery();
   }
