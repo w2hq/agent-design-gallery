@@ -1,13 +1,28 @@
 .split-board {
-  position: absolute;
-  inset: 55px 0 0;
-  isolation: isolate;
-  overflow: auto;
-}
-.ex-split:has(.split-board) {
-  background: radial-gradient(circle, color-mix(in srgb, var(--iris) 14%, transparent) .8px, transparent 1px) center / 19px 19px,
+  position:absolute;inset:0;overflow:clip;touch-action:none;overscroll-behavior:contain;cursor:grab;user-select:none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--iris) 16%, transparent) .8px, transparent 1px) center / 20px 20px,
     color-mix(in srgb, var(--iris-soft) 27%, var(--surface-section));
 }
+.split-board.dragging,.split-board.dragging * {cursor:grabbing!important}
+.split-world,.split-scene {position:absolute;left:0;top:0;transform-origin:0 0;}
+.split-scene {transition:opacity .2s}
+.split-scene.folded {opacity:0;pointer-events:none}
+.split-camera,.ev-nav,.ev-footer {
+  position:absolute;z-index:4;display:flex;align-items:center;gap:3px;padding:4px;
+  background:var(--surface);border:1px solid var(--line);border-radius:13px;
+  box-shadow:0 4px 16px #27345b0d,0 1px 3px #27345b08;
+  color:var(--muted);font-size:13px;
+}
+.split-camera {bottom:16px;right:17px}
+:is(.split-camera,.ev-nav,.ev-footer) button,.ev-footer a {
+  padding:0 9px;height:30px;display:flex;align-items:center;justify-content:center;gap:5px;flex-shrink:0;
+}
+.split-camera button:nth-child(2) {font:550 12px var(--font-mono);min-width:54px}
+.split-camera button:last-child,.ev-nav button:last-child {margin-left:3px;position:relative}
+.split-camera button:last-child:before,.ev-nav button:last-child:before {
+  content:'';position:absolute;left:-4px;height:16px;width:1px;background:var(--line)
+}
+.split-board:focus-visible {outline:2px solid var(--iris);outline-offset:-2px}
 .split-layer,
 .split-mirror,
 .split-item > svg {

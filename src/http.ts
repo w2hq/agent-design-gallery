@@ -24,6 +24,7 @@ const viewerFiles: Record<string, string | undefined> = {
   '/explore-frame.js': 'explore-frame.js',
   '/explore.css': 'explore.css',
   '/explore-split.js': 'explore-split.js',
+  '/explore-camera.js': 'explore-camera.js',
   '/explore-split.css': 'explore-split.css',
   '/explore-variants.js': 'explore-variants.js',
   '/explore-variants.css': 'explore-variants.css',

@@ -1,3 +1,4 @@
+import { camera } from './explore-camera.js';
 import { icon } from './icons.js';
 
 const styleOf = node => node.ownerDocument.defaultView.getComputedStyle(node);
@@ -139,7 +140,7 @@ function pack(rows, available, height) {
     for (const a of rows) a[x] -= (lo + hi) / 2;
     return hi - lo;
   }
-  let lo = 0,
+  let lo = 0.12,
     hi = 2.25;
   for (let pass = 0; pass < 14; pass++) {
     const k = (lo + hi) / 2;
@@ -151,76 +152,109 @@ function pack(rows, available, height) {
   return (lo + hi) / 2;
 }
 
-function placeLabels(rows, width, height, margin, k) {
-  const sides = [[], []];
-  const vertical = [];
-  for (const a of [...rows].sort((a, b) => a.y - b.y)) {
-    let side = a.x < 0 ? 0 : 1;
-    const blocked = direction => rows.some(b => (b.x - a.x) * direction > 0 && Math.abs(b.y - a.y) < (b.h * k) / 2 + 8);
-    if (Math.abs(a.x) < 12) side = sides[0].length <= sides[1].length ? 0 : 1;
-    if (blocked(side ? 1 : -1)) side = 1 - side;
-    a.pole = 0;
-    // In a grid, route interior labels to a free edge, away from adjacent cells.
-    if (blocked(side ? 1 : -1)) {
-      for (const pole of a.y > 0 ? [1, -1] : [-1, 1]) {
-        const ty = a.y + pole * ((a.h * k) / 2 + 55);
-        const extent = Math.min(margin - 8, a.desired) / 2;
-        if (Math.abs(ty) + 20 > height / 2 || Math.abs(a.x) + extent > width / 2 - margin) continue;
-        if (vertical.some(b => Math.abs(b.ty - ty) < 38 && Math.abs(b.tx - a.x) < extent + b.desired / 2 + 8)) continue;
-        if (
-          rows.some(
-            b =>
-              b !== a && Math.abs(b.x - a.x) < extent + (b.w * k) / 2 + 10 && Math.abs(ty - b.y) < (b.h * k) / 2 + 24,
-          )
-        )
-          continue;
-        a.ty = ty;
-        a.tx = a.x;
-        a.pole = pole;
-        vertical.push(a);
-        break;
+// Labels and wires compete for the same free space. Try outward directions first,
+// then revisit each choice once its neighbours have claimed their positions.
+function placeLabels(rows, width, height, k) {
+  const boxes = rows.map(a => ({ x: a.x, y: a.y, w: a.w * k + 12, h: a.h * k + 12 }));
+  const overlaps = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 9 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 9;
+  function cuts({ p, q }, box) {
+    let lo = 0,
+      hi = 1;
+    for (const [axis, size] of [
+      ['x', 'w'],
+      ['y', 'h'],
+    ]) {
+      const d = q[axis] - p[axis],
+        mid = box[axis] - p[axis],
+        half = box[size] / 2 + 4;
+      if (!d) {
+        if (Math.abs(mid) > half) return false;
+        continue;
       }
-      if (a.pole) continue;
+      lo = Math.max(lo, mid / d - half / Math.abs(d));
+      hi = Math.min(hi, mid / d + half / Math.abs(d));
     }
-    if (sides[side].length >= Math.max(1, Math.floor(height / 40))) side = 1 - side;
-    sides[side].push(a);
+    return hi >= lo;
   }
-  for (const [side, items] of sides.entries()) {
-    const direction = side ? 1 : -1;
-    let y = -height / 2 - 16;
-    for (const a of items) {
-      y = a.ty = Math.max(a.y, y + 40);
-      a.direction = direction;
-      a.tx = direction * (width / 2 - margin);
+  function side({ p, q }, v) {
+    return (q.x - p.x) * (v.y - p.y) - (q.y - p.y) * (v.x - p.x);
+  }
+  const crosses = (a, b) => side(a, b.p) * side(a, b.q) < 0 && side(b, a.p) * side(b, a.q) < 0;
+  const choices = boxes.map((box, i) => {
+    const w = Math.min(238, rows[i].desired),
+      h = 31,
+      options = [];
+    for (const [dx, dy] of [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      const diagonal = dx && dy;
+      const outward = (dx * box.x) / width + (dy * box.y) / height;
+      for (const gap of [32, 58, 96, 155, 230, 335]) {
+        const p = {
+          x: box.x + dx * (box.w / 2 - (diagonal ? 2 : 0)),
+          y: box.y + dy * (box.h / 2 - (diagonal ? 2 : 0)),
+        };
+        const q = { x: p.x + dx * gap, y: p.y + dy * gap };
+        const x = dx ? q.x + dx * (w / 2 - (diagonal ? 12 : 0)) : clamp(q.x, -(width - w) / 2, (width - w) / 2),
+          y = q.y + (dy * h) / 2;
+        const label = { x, y, w, h, p, q };
+        if (boxes.some(b => overlaps(b, label))) continue;
+        const over = Math.max(0, Math.abs(x) + (w - width) / 2) + Math.max(0, Math.abs(y) + (h - height) / 2);
+        const blocks = boxes.some(b => b !== box && cuts(label, b));
+        label.score = gap + (diagonal ? 10 : 0) - outward * 78 + over * 3 + (blocks ? 900 : 0);
+        options.push(label);
+      }
     }
-    y = height / 2 + 16;
-    for (const a of items.reverse()) y = a.ty = Math.min(y - 40, a.ty);
+    return options.sort((a, b) => a.score - b.score);
+  });
+  const assigned = new Map();
+  const order = rows.map((_, i) => i).sort((a, b) => choices[a].length - choices[b].length);
+  for (let pass = 0; pass < 3; pass++) {
+    for (const i of order) {
+      assigned.delete(i);
+      let best,
+        cost = Infinity;
+      for (const label of choices[i]) {
+        if (label.score >= cost) break;
+        let value = label.score;
+        for (const other of assigned.values()) {
+          if (overlaps(label, other)) {
+            value = Infinity;
+            break;
+          }
+          if (cuts(label, other) || cuts(other, label)) value += 650;
+          if (crosses(label, other)) value += 300;
+        }
+        if (value < cost) {
+          best = label;
+          cost = value;
+        }
+      }
+      if (!best) {
+        const b = boxes[i],
+          w = Math.min(238, rows[i].desired);
+        let y = b.y;
+        const x = width / 2 + w / 2 + 40;
+        while ([...assigned.values(), ...boxes].some(t => overlaps({ x, y, w, h: 31 }, t))) y += 44;
+        best = { x, y, w, h: 31, p: { x: b.x + b.w / 2, y: b.y }, q: { x: x - w / 2, y } };
+      }
+      assigned.set(i, best);
+      rows[i].label = best;
+    }
   }
-}
-
-// A narrow portrait viewport has more room between stacked parts than beside them.
-function portraitStack(items, width, viewport) {
-  const rows = [...items].sort((a, b) => a.cy - b.cy);
-  for (let i = 1; i < rows.length; i++) {
-    const a = rows[i - 1],
-      b = rows[i];
-    if (Math.abs(a.cx - b.cx) / (a.w + b.w) > (b.cy - a.cy) / (a.h + b.h)) return;
-  }
-  const left = Math.min(...rows.map(a => a.left)),
-    right = Math.max(...rows.map(a => a.left + a.w));
-  const k = Math.min(2, (width - 44) / (right - left));
-  const total = rows.reduce((n, a) => n + a.h * k + 72, 0);
-  const height = Math.max(total + 32, viewport);
-  let y = -total / 2;
-  for (const a of rows) {
-    a.x = k * (a.cx - (left + right) / 2);
-    a.tx = clamp(a.x, -width / 2 + Math.min(width, a.desired) / 2 + 8, width / 2 - Math.min(width, a.desired) / 2 - 8);
-    a.ty = y + 20;
-    a.pole = -1;
-    a.y = y + 56 + (a.h * k) / 2;
-    y += a.h * k + 72;
-  }
-  return { height, k };
+  const all = [...boxes, ...assigned.values()];
+  const left = Math.min(...all.map(b => b.x - b.w / 2)),
+    right = Math.max(...all.map(b => b.x + b.w / 2));
+  const top = Math.min(...all.map(b => b.y - b.h / 2)),
+    bottom = Math.max(...all.map(b => b.y + b.h / 2));
+  return { left, top, w: right - left, h: bottom - top };
 }
 
 function add(parent, tag, cls) {
@@ -299,56 +333,57 @@ function control(parent, label, action) {
   return button;
 }
 
-export function splitView({ host, frame, parts = {}, variants, onVariants, onSource, onDepth }) {
+export function splitView({ host, frame, parts = {}, model, onDepth }) {
   const root = frame.contentDocument.querySelector('[data-adg-frame]');
   const path = [];
-  const board = add(host, 'div', 'split-board');
+  const cam = camera(host);
+  const board = add(cam.world, 'div', 'split-scene');
   const mirrorBody = mirror(board, frame);
   const layer = add(board, 'div', 'split-layer');
-  let rows = [];
+  let rows = [],
+    selected,
+    scene,
+    k;
   function layout(animate) {
-    if (!rows.length) return;
-    const width = board.clientWidth;
-    if (!width) return;
-    const stack = width < 640 && portraitStack(rows, width, board.clientHeight);
-    const height = stack ? stack.height : Math.max(board.clientHeight, Math.ceil(rows.length / 2) * 42 + 34);
-    const margin = Math.min(
-      Math.max(...rows.map(a => a.desired), 120) + 14,
-      width < 760 ? width * 0.3 : Math.min(width * 0.225, 265),
-    );
-    const k = stack ? stack.k : pack(rows, Math.max(70, width - 2 * margin - 52), height - 56);
-    if (!stack) placeLabels(rows, width, height, margin, k);
-    layer.style.height = px(height);
-    mirrorBody.ownerDocument.defaultView.frameElement.style.height = px(height);
+    if (!rows.length || !host.clientWidth) return;
+    const width = Math.max(370, host.clientWidth - 44);
+    const height = Math.max(440, host.clientHeight - 160);
+    const margin = Math.min(Math.max(...rows.map(a => a.desired)), width * 0.19);
+    k = pack(rows, width - 2 * margin - 42, height - 110);
+    if (width < 580 && rows.length > 4) {
+      const span = Math.max(...rows.map(a => Math.abs(a.y) * 2 + a.h * k));
+      const stretch = clamp((height - 115) / span, 1, 3);
+      for (const a of rows) a.y *= stretch;
+    }
+    const rect = placeLabels(rows, width, height, k);
+    board.style.width = px(rect.w + 20);
+    board.style.height = px(rect.h + 20);
+    scene = { x: rect.w / 2 + 10, y: rect.h / 2 + 10, w: rect.w + 20, h: rect.h + 20 };
     for (const a of rows) {
-      const dx = a.direction ?? 1;
-      const x = a.x + width / 2,
-        y = a.y + height / 2,
-        w = a.w * k,
-        h = a.h * k;
-      const tx = a.tx + width / 2,
-        ty = a.ty + height / 2;
-      const l = x - w / 2,
-        t = y - h / 2;
+      const ox = 10 - rect.left,
+        oy = 10 - rect.top;
+      const { x, y, w, p, q } = a.label;
+      const cx = a.x + ox,
+        cy = a.y + oy;
+      a.center = { x: cx, y: cy };
+      const l = cx - (a.w * k) / 2,
+        t = cy - (a.h * k) / 2;
       a.copy.style.transform = 'translate(' + px(l) + ',' + px(t) + ') scale(' + k + ')';
-      Object.assign(a.hit.style, { left: px(l - 5), top: px(t - 5), width: px(w + 10), height: px(h + 10) });
-      Object.assign(a.tag.style, {
-        left: px(tx),
-        top: px(ty),
-        maxWidth: px(stack ? width - 16 : margin - 8),
-        transform: 'translate(' + (a.pole ? -50 : dx < 0 ? -100 : 0) + '%,-50%)',
+      Object.assign(a.hit.style, {
+        left: px(l - 5),
+        top: px(t - 5),
+        width: px(a.w * k + 10),
+        height: px(a.h * k + 10),
       });
-      const endX = a.pole ? x : x + dx * (w / 2 + 9);
-      const endY = a.pole ? y + a.pole * (h / 2 + 9) : y;
-      const elbow = endX + dx * Math.min(18, Math.abs(tx - endX) * 0.32);
-      a.wire.setAttribute(
-        'd',
-        a.pole
-          ? 'M' + tx + ' ' + ty + ' L' + endX + ' ' + endY
-          : 'M' + tx + ' ' + ty + ' H' + (elbow + tx) / 2 + ' L' + elbow + ' ' + y + ' H' + endX,
-      );
-      a.point.setAttribute('cx', endX);
-      a.point.setAttribute('cy', endY);
+      Object.assign(a.tag.style, {
+        left: px(x + ox),
+        top: px(y + oy),
+        maxWidth: px(w),
+        transform: 'translate(-50%,-50%)',
+      });
+      a.wire.setAttribute('d', 'M' + (q.x + ox) + ' ' + (q.y + oy) + 'L' + (p.x + ox) + ' ' + (p.y + oy));
+      a.point.setAttribute('cx', p.x + ox);
+      a.point.setAttribute('cy', p.y + oy);
       if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const delta = px(-a.x * 0.12) + ' ' + px(-a.y * 0.12);
         for (const el of [a.hit, a.copy])
@@ -361,12 +396,72 @@ export function splitView({ host, frame, parts = {}, variants, onVariants, onSou
           );
       }
     }
+    cam.fit(scene, false);
+  }
+
+  function expand(key, node, sourceOnly = false, afterClose) {
+    if (selected?.node === node) return model.dismiss();
+    const initial = selected?.initial ?? cam.save();
+    afterClose ??= selected?.afterClose;
+    model.dismiss(false);
+    const origin = rows.find(a => a.node === node);
+    const focus = document.activeElement;
+    const anchor = origin?.center ?? scene;
+    const w = host.clientWidth,
+      h = host.clientHeight;
+    const box = origin ?? clipBox(node, root);
+    if (!box || !anchor) return;
+    const original = add(cam.world, 'div', 'ev-origin');
+    const scale = Math.min(2, 248 / box.w, 166 / box.h);
+    const art = add(original, 'div', 'ev-original');
+    const copy = replica(mirror(art, frame), { ...box, node });
+    copy.style.transform = 'scale(' + scale + ')';
+    Object.assign(art.style, { width: px(box.w * scale), height: px(box.h * scale) });
+    Object.assign(original.style, { left: px(anchor.x), top: px(anchor.y) });
+    const title = parts[key]?.title || key.split('#').at(-1) || origin?.title || root.dataset.adgFrame;
+    const collapse = control(original, '收起 ' + title, () => model.dismiss());
+    collapse.innerHTML = icon('minus', 14);
+    add(collapse, 'span').textContent = title;
+    collapse.title = title;
+    board.inert = true;
+    board.classList.add('folded');
+    if (origin) origin.tag.querySelector('button:last-child').setAttribute('aria-expanded', 'true');
+    selected = { node, initial, afterClose };
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const ratio = origin ? k / scale : Math.min(scene.w / box.w, scene.h / box.h) / scale;
+      original.animate([{ scale: String(ratio) }, { scale: '1' }], {
+        duration: 350,
+        easing: 'cubic-bezier(.2,.75,.25,1)',
+      });
+    }
+    model.show({
+      key,
+      node,
+      sourceOnly,
+      cam,
+      host,
+      anchor,
+      original,
+      title,
+      close(restore) {
+        original.remove();
+        board.inert = false;
+        board.classList.remove('folded');
+        origin?.tag.querySelector('button:last-child').removeAttribute('aria-expanded');
+        selected = null;
+        if (!restore) return;
+        if (focus?.isConnected) focus.focus({ preventScroll: true });
+        if (w !== host.clientWidth || h !== host.clientHeight) layout(false);
+        else cam.restore(initial);
+        afterClose?.();
+      },
+    });
   }
   function go(level) {
     const restore = path[level]?.node;
     const keyboard = layer.contains(document.activeElement) || document.activeElement?.matches(':focus-visible');
     path.length = level;
-    board.scrollTop = 0;
+    model.dismiss(false);
     layer.replaceChildren();
     mirrorBody.replaceChildren();
     const active = path.at(-1);
@@ -375,8 +470,8 @@ export function splitView({ host, frame, parts = {}, variants, onVariants, onSou
     for (const [index, a] of rows.entries()) {
       const { node, title, key } = a;
       const children = groups(node, root, parts);
-      const count = key ? variants(key) : 0;
-      const source = () => onSource(key || '', node);
+      const count = key ? model.count(key) : 0;
+      const source = () => expand(key || '', node, true);
       const enter = children.length
         ? () => {
             path.push(a);
@@ -401,14 +496,14 @@ export function splitView({ host, frame, parts = {}, variants, onVariants, onSou
       add(button, 'span').textContent = title;
       if (children.length) button.insertAdjacentHTML('beforeend', icon('chevron-right', 12));
       if (count) {
-        const more = control(a.tag, '浏览 ' + title + ' 的 ' + count + ' 种形态', () => onVariants(key, node));
+        const more = control(a.tag, '浏览 ' + title + ' 的 ' + count + ' 种形态', () => expand(key, node));
         more.innerHTML = icon('layout-grid', 12);
         more.append(String(count));
       } else if (children.length && key) {
         control(a.tag, '查看来源 ' + title, source).innerHTML = icon('file', 12);
       }
     }
-    for (const a of rows) a.desired = a.tag.offsetWidth;
+    for (const a of rows) a.desired = a.tag.offsetWidth + 1;
     layout(true);
     if (keyboard) (rows.find(a => a.node === restore) ?? rows[0])?.tag.querySelector('button').focus();
     onDepth(
@@ -417,22 +512,32 @@ export function splitView({ host, frame, parts = {}, variants, onVariants, onSou
       {
         key: current.wrapper?.key ?? '',
         node: current.wrapper?.node ?? root,
-        count: current.wrapper?.key ? variants(current.wrapper.key) : 0,
+        count: current.wrapper?.key ? model.count(current.wrapper.key) : 0,
       },
     );
   }
   go(0);
-  const resize = new ResizeObserver(() => layout(false));
-  resize.observe(board);
+  let size = host.clientWidth + 'x' + host.clientHeight;
+  const resize = new ResizeObserver(() => {
+    const next = host.clientWidth + 'x' + host.clientHeight;
+    if (next === size) return;
+    size = next;
+    if (selected) model.resize();
+    else layout(false);
+  });
+  resize.observe(host);
   return {
+    expand,
     back() {
+      if (model.back()) return true;
       if (!path.length) return false;
       go(path.length - 1);
       return true;
     },
     destroy() {
       resize.disconnect();
-      board.remove();
+      model.dismiss(false);
+      cam.destroy();
     },
   };
 }

@@ -136,7 +136,7 @@ export function start(config) {
   }
   function choose(entry) {
     closeMenu();
-    const dialog = el('dialog', 'ex-dialog');
+    const dialog = el('aside', 'ex-dialog');
     const heading = entry ? entry.title + ' · 页面状态' : '全部设计资产';
     dialog.setAttribute('aria-label', heading);
     const search = el('input');
@@ -144,7 +144,15 @@ export function start(config) {
     search.placeholder = entry ? '查找页面状态' : '搜索界面、组件、文件或 frame';
     search.setAttribute('aria-label', search.placeholder);
     const head = el('div', 'ex-find');
-    const close = () => dialog.close();
+    const trigger = document.activeElement;
+    const outside = event => {
+      if (!dialog.contains(event.target)) close();
+    };
+    const close = () => {
+      document.removeEventListener('pointerdown', outside, true);
+      teardown();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
     head.append(glyph('search', 19), search, button('关闭', 'x', close));
     const tabs = el('div', 'ex-filters');
     const content = el('div', 'ex-picker'),
@@ -173,7 +181,7 @@ export function start(config) {
         const done = placeholder(preview);
         try {
           const result = await mount(preview, ref);
-          if (row !== current || !dialog.open) result.dispose();
+          if (row !== current || !dialog.isConnected) result.dispose();
           else {
             result.iframe.inert = true;
             cleanup = result.dispose;
@@ -191,12 +199,9 @@ export function start(config) {
       current = null;
       if (closeMenu === close) closeMenu = () => {};
     };
-    dialog.addEventListener('close', teardown, { once: true });
     closeMenu = close;
-    dialog.onclick = e => {
-      if (e.target === dialog) close();
-    };
-    dialog.showModal();
+    document.addEventListener('pointerdown', outside, true);
+    dialog.dataset.dock = entry ? 'left' : 'right';
     search.focus();
     function draw(rows) {
       const labels = { surfaces: '界面', modules: '模块', components: '组件' };
@@ -261,6 +266,11 @@ export function start(config) {
         }
       search.oninput = filter;
       dialog.onkeydown = e => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          close();
+          return;
+        }
         if (e.key === 'Enter' && e.target === search) {
           e.preventDefault();
           current?.click();
@@ -283,7 +293,7 @@ export function start(config) {
       ensureIndex()
         .then(data => {
           done();
-          if (!dialog.open) return;
+          if (!dialog.isConnected) return;
           const refs = new Set(states.keys());
           for (const frame of data.frames) {
             const ref = frame.source + '#' + frame.name;
@@ -383,8 +393,15 @@ export function start(config) {
     });
     hints.hidden = true;
     const source = button('当前设计来源', 'file', async () => {
-      const dialog = await variants();
-      dialog?.source('', live.iframe.contentDocument.querySelector('[data-adg-frame]'));
+      const playing = !context.split;
+      if (playing) await toggle(true);
+      if (active === context)
+        splitter?.expand(
+          '',
+          live.iframe.contentDocument.querySelector('[data-adg-frame]'),
+          true,
+          playing ? () => toggle(false) : undefined,
+        );
     });
     right.replaceChildren(
       hints,
@@ -412,7 +429,15 @@ export function start(config) {
           return;
         }
         if (context !== active) return;
-        model ??= createVariants({ index: data, parts, mount, openFrame: r => navigate(r), original, ref });
+        model ??= createVariants({
+          index: data,
+          parts,
+          getTitle: id => states.get(id)?.title,
+          mount,
+          openFrame: r => navigate(r),
+          original,
+          ref,
+        });
       }
       return model;
     }
@@ -432,10 +457,10 @@ export function start(config) {
       host.hidden = trail.hidden = !on;
       if (!on) return;
       const finish = placeholder(host);
-      const modal = await variants();
+      const library = await variants();
       finish();
       if (version !== transition || !context.split || context !== active) return;
-      if (!modal) {
+      if (!library) {
         void toggle(false);
         return;
       }
@@ -443,9 +468,7 @@ export function start(config) {
         host,
         frame: live.iframe,
         parts,
-        variants: key => modal.count(key),
-        onVariants: (key, node) => modal.show(key, node),
-        onSource: (key, node) => modal.source(key, node),
+        model: library,
         onDepth(names, go, current) {
           trail.replaceChildren();
           for (const [level, label] of [entry?.title ?? name, ...names].entries()) {
@@ -458,12 +481,12 @@ export function start(config) {
               button(
                 '查看当前组件的形态',
                 'layout-grid',
-                () => modal.show(current.key, current.node),
+                () => splitter.expand(current.key, current.node),
                 '形态 ' + current.count,
               ),
             );
           else if (current.key)
-            trail.append(button('查看当前组件的来源', 'file', () => modal.source(current.key, current.node)));
+            trail.append(button('查看当前组件的来源', 'file', () => splitter.expand(current.key, current.node, true)));
         },
       });
     }
@@ -488,7 +511,6 @@ export function start(config) {
       .catch(done);
     dispose = () => {
       splitter?.destroy();
-      model?.destroy();
       live?.dispose();
     };
   }
@@ -506,6 +528,11 @@ export function start(config) {
   }
   function keydown(e) {
     if (e.defaultPrevented || document.querySelector('dialog[open],:popover-open')) return;
+    if (e.key === 'Escape' && root.querySelector('.ex-dialog')) {
+      e.preventDefault();
+      closeMenu();
+      return;
+    }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       choose();
