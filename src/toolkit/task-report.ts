@@ -83,8 +83,8 @@ function directory(task: Task) {
   let previous: string | undefined;
   return task.items
     .map((item, index) => {
-      const group = item.group ?? '本次评审';
-      const heading = group === previous ? '' : `<h2>${escape(group)}</h2>`;
+      const group = item.group;
+      const heading = !group || group === previous ? '' : `<h2>${escape(group)}</h2>`;
       previous = group;
       const sides = Object.values(item.sides);
       const hasVideo = sides.some(side => side.video);
@@ -120,9 +120,9 @@ function directory(task: Task) {
                   : '设计方案';
       return (
         heading +
-        `<a href="#${item.id}" data-index="${index}" ${needs ? 'data-attention' : ''}>
-      <span class="thumb" aria-hidden="true">${glyph(icon)}</span>
-      <span class="entry"><strong title="${escape(item.title)}">${escape(item.title)}</strong><span>${glyph(icon)}${type}</span></span>
+        `<a href="#${item.id}" data-index="${index}" aria-label="${index + 1} · ${escape(item.title)} · ${type}" ${needs ? 'data-attention' : ''}>
+      <span class="ordinal" aria-hidden="true">${index + 1}</span><span class="thumb" aria-hidden="true">${glyph(icon)}</span>
+      <span class="entry"><strong title="${escape(item.title)}">${escape(item.title)}</strong><span title="${type}">${glyph(icon)}${needs ? type : ''}</span></span>
     </a>`
       );
     })
@@ -136,6 +136,7 @@ export async function taskReport(
   thumbnail?: string,
   sibling = false,
   mode: 'offline' | 'page' | 'shell' = 'offline',
+  startPrototype = false,
 ) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
@@ -154,7 +155,7 @@ export async function taskReport(
   const selected = task.reference?.slice(0, 8);
   const icon = 'data:image/svg+xml;base64,' + mark;
   const attention = task.items.filter(item => item.attention?.length).length;
-  return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${sibling ? 'data-linked-source' : ''}><head>
+  return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${startPrototype ? 'data-start-prototype' : ''} ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${mode === 'offline' ? taskCatalogTag({ ...task, thumbnail }) : ''}
   <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script)}">
@@ -209,15 +210,20 @@ export async function taskReport(
       <div class="item-head">
         <div class="item-title"><h2 id="subject" aria-live="polite"></h2><span id="media-info"></span></div>
         <div class="item-actions">
-          <div id="format" class="segment" role="group" aria-label="查看内容">
-            <button id="still" type="button">${glyph('Image')}截图</button>
+          <div id="format" class="segment" role="group" aria-label="评审模式">
+            <button id="still" type="button">${glyph('Image')}截图预览</button>
             <button id="movie" type="button">${glyph('CirclePlay')}回放</button>
           </div>
-          <div id="prototypes"></div>
+          <div id="png-tools"></div>
+          <div id="prototype-tools" hidden>
+            ${tool('reset', 'RotateCcw', '重新开始')}
+            <a id="standalone" class="tool" hidden aria-label="独立打开原型" title="独立打开原型（从初始状态打开）">${glyph('ExternalLink')}</a>
+          </div>
         </div>
         <p id="note"></p><p id="gap"></p>
       </div>
       <div class="desk">
+        <section id="experience" aria-label="交互原型" hidden></section>
         <section id="views" aria-labelledby="subject"></section>
         <section id="empty" hidden>${glyph('CircleDashed')}<h3>待验证</h3><p></p></section>
       </div>
@@ -241,13 +247,11 @@ export async function taskReport(
       </div>
     </main>
   </div>
+  <nav id="strip" aria-label="方案缩略图" hidden></nav>
   <template id="png-actions">${pngButtons(true)}</template>
   ${exportStatus}${zoomDialog(theme, false, true)}
   <p id="feedback" role="status" hidden></p>
   <dialog id="drawer" aria-label="评审目录"></dialog>
-  <dialog id="experience" aria-labelledby="experience-name"><div><strong id="experience-name"></strong><div id="demos" class="segment" role="group" aria-label="切换原型"></div>
-    <a id="standalone" class="pill" hidden aria-label="独立打开原型" title="独立打开原型，便于标注具体元素（从初始状态打开）">${glyph('ExternalLink')}<span>独立打开</span></a>
-    ${tool('demo-link', 'Link2', '复制原型链接', '复制原型链接 · 从初始状态打开')}${tool('reset', 'RotateCcw', '重新开始')}${tool('close', 'X', '返回评审')}</div><p id="demo-status" role="status" hidden></p></dialog>
   <dialog id="guide" aria-labelledby="guide-title"><div><h3 id="guide-title">键盘快捷键</h3>${tool('close-guide', 'X', '关闭快捷键')}</div>
   ${[
     ['上一项 / 下一项', '←', '→'],
@@ -256,7 +260,7 @@ export async function taskReport(
     ['联动放大镜', 'Z'],
     ['播放 / 暂停', 'Space'],
     ['后退 / 前进 1/30 秒', ',', '.'],
-    ['返回评审', 'Esc'],
+    ['退出专注或返回预览', 'Esc'],
   ]
     .map(([text, ...keys]) => `<p>${text}${keys.map(key => `<kbd>${key}</kbd>`).join('')}</p>`)
     .join('')}

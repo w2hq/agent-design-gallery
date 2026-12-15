@@ -19,7 +19,15 @@ With a running Hub (`adg serve`), run this in a folder containing a trusted, sel
 adg review --prototype=demo.html --local
 ```
 
-Open the printed link. Add another `--prototype=alternative.html` to switch between working options without losing in-progress input. The link inside a prototype opens that option from its initial state. Return to the review to copy a clean PNG or comment using your browser's annotation tool. The reviewer controls the choice.
+To share a single offline file with both working prototypes and high-resolution screenshots, use the original HTML for each option.
+
+```sh
+adg review --prototype=demo.html --prototype=alternative.html --mode=prototype --out=review.html
+```
+
+Choose **截图预览** or **交互原型** on the same page. Select a thumbnail to switch designs. Press B to move the thumbnails between the sidebar and the bottom strip. Screenshots default to 2× at normal viewport sizes. Pass `--scale=1` for one pixel per CSS pixel. Only share self-contained HTML with synthetic data. Image-only reports contain no interactive content.
+
+Switching modes and options keeps in-progress input until the review is reloaded. Use **重新开始** to reset the active prototype.
 
 For a registered project, omit `--local` to include the review on its Hub. A fresh agent can recover the exact report from a link or find it in recent work.
 

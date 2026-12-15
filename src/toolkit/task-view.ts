@@ -1,5 +1,5 @@
 import type { ReviewControls } from './review-controls.ts';
-import type { Task, TaskItem, recordedMarkers, standaloneUrl } from './task-contract.ts';
+import type { Task, TaskItem, Role, recordedMarkers, standaloneUrl } from './task-contract.ts';
 import type { taskStage, StageState } from './task-stage.ts';
 import type { taskPlayback, PlaybackState } from './task-playback.ts';
 import type { taskOptions } from './task-options.ts';
@@ -53,8 +53,8 @@ export function mountTask(
   };
   const narrow = matchMedia('(max-width: 880px)');
   const root = document.documentElement,
-    drawer = modal('drawer'),
-    dialog = modal('experience');
+    drawer = modal('drawer');
+  let live: Role | undefined;
   const state: StageState = { mode: '', film: false, crop: false, split: 50 };
   const clock: PlaybackState = { time: 0, rate: 1, playing: false };
   let stage: ReturnType<typeof makeStage> | undefined;
@@ -69,7 +69,7 @@ export function mountTask(
       el('feedback').hidden = true;
     }, 3000);
   }
-  const preview = options(items, labels, indicator, standalone);
+  const preview = options(standalone);
   if (items.length === 1 && !narrow.matches) root.classList.add('collapsed');
   btn('scale').addEventListener('click', () => stage?.fit());
   const loupe = magnifier();
@@ -78,11 +78,6 @@ export function mountTask(
       for (const motion of document.getAnimations())
         if (motion instanceof CSSTransition || motion instanceof CSSAnimation) motion.cancel();
   });
-  function prototype(url: string, title: string) {
-    player?.pause();
-    preview(url, title, items[index].id);
-  }
-  btn('close').onclick = () => dialog.close();
   btn('close-guide').onclick = () => modal('guide').close();
   btn('keys').onclick = () => modal('guide').showModal();
   function indicator(track: HTMLElement) {
@@ -92,7 +87,7 @@ export function mountTask(
     track.style.setProperty('--width', active.offsetWidth + 'px');
   }
   const resize = new ResizeObserver(entries => entries.forEach(entry => indicator(entry.target as HTMLElement)));
-  resize.observe(el('demos'));
+
   resize.observe(el('format'));
   resize.observe(el('modes'));
   function panel() {
@@ -103,7 +98,16 @@ export function mountTask(
       'aria-expanded',
       String(narrow.matches ? drawer.open : !root.classList.contains('collapsed')),
     );
-    el('rail').inert = root.classList.contains('collapsed');
+    const collapsed = narrow.matches ? !drawer.open : root.classList.contains('collapsed');
+    el('rail').inert = !narrow.matches && collapsed;
+    const strip = el('strip');
+    strip.hidden = !collapsed || items.length < 2;
+    const entries = el('entries');
+    const parent = strip.hidden ? el('outline') : strip;
+    if (entries.parentElement !== parent) {
+      parent.insertBefore(entries, parent.querySelector('.rail-foot'));
+      links[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
   }
   function directory() {
     if (root.classList.contains('studio')) studio();
@@ -111,6 +115,7 @@ export function mountTask(
       if (drawer.open) drawer.close();
       else {
         drawer.showModal();
+        panel();
         links[index].focus();
       }
     } else {
@@ -143,6 +148,20 @@ export function mountTask(
     split: 'SquareSplitHorizontal',
     difference: 'Blend',
   };
+  function roles(item: TaskItem) {
+    return (['proposal', 'implemented', 'approved', 'before'] as Role[]).filter(role => item.sides[role]?.prototype);
+  }
+  function destination(item: TaskItem) {
+    const available = roles(item);
+    const role = live && (available.includes(live) ? live : available[0]);
+    return '#' + item.id + (role ? '?try=' + role : '');
+  }
+  function selectPrototype(role: Role | undefined) {
+    if (live === role) return;
+    live = role;
+    render();
+    reflect();
+  }
   function render() {
     const item = items[index];
     const headings: Record<string, string> = { ...labels, ...item.labels };
@@ -152,7 +171,34 @@ export function mountTask(
     const media = Object.values(item.sides);
     const videos = media.some(m => m.video);
     const pictures = media.some(m => m.image);
-    el('format').hidden = !media.some(m => m.image && m.video);
+    stage = undefined;
+    player = undefined;
+    for (const [i, link] of links.entries()) link.setAttribute('href', destination(items[i]));
+    const replay = media.some(m => m.image && m.video);
+    const format = el('format');
+    btn('still').hidden = !pictures;
+    btn('movie').hidden = !videos || (!replay && pictures);
+    format.hidden = format.querySelectorAll('button:not([hidden])').length < 2;
+    btn('movie').setAttribute('aria-pressed', String(!live && state.film));
+    btn('still').setAttribute('aria-pressed', String(!live && !state.film));
+    for (const b of format.querySelectorAll<HTMLButtonElement>('[data-demo]'))
+      b.setAttribute('aria-pressed', String(b.dataset.demo === live));
+    indicator(format);
+    el('png-tools').replaceChildren();
+    el('prototype-tools').hidden = !live;
+    el('feedback').hidden = true;
+    el('empty').hidden = !!media.length;
+    el('views').hidden = !!live || !media.length;
+    el('actions').replaceChildren();
+    preview(item, live, live ? item.title + ' · ' + headings[live] : '');
+    if (live) {
+      el('views').replaceChildren();
+      el('player').hidden = el('modes').hidden = btn('copy-view').hidden = true;
+      el('media-info').textContent = item.sides[live]?.capture?.viewport.replace('x', ' × ') ?? '';
+      clock.playing = false;
+      loupe.reset(false);
+      return;
+    }
     const modes = el('modes');
     const sides = Object.keys(item.sides);
     const compare = sides.length > 1;
@@ -190,11 +236,7 @@ export function mountTask(
     modes.hidden = !compare;
     for (const b of modes.querySelectorAll('button'))
       b.setAttribute('aria-pressed', String(state.mode === b.dataset.mode));
-    btn('movie').setAttribute('aria-pressed', String(state.film));
-    btn('still').setAttribute('aria-pressed', String(!state.film));
     indicator(modes);
-    indicator(el('format'));
-    el('actions').replaceChildren();
     if (item.focus && (pictures || videos)) {
       const b = button(state.crop ? '查看全图' : '聚焦细节', state.crop ? 'Scan' : 'Focus', () => {
         state.crop = !state.crop;
@@ -204,10 +246,7 @@ export function mountTask(
       b.setAttribute('aria-pressed', String(state.crop));
       el('actions').append(b);
     }
-    el('empty').hidden = !!media.length;
-    el('views').hidden = !media.length;
-    el('feedback').hidden = true;
-    const next = makeStage(item, state, controls, headings, glyph, prototype, feedback);
+    const next = makeStage(item, state, controls, headings, glyph, selectPrototype, feedback);
     stage = next;
     btn('copy-view').hidden =
       !el('views').querySelector('.layer :is(img,video)') || !!el('views').querySelector('.prototype-only');
@@ -222,7 +261,8 @@ export function mountTask(
     loupe.update();
   }
   function setFilm(on: boolean) {
-    if (on === state.film) return;
+    if (!live && on === state.film) return;
+    live = undefined;
     state.film = on;
     render();
   }
@@ -231,9 +271,10 @@ export function mountTask(
   const show = () => {
     const [id, params] = location.hash.slice(1).split('?');
     const query = new URLSearchParams(params);
+    const start = !id && root.hasAttribute('data-start-prototype');
     index = Math.max(
       0,
-      items.findIndex(item => item.id === id),
+      items.findIndex(item => (start ? roles(item).length > 0 : item.id === id)),
     );
     const row = items[index];
     const headings: Record<string, string> = { ...labels, ...row.labels };
@@ -281,17 +322,21 @@ export function mountTask(
       .map(item => messages[item])
       .filter(Boolean)
       .join(' ');
-    el('prototypes').replaceChildren();
+    el('format')
+      .querySelectorAll('[data-demo]')
+      .forEach(b => b.remove());
     const media = Object.values(row.sides);
     el('gap').textContent = media.length ? warning : '';
     el('empty').querySelector('p')!.textContent = media.length ? '' : warning;
-    const demos = Object.entries(row.sides).filter(([, m]) => m.prototype && (m.video || m.image));
-    for (const [role, { prototype: url }] of demos) {
-      const b = button(demos.length > 1 ? headings[role] + ' · 体验' : '体验原型', 'MousePointer2', () =>
-        prototype(url!, row.title + ' · ' + headings[role]),
+    const demos = roles(row);
+    const requested = query.get('try');
+    live = demos.find(role => role === requested) ?? (start ? demos[0] : undefined);
+    for (const role of demos) {
+      const b = button(demos.length > 1 ? headings[role] + ' · 原型' : '交互原型', 'MousePointer2', () =>
+        selectPrototype(role),
       );
-      b.className = 'pill primary';
-      el('prototypes').append(b);
+      b.dataset.demo = role;
+      el('format').append(b);
     }
     state.crop = !!row.focus && query.get('full') !== '1';
     state.split = Math.max(0, Math.min(100, Number(query.get('split') ?? 50) || 0));
@@ -306,15 +351,11 @@ export function mountTask(
     clock.playing = false;
     render();
     loupe.restore(query.get('lens'));
-    const role = query.get('try');
-    if (role && Object.hasOwn(row.sides, role)) {
-      const url = row.sides[role as keyof TaskItem['sides']]?.prototype;
-      if (url) prototype(url, row.title + ' · ' + headings[role]);
-    }
+    if (start) reflect();
     document.querySelector('main')!.scrollTop = 0;
   };
   const step = (d: number) => {
-    if (items[index + d]) location.hash = items[index + d].id;
+    if (items[index + d]) location.hash = destination(items[index + d]);
   };
   btn('prev').onclick = () => step(-1);
   btn('next').onclick = () => step(1);
@@ -324,7 +365,7 @@ export function mountTask(
         const at = (index + i) % items.length;
         if (items[at].attention?.length) {
           if (at === index && drawer.open) drawer.close();
-          else location.hash = items[at].id;
+          else location.hash = destination(items[at]);
           break;
         }
       }
@@ -336,7 +377,8 @@ export function mountTask(
         previews.unobserve(target);
         const link = target as HTMLAnchorElement;
         const row = items[Number(link.dataset.index)];
-        const media = row.sides.implemented ?? row.sides.proposal ?? row.sides.approved ?? row.sides.before;
+        const sides = [row.sides.implemented, row.sides.proposal, row.sides.approved, row.sides.before];
+        const media = sides.find(side => side?.image) ?? sides.find(side => side?.video);
         const thumb = link.querySelector<HTMLElement>('.thumb')!;
         if (media?.image) {
           const image = new Image();
@@ -382,25 +424,8 @@ export function mountTask(
     }
     return url;
   }
-  let statusTimer: ReturnType<typeof setTimeout> | undefined;
-  btn('demo-link').onclick = async () => {
-    const status = el('demo-status');
-    try {
-      await navigator.clipboard.writeText(cleanUrl().href);
-      status.textContent = '已复制原型链接，将从初始状态打开';
-    } catch {
-      status.textContent = '无法写入剪贴板，可复制地址栏中的链接';
-    }
-    status.hidden = false;
-    clearTimeout(statusTimer);
-    statusTimer = setTimeout(() => {
-      status.hidden = true;
-    }, 2600);
-  };
-  dialog.addEventListener('close', () => {
-    el('demo-status').hidden = true;
-  });
   function position() {
+    if (live) return destination(items[index]);
     const q = new URLSearchParams();
     if (state.mode && state.mode !== 'compare' && Object.keys(items[index].sides).length > 1) q.set('view', state.mode);
     if (state.mode === 'split') q.set('split', String(state.split));
@@ -415,7 +440,7 @@ export function mountTask(
   }
   // Keep annotations and reloads on the same evidence without adding a history entry per adjustment.
   function reflect() {
-    if (dialog.open || (location.hash && location.hash.slice(1).split('?')[0] !== items[index].id)) return;
+    if (location.hash && location.hash.slice(1).split('?')[0] !== items[index].id) return;
     const hash = position();
     if (hash !== location.hash) history.replaceState(null, '', hash);
   }
@@ -454,6 +479,8 @@ export function mountTask(
     else if ((key === 'z' || (key === 'escape' && loupe.enabled())) && !btn('loupe').hidden) btn('loupe').click();
     else if (key === 'b') directory();
     else if (key === 'f' || (key === 'escape' && root.classList.contains('studio'))) studio();
+    else if (key === 'escape' && live && Object.values(items[index].sides).some(side => side.image || side.video))
+      selectPrototype(undefined);
     else if (key === '?') modal('guide').showModal();
     else if (!el('player').hidden && (key === ',' || key === '.')) player?.step(key === ',' ? -1 : 1);
     else if (

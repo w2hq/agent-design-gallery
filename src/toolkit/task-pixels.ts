@@ -23,11 +23,13 @@ export async function measurePixels({
   regions,
   exportCrops,
   inspectAlpha,
+  scale = 1,
 }: {
   image: string;
   regions: (ReturnType<typeof pixelRegions>[number] & { glyphSlant?: number })[];
   exportCrops: boolean;
   inspectAlpha?: boolean;
+  scale?: number;
 }) {
   const source = new Image();
   source.src = image;
@@ -36,7 +38,7 @@ export async function measurePixels({
   const context = canvas.getContext('2d', { willReadFrequently: true })!;
   return regions.map(({ rect, threshold, glyphSlant }) => {
     const [x, y, width, h] = rect;
-    if (x + width > source.naturalWidth || y + h > source.naturalHeight)
+    if ((x + width) * scale > source.naturalWidth || (y + h) * scale > source.naturalHeight)
       return { rect, threshold, warning: 'Outside the ' + source.naturalWidth + 'x' + source.naturalHeight + ' PNG.' };
     const glyphSeam = glyphSlant !== undefined;
     const w = width - Math.abs(glyphSlant ?? 0);
@@ -46,7 +48,7 @@ export async function measurePixels({
       context.imageSmoothingEnabled = false;
       context.setTransform(1, 0, -glyphSlant / h, 1, Math.min(0, glyphSlant), 0);
     }
-    context.drawImage(source, x, y, width, h, 0, 0, width, h);
+    context.drawImage(source, x * scale, y * scale, width * scale, h * scale, 0, 0, width, h);
     const data = context.getImageData(0, 0, w, h).data;
     const edge: number[] = [];
     for (let i = 0; i < w; i++) edge.push(i * 4, ((h - 1) * w + i) * 4);

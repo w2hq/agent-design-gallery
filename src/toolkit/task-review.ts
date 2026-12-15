@@ -253,6 +253,8 @@ type TaskOptions = {
   local?: boolean;
   title?: string;
   labels?: string[];
+  startPrototype?: boolean;
+  scale?: number;
   viewport?: string;
 };
 export async function taskReview(config: ProjectConfig, file: string | string[], options: TaskOptions) {
@@ -273,6 +275,8 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   const { task, previews, checks, jobs, reference, files, pages, dir } = Array.isArray(file)
     ? await prototypeTask(file, config.root, options, theme, signal)
     : await withTaskImages(signal, readImage => loadTask(path.resolve(config.root, file), readImage));
+  if (options.startPrototype && !task.items.some(item => Object.values(item.sides).some(m => m.prototype)))
+    invalid('--mode=prototype requires an embedded HTML prototype.');
   await collect(config, jobs, theme, signal, checks);
   for (const { row, capture, record, media, field } of pages) {
     try {
@@ -380,7 +384,7 @@ async function generate(config: ProjectConfig, file: string | string[], options:
   signal.throwIfAborted();
   const directory = options.local ? localReviewDirectory(config.root) : config.output;
   const sibling = !options.out && reference?.file === path.join(directory, 'task-' + reference?.sha256 + '.html');
-  const html = await taskReport(task, previews, theme, thumbnail, sibling);
+  const html = await taskReport(task, previews, theme, thumbnail, sibling, 'offline', options.startPrototype);
   const sha256 = digest(html);
   const output = path.resolve(config.root, options.out ?? path.join(directory, 'task-' + sha256 + '.html'));
   const reserved = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/i.exec(path.basename(output))?.[1];

@@ -17,16 +17,24 @@ function invalid(message: string): never {
   throw new CliError('USAGE_INVALID', 'Task capture: ' + message);
 }
 
+function density(viewport: { width: number; height: number }, scale?: unknown) {
+  const large = viewport.width * viewport.height > (4096 * 4096) / 4;
+  if (scale === undefined) return large ? 1 : 2;
+  if (scale !== 1 && scale !== 2) invalid('Use scale 1 or 2.');
+  if (scale === 2 && large) invalid('Use scale 1 for viewports exceeding 4194304 CSS pixels.');
+  return scale;
+}
+
 function parse(input: unknown) {
-  const fields = ['url', 'html', 'viewport', 'locale', 'actions', 'ready'];
+  const fields = ['url', 'html', 'viewport', 'locale', 'actions', 'ready', 'scale'];
   if (
     !input ||
     typeof input !== 'object' ||
     Array.isArray(input) ||
     Object.keys(input).some(key => !fields.includes(key))
   )
-    invalid('Use only url or html, viewport, locale, actions and ready.');
-  const { url, html, viewport: size, locale = 'en-US', actions, ready } = input as Record<string, unknown>;
+    invalid('Use only url or html, viewport, scale, locale, actions and ready.');
+  const { url, html, viewport: size, scale, locale = 'en-US', actions, ready } = input as Record<string, unknown>;
   if ((url === undefined) === (html === undefined)) invalid('Provide exactly one of url or html.');
   if (html !== undefined && (typeof html !== 'string' || path.isAbsolute(html) || !/\.html?$/i.test(html)))
     invalid('Use a relative path to a standalone HTML file.');
@@ -47,7 +55,7 @@ function parse(input: unknown) {
     if (typeof value === 'object' && Object.keys(value).length !== 2)
       invalid('Use only selector and value for fill, or selector and key for press.');
   }
-  return { target, html, viewport, locale: Intl.getCanonicalLocales(locale)[0] };
+  return { target, html, viewport, scale, locale: Intl.getCanonicalLocales(locale)[0] };
 }
 
 async function prototype(dir: string, file: string, signal?: AbortSignal) {
@@ -68,7 +76,7 @@ async function prototype(dir: string, file: string, signal?: AbortSignal) {
 export async function prototypeTask(
   files: string[],
   root: string,
-  options: { title?: string; labels?: string[]; viewport?: string },
+  options: { title?: string; labels?: string[]; viewport?: string; scale?: number },
   theme: Theme,
   signal: AbortSignal,
 ) {
@@ -94,7 +102,7 @@ export async function prototypeTask(
     const title = options.labels?.[i]?.trim() || label || path.parse(file).name;
     const target = sceneTarget({ url: 'http://127.0.0.1/' });
     const { png, capture, preview, controlChecks } = await captureLocalPage(
-      { target, viewport, html, signal, locale: 'en-US', preview: true },
+      { target, viewport, html, signal, locale: 'en-US', preview: true, scale: density(viewport, options.scale) },
       theme,
     );
     const proposal = {
@@ -106,7 +114,7 @@ export async function prototypeTask(
     const id = 'option-' + index;
     if (preview) previews.set(id, preview);
     if (controlChecks) checks.set(proposal, controlChecks);
-    items.push({ id, title: files.length > 1 ? index + ' · ' + title : title, sides: { proposal } });
+    items.push({ id, title, sides: { proposal } });
   }
   const task: Task = { title: options.title ?? (items.length === 1 ? items[0].title : '方案对比'), items };
   return { task, previews, checks, jobs: [], reference: undefined, files: undefined, pages: [], dir: root };
@@ -118,6 +126,7 @@ export async function captureTaskPage(
 ): Promise<{ image: string; preview?: string; video?: string; capture: TaskCapture; controlChecks?: ControlChecks }> {
   const source = parse(input);
   const { viewport, locale, target } = source;
+  const scale = density(viewport, source.scale === undefined ? 1 : source.scale);
   let temporary: string | undefined;
   try {
     signal?.throwIfAborted();
@@ -131,7 +140,7 @@ export async function captureTaskPage(
       capture,
       preview: snapshot,
       controlChecks,
-    } = await captureLocalPage({ target, viewport, locale, html, signal, preview }, theme, recording);
+    } = await captureLocalPage({ target, viewport, locale, html, signal, preview, scale }, theme, recording);
     signal?.throwIfAborted();
     const image = 'data:image/png;base64,' + png.toString('base64');
     if (!recording) return { image, capture, preview: snapshot, controlChecks };

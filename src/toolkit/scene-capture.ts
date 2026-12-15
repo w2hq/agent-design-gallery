@@ -182,6 +182,7 @@ interface LocalPage {
   locale: string;
   html?: Buffer;
   preview?: boolean;
+  scale?: number;
   signal?: AbortSignal;
 }
 
@@ -275,6 +276,7 @@ async function run(
       () =>
         browser.newContext({
           viewport,
+          deviceScaleFactor: local?.scale ?? 1,
           colorScheme: theme,
           extraHTTPHeaders: headers,
           reducedMotion: recording ? 'no-preference' : 'reduce',
@@ -417,13 +419,14 @@ async function run(
       signal,
     );
     const preview =
-      local?.html && local.preview
+      local?.html && local.preview && local.scale !== 2
         ? await abortable(() => staticPreview(page, png), signal).catch(() => undefined)
         : undefined;
     const controlChecks = job.inspect
-      ? await abortable(() => checkControls(page, png), AbortSignal.any([signal, AbortSignal.timeout(1500)])).catch(
-          () => ({ tested: {}, unmeasured: {}, findings: [], unavailable: true }),
-        )
+      ? await abortable(
+          () => checkControls(page, png, local?.scale),
+          AbortSignal.any([signal, AbortSignal.timeout(1500)]),
+        ).catch(() => ({ tested: {}, unmeasured: {}, findings: [], unavailable: true }))
       : undefined;
     signal.throwIfAborted();
     return { png, capture, preview, controlChecks };

@@ -262,7 +262,7 @@ function locateControls() {
   return { probes: probes.concat(headings), limited, skipped };
 }
 
-export async function checkControls(page: Page, png: Buffer): Promise<ControlChecks> {
+export async function checkControls(page: Page, png: Buffer, scale = 1): Promise<ControlChecks> {
   const clipping = checkControlClipping(page.locator('html'));
   const { probes, limited, skipped } = await page.evaluate(locateControls);
   const result: ControlChecks = await page.evaluate(inspectArtwork).catch(() => ({
@@ -290,6 +290,7 @@ export async function checkControls(page: Page, png: Buffer): Promise<ControlChe
     const measurements = await blank.evaluate(measurePixels, {
       image: 'data:image/png;base64,' + png.toString('base64'),
       regions,
+      scale,
       exportCrops: false,
     });
     let index = 0;

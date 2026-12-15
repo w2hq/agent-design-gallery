@@ -164,15 +164,15 @@ Use separate invocations for scene and TSX frame reviews. Mixed projects review 
 Choose the shortest route for the decision.
 
 ```sh
-adg review --prototype=<file.html>... [--label=<name>...] [--title=<title>] [--viewport=<w>x<h>] [--local | --out=<name.html>] [--theme=system|light|dark] --json
-adg review --task=<file.json> [--local | --out=<name.html>] [--theme=system|light|dark] --json
+adg review --prototype=<file.html>... [--label=<name>...] [--title=<title>] [--viewport=<w>x<h>] [--scale=1|2] [--mode=screenshot|prototype] [--local | --out=<name.html>] [--theme=system|light|dark] --json
+adg review --task=<file.json> [--mode=screenshot|prototype] [--local | --out=<name.html>] [--theme=system|light|dark] --json
 adg review --recent [--local] --json
 adg review --read=<file.html|hub-url> [--item=<id>] [--out-dir=<folder>] --json
 adg review --read=<file.html|hub-url> [--item=<id>] --blind --out-dir=<folder> --json
 adg review --read=<file.html|hub-url> [--item=<id>] --pixels=<x,y,width,height[,threshold]>... [--out-dir=<folder>] --json
 ```
 
-**Prototype shortcut.** Trusted standalone HTML runs in isolated Chromium at 1440×900 or the specified viewport. Each proposal (`option-01`, …) includes its PNG and HTML. Titles use `<title>` or ordered `--label` values. Share `data.localUrl` or `data.items[i].prototypeUrls.proposal` for a fresh start. Switching preserves state until exit.
+**Prototype shortcut.** Isolated Chromium captures trusted HTML at 1440×900 by default. Each option includes HTML and a PNG (2× through 4,194,304 CSS pixels, otherwise 1×). Use physical pixels for crops and `--pixels`, CSS pixels for controls. Titles use `<title>` or ordered `--label` values. Hub and offline reports start on screenshots unless `--mode=prototype` or a direct link overrides it. Switching preserves state until reset or reload.
 
 Overview and zoom can show a script-free snapshot for a single matching prototype without focus or recording. Capture-size mismatches fall back to PNG. Comparisons, loupe and exports retain captured pixels.
 
@@ -262,7 +262,7 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
 - Optional project-relative `files` returns omitted registered scenes in `data.scope.candidates` and `unmappedFiles`. Matches are exact `scene.sources` only. Inspect callers separately. Candidates stay outside the report.
 - Supply a title and ordered, nonempty items with titles and unique IDs (`[a-z0-9][a-z0-9_-]*`). `group` collects adjacent items. `labels` names roles. Use `note` for context, `issue` for problems and `gap` for missing evidence. Each item needs evidence or a gap. Link with `#<id>`.
 - `before`, `proposal` and `implemented` accept PNG or static WebP `image`, MP4/WebM `video` and standalone HTML `prototype`. Use trusted inline scripts. The sandbox blocks Hub origin access, external dependencies and form submissions. Project `scene` supplies PNG and optional WebM. Avoid duplicate media. Choose either proposal or approved per item.
-- For a one-off rendered state supply `capture` with a loopback HTTP(S) `url` or a relative `html` file inside the task directory. Use a trusted local app and synthetic inputs. Supply `viewport` (default 1440x900, each side 1–4096), optional `locale` (default en-US), `actions` and `ready.selector`. Actions follow the [scene action format](design-toolkit.md#scenes), for example `[{"hover":"#mode"},{"click":"#mode"},{"waitFor":"#menu"}]`. Captures block cross-origin requests and WebSockets. Standalone HTML must carry its own dependencies. Use `capture` without `scene`, `image` or `video`. Add `prototype` to make the HTML available to try.
+- `capture` takes a loopback HTTP(S) `url` or self-contained `html` under the task directory, optional `viewport` (1440x900, sides 1–4096), `scale` (1 or 2, default 1), `locale` (en-US), [actions](design-toolkit.md#scenes) and `ready.selector`. Use trusted apps and synthetic inputs. Cross-origin requests and WebSockets are blocked. Pair with `prototype` for interaction. Excludes `scene`, `image` and `video`.
 - Static WebP inputs are decoded offline by Chromium and stored as transparent-capable PNGs. Each WebP is limited to 64 MiB, 8192 px per edge and 16,777,216 pixels. PNG imports retain the original bytes.
 - `focus: [x,y,width,height]` highlights an area of the original media. For moved details, pass separate rectangles, e.g. `"focus":{"approved":[10,10,200,80],"implemented":[20,30,200,80]}`. Compare at the same scale by default. Slide between equal-sized images with the same crop or full view. The original PNG controls keep full resolution.
 - When timing matters, `record: true` on a `capture` or `scene` adds WebM. Captures expose viewport, locale, theme and operation names. Recorded marks carry measured `atMs` and optional click `downMs`. A wait marks completion. Steps without an observed input can lack marks. Optional item `markers` such as `[{"atMs":300,"label":"Press"}]` supply increasing integer milliseconds on the common timeline. Replay keeps the recordings' original time.

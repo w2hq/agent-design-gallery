@@ -73,5 +73,13 @@ export async function taskPlayer(content: Buffer, wrapped: boolean, localState?:
   const theme = /\bdata-theme="(dark|light|system)"/.exec(header)?.[1] ?? 'system';
   const linked = /\sdata-linked-source[\s>]/.test(header);
   const previews = await readPreviews(task, source, localState);
-  return taskReport(task, previews, theme, undefined, linked, wrapped ? 'shell' : 'page');
+  return taskReport(
+    task,
+    previews,
+    theme,
+    undefined,
+    linked,
+    wrapped ? 'shell' : 'page',
+    /\sdata-start-prototype[\s>]/.test(header),
+  );
 }

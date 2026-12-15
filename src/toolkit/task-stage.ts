@@ -1,4 +1,4 @@
-import type { TaskItem, Media } from './task-contract.ts';
+import type { TaskItem, Media, Role } from './task-contract.ts';
 import type { ReviewControls, ZoomView } from './review-controls.ts';
 
 export interface StageState {
@@ -14,12 +14,13 @@ export function taskStage(
   controls: ReviewControls,
   labels: Record<string, string>,
   glyph: (name: string) => SVGSVGElement,
-  prototype: (url: string, title: string) => void,
+  prototype: (role: Role) => void,
   feedback: (message: string) => void,
 ) {
   const views = document.getElementById('views')!;
   const overview = document.getElementById('media-info')!;
   const multiple = Object.keys(row.sides).length > 1;
+  const inlineTools = !multiple && !!Object.values(row.sides)[0]?.prototype && !state.film;
   const layers = new Map<string, Media>(Object.entries(row.sides));
   if (row.difference) layers.set('difference', { image: row.difference });
   const sides = [...layers.keys()].filter(role => role !== 'difference');
@@ -134,7 +135,7 @@ export function taskStage(
   function fit() {
     const visible = [...sizes].filter(([, p]) => p.width && p.height);
     const scales = visible.map(([figure, p]) =>
-      Math.min(figure.clientWidth / p.width, (figure.clientHeight - 38) / p.height),
+      Math.min(figure.clientWidth / p.width, (figure.clientHeight - (inlineTools ? 0 : 38)) / p.height),
     );
     const common = Math.min(...scales);
     if (common <= 0 || !visible.length) return;
@@ -200,7 +201,11 @@ export function taskStage(
           head.append(caption(key, false), caption(roles[1], false));
           frame.prepend(head);
         }
-      } else frame.prepend(caption(key, Boolean(images.has(key) && !video)));
+      } else {
+        const head = caption(key, Boolean(images.has(key) && !video));
+        if (inlineTools) document.getElementById('png-tools')!.append(...head.querySelectorAll('button'));
+        else frame.prepend(head);
+      }
       const layer = make('div', 'layer');
       stage.append(layer);
       if (video) {
@@ -232,7 +237,7 @@ export function taskStage(
         const b = make('button', 'pill primary');
         b.type = 'button';
         b.append(glyph('MousePointer2'), '打开交互原型');
-        b.onclick = () => prototype(media.prototype!, title);
+        b.onclick = () => prototype(key as Role);
         stage.classList.add('prototype-only');
         stage.append(b);
         plane.width = 660;

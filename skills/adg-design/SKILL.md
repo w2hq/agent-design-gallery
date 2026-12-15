@@ -46,6 +46,8 @@ For one or more trusted, self-contained HTML prototypes, skip setup, task JSON a
 adg review --prototype="$run/a.html" --prototype="$run/b.html" --title="Chart controls" --local --json
 ```
 
+For a shareable offline review, replace `--local` with `--out=review.html`. Include each original self-contained prototype to preserve both modes. Add `--mode=prototype` for an interactive start. Use image inputs alone only for a still-only review. The prototype shortcut captures 2× PNGs up to 4,194,304 CSS pixels and 1× above that. Use `--scale=1` for CSS-pixel measurements or 1× comparisons.
+
 Use `--local` for a loopback-only link without registration. Omit it in a registered project to make the review discoverable there. Default preview size is 1440×900. Set `--viewport=1200x768` when relevant. Give the reviewer one clickable link. Use `data.items[i].prototypeUrls.proposal` to start directly in an interactive option or `data.localUrl` for the overview. For element-level IAB Annotation, share `data.items[i].standaloneUrls.proposal` when available or choose **独立打开** in the local prototype header. The standalone view starts from the initial state. Briefly name the action to try and the decision at stake. Never include credentials in a shared link.
 
 For feedback on a review, read the actual shared report. A link with a position selects the corresponding item. Inspect the returned PNGs and trusted prototype source. Recreate the reported state and fix the relevant path. Reuse the same item IDs and title for the revision. Share its new link and keep the old version intact.
