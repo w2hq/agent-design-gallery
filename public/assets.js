@@ -329,7 +329,7 @@ export function arrange(data, { placed, previousGroups } = {}) {
   };
 }
 
-function formShell(form) {
+export function formShell(form) {
   const escape = value =>
     String(value).replace(
       /[&<>"']/g,

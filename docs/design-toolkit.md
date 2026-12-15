@@ -35,6 +35,10 @@ adg service migrate
 
 The default TSX builder uses string JSX with `Frame` and `Icon` imports from `adg`. Export reusable functions and default-export frame declarations. Use HTML `class` attributes. Browser scripts, event handlers, React hooks and npm imports are outside this mode. See [asset rules](asset-rules.md#layers-and-placement) for placement.
 
+### Explore gallery
+
+Opt in with `design/explore.json` containing `title` and `entries: [{title, description, cover, states: [{title, frame}]}]`. Use design-relative `source.tsx#frame` for covers and states. Optional JS-free `actions: [{from, selector, to, title}]` bind CSS selectors between frames (`from` allows `#*`, `to` allows `back`). Optional `parts` maps `source.tsx#Export` to overrides (`title`, `transparent` for wrappers, `examples` listing frames containing the part). Run `adg check` for references and selectors. Append `?show=surfaces%2Finbox.tsx%23list&mode=split` to the viewer base for decomposition.
+
 ### Scenes
 
 Register a development module as `sceneProvider` in project config. Set project-level `sources: []` when the project has no design TSX. This disables TSX discovery and keeps independent architecture discovery. It differs from each scene's `sources` index.

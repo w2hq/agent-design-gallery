@@ -20,13 +20,17 @@ interface ObservedSource<Frame extends ObservedFrame> {
 }
 const entities: Record<string, string> = { quot: '"', amp: '&', lt: '<', gt: '>', '#39': "'" };
 
-export function frameOwners(html: string) {
-  const result = new Map<string, FrameOwner>();
+export function* frameOwnerInstances(html: string) {
   for (const [, encoded] of html.matchAll(/\bdata-adg-owners="([^"]*)"/g)) {
     const value = encoded.replace(/&(quot|amp|lt|gt|#39);/g, (_, entity: string) => entities[entity]);
     const owners = JSON.parse(value) as FrameOwner[];
-    for (const owner of owners) result.set(JSON.stringify(owner), owner);
+    yield* owners;
   }
+}
+
+export function frameOwners(html: string) {
+  const result = new Map<string, FrameOwner>();
+  for (const owner of frameOwnerInstances(html)) result.set(JSON.stringify(owner), owner);
   return [...result.values()];
 }
 

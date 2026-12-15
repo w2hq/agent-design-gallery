@@ -5,6 +5,7 @@ import { gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 // License: Adapted from ARC's MIT License tooling/design-server.mjs.
 import { createServerMotion, playableLayers } from './server-motion.ts';
+import { exploreFile, exploreIndex, readExplore } from './explore.ts';
 import { createRecentRoutes, isRecentRoute } from './server-recent.ts';
 import {
   collectProject,
@@ -167,6 +168,7 @@ export async function startServer({
     buildStore: BuildStore | undefined,
     viewerCache: Awaited<ReturnType<typeof createViewerCache>> | undefined,
     codePaths = new Set<string>();
+  let exploration: { revision: number; index: ReturnType<typeof exploreIndex> } | undefined;
   const cacheDirectoryFor = (directory: string) => path.join(stateDirectory, 'cache', digest(directory));
   const readProject = () => ({ root: root!, activeProject, sources, codePaths });
   const recent = createRecentRoutes({ readProject, baseManifest: () => baseManifest(), cacheDirectoryFor });
@@ -549,6 +551,8 @@ export async function startServer({
         !stamps.length &&
         !affected.size &&
         !grouping &&
+        !observed.includes(exploreFile) &&
+        !observed.includes('implementation.json') &&
         !legacyDirty &&
         !configChanged &&
         !tokensChanged &&
@@ -1084,6 +1088,33 @@ export async function startServer({
         response.writeHead(405);
         response.end();
         return;
+      }
+      if (url.pathname === '/explore' || url.pathname === '/explore-index') {
+        const version = revision;
+        const current = () => {
+          if (closing || version !== revision)
+            throw Object.assign(Error('Gallery changed; retry after refresh.'), { name: 'AbortError' });
+        };
+        const config = root ? await readExplore(root) : null;
+        current();
+        if (!config || !activeProject || !root) return json(response, 200, null);
+        if (url.pathname === '/explore') return json(response, 200, { ...config, revision });
+        if (exploration?.revision !== version) {
+          const names = [...files.keys()]
+            .filter(name => name.endsWith('.tsx') && !isFeatureInternal(name, sources))
+            .sort(lexical);
+          const index = exploreIndex({ ...activeProject, design: root }, names, name => {
+            current();
+            return sourceBuild(name);
+          });
+          exploration = { revision, index };
+          index.catch(() => {
+            if (exploration?.index === index) exploration = undefined;
+          });
+        }
+        const result = await exploration.index;
+        current();
+        return json(response, 200, { ...result, revision });
       }
       if (url.pathname === '/events') {
         response.writeHead(200, {

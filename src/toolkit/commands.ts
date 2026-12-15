@@ -4,6 +4,7 @@ import type { IndexedFrame, IndexedBuild } from './project-index.ts';
 import type { RectEdges } from './frame-primitives.ts';
 import type { GitRevision } from './arch-git.ts';
 import type { ImpactRow } from './impact.ts';
+import { readExplore, exploreReferences, exploreFile } from '../explore.ts';
 import { libraryInventory } from './library-inventory.ts';
 import { labelResolver } from './motion-label.ts';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
@@ -630,6 +631,8 @@ export async function check(
       }
     }
     const directories = sourceDirectories(config);
+    const explore = !session && !args.length ? await readExplore(config.design) : null;
+    const unmatched = new Set(explore?.actions);
     const chapterSources = listSources(config.design, directories);
     const chapterFiles = chapterSources.map(file => relative({ root: config.design }, file));
     const chapters = chapterWarnings(chapterFiles, readGroups(config.design, directories), directories);
@@ -883,6 +886,30 @@ export async function check(
         ));
         if (shared) await loadAnalysisFrame(target, frame, theme, { reuseDocument });
         else await loadFrame(target, frame, theme);
+        if (unmatched.size && theme === 'light') {
+          const source = relative({ root: config.design }, job.file);
+          const candidates = [...unmatched].filter(
+            a => a.from === source + '#' + frame.name || a.from === source + '#*',
+          );
+          if (candidates.length) {
+            const matches = await browserTask(browser, () =>
+              target.evaluate(
+                selectors =>
+                  selectors.map(selector => {
+                    try {
+                      return !!document.querySelector(selector);
+                    } catch {
+                      return false;
+                    }
+                  }),
+                candidates.map(a => a.selector),
+              ),
+            );
+            candidates.forEach((action, i) => {
+              if (matches[i]) unmatched.delete(action);
+            });
+          }
+        }
         return browserTask(browser, () =>
           target.evaluate(
             (architecture ? arch!.inspectArchLabels : inspectFrame) as (args: InspectOptions | undefined) => Problem[],
@@ -938,6 +965,17 @@ export async function check(
       }
     }
     if (planningFailure) throw planningFailure;
+    if (explore && !failedSources.size) {
+      const entries = new Map<string, IndexedFrame[]>();
+      for (const [name, built] of allBuilt) {
+        const source = relative({ root: config.design }, path.join(config.root, name));
+        if (name.endsWith('.tsx') && !isFeatureInternal(source, directories)) entries.set(source, built.frames);
+      }
+      const issues = exploreReferences(explore, entries);
+      for (const action of unmatched) issues.add(`No matching element in ${action.from}: ${action.selector}`);
+      for (const message of issues)
+        add({ code: 'EXPLORE_REFERENCE_INVALID', message }, path.join(config.design, exploreFile));
+    }
     const moments = new Set(
       [...(session?.views[1].built ?? allBuilt).values()].flatMap(built =>
         built.frames.flatMap(frame => (frame.expressive ? [frame.expressive] : [])),

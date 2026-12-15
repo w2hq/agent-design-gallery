@@ -1,0 +1,122 @@
+.split-board {
+  position: absolute;
+  inset: 55px 0 0;
+  isolation: isolate;
+  overflow: auto;
+}
+.ex-split:has(.split-board) {
+  background: radial-gradient(circle, color-mix(in srgb, var(--iris) 14%, transparent) .8px, transparent 1px) center / 19px 19px,
+    color-mix(in srgb, var(--iris-soft) 27%, var(--surface-section));
+}
+.split-layer,
+.split-mirror,
+.split-item > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+}
+.split-mirror,
+.split-item > svg {
+  pointer-events: none;
+  z-index: 1;
+}
+.split-item {
+  --tone:var(--iris);
+  @supports (color:oklch(from red l c h)) {
+    --tone: oklch(from var(--iris) l min(c,.16) calc(h + var(--tone-angle)));
+  }
+  --rim: color-mix(in srgb, var(--tone) 26%, var(--surface));
+  --tint: color-mix(in srgb, var(--tone) 8%, var(--surface));
+}
+.split-item .split-hit {
+  position: absolute;
+  cursor:pointer;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--rim), var(--shadow-lift);
+  border-radius: var(--radius-card);
+  transition: box-shadow .16s;
+}
+.split-item:is(:hover,:focus-within) .split-hit {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--tone), var(--shadow-float);
+}
+.split-item > svg {
+  z-index: 2;
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 1.25;
+  opacity: .64;
+}
+.split-item circle {
+  stroke: var(--surface);
+  fill: var(--tone);
+}
+.split-item:is(:hover,:focus-within) > svg {
+  opacity: 1;
+  stroke-width: 1.7;
+}
+.split-label {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  width:max-content;
+  align-items: stretch;
+  height: 31px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--rim);
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-lift);
+  color: var(--text);
+  font: 600 var(--text-meta)/1 var(--font-mono);
+}
+.split-label button {
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--radius-artboard);
+}
+.split-label button:first-child {
+  min-width: 0;
+}
+.split-label button:first-child::before {
+  content:'';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.split-label button span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.split-label button+button {
+  color: var(--tone);
+  background: var(--tint);
+  font-variant-numeric: tabular-nums;
+}
+.split-item:is(:hover,:focus-within) .split-label {
+  border-color:var(--tone);
+}
+.split-label button:enabled:hover {
+  background: var(--tint);
+}
+.split-label button+button:enabled:hover {
+  color:var(--surface);
+  background:var(--tone);
+}
+@media (max-width: 760px) {
+  .split-label {font-size:var(--text-caption)}
+  .split-label button {gap:3px;padding:0 4px;}
+  .split-label button:first-child::before {display:none;}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .split-label, .split-item>svg { animation: split-reveal .3s .11s backwards; }
+}
+@keyframes split-reveal {from {opacity:0}}
