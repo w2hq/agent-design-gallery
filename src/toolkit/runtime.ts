@@ -25,6 +25,8 @@ export interface FrameProps {
   variant?: string;
   title?: string;
   entry?: string;
+  stateOf?: string;
+  samples?: readonly { name: string; title?: string; fixture: string; state: string; capture?: Capture }[];
   subjects?: string;
   links?: Record<string, string | { to: string; title?: string }>;
   children?: unknown;

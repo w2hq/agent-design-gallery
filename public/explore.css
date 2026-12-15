@@ -129,3 +129,9 @@
 #explore .ex-group[aria-expanded=true] .ex-icon{transform:rotate(90deg)}
 #explore .ex-group:hover,#explore .ex-more:hover{background:var(--wash)}
 #explore .ex-more{justify-content:center;color:var(--iris)}
+#explore .ex-results:has(.ex-branch) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:start}
+#explore .ex-results > :not(.ex-has-branch,.ex-branch) {grid-column:1/-1}
+#explore .ex-branch {margin:0 6px;height:32px;gap:4px;font-size:12px;background:var(--iris-soft);color:var(--iris);font-variant-numeric:tabular-nums}
+#explore .ex-branch[aria-expanded=true] .ex-icon {transform:rotate(90deg)}
+#explore .ex-child {padding-left:32px;background:linear-gradient(var(--line),var(--line)) 18px 0/1px 100% no-repeat}
+#explore .ex-child .ex-name strong {font-size:13px}

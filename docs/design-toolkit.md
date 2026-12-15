@@ -1,20 +1,20 @@
 # Design toolkit
 
-Consumer authoring and workflow contract for `@whzxc/agent-design-gallery` (`adg`). Run `adg <command> --help --json` for live CLI flags and [agent-interface.md](agent-interface.md) for JSON envelopes and error codes.
+Authoring contract for `@whzxc/agent-design-gallery` (`adg`). See `adg <command> --help --json` and [CLI contracts](agent-interface.md).
 
 Product code owns the shipped UI. Use [source tracks](asset-rules.md#source-tracks) only for a managed library.
 
 ## Task review
 
-Start with the [decision at hand](../skills/adg-design/SKILL.md#start-from-the-decision). Skip stages the user has already settled.
+Follow the [current decision](../skills/adg-design/SKILL.md#start-from-the-decision). Skip settled stages.
 
-- **Style exploration.** Leave the structure and controls open within the brief. Show the defining section as soon as the look is clear. Pause for feedback.
-- **Design refinement.** Let the reviewer try the key action in a focused prototype. Use `adg review --prototype=demo.html --local` for a one-off standalone prototype. Repeat `--prototype` for alternatives.
-- **Product implementation.** Implement the requested change and verify the real flow. Share one focused review for a substantial visible change. Make small, clear fixes directly.
+- **Style.** Show the defining section and pause.
+- **Refinement.** Demonstrate the key action with `adg review --prototype=demo.html --local`. Repeat `--prototype` for alternatives.
+- **Implementation.** Verify the real flow. Share one focused review for substantial visible changes. Make small fixes directly.
 
-After the first look, use [independent review and pixel inspection](../skills/adg-design/SKILL.md#inspect-the-rendered-result) where useful. Choose measurements from the rendered design.
+Use [independent review and pixel inspection](../skills/adg-design/SKILL.md#inspect-the-rendered-result) as needed. Measure rendered designs.
 
-For acceptance across related states, use [task review](agent-interface.md#task-review). Recover the chosen report with `adg review --read="$link" --json`. Match data, focus and actions in the product. Check the primary action, secondary controls, adjacent dialogs and recovery. Use recordings only for questions that depend on timing. Keep one-off evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
+For related states, use [task review](agent-interface.md#task-review). Read it with `adg review --read="$link" --json`. Match product data, focus and actions. Check the primary action, secondary controls, adjacent dialogs and recovery. Record only for timing. Keep evidence in the run directory. Promote repeated, hard-to-reach or high-risk states to [scenes](#scenes).
 
 ## One-time name migration
 
@@ -40,6 +40,9 @@ The default TSX builder uses string JSX with `Frame` and `Icon` imports from `ad
 Use `design/explore.json` with `{title, entries: [{id?,title,description,cover}]}`. A `source.tsx#frame` cover includes its chapter or file. Frame props:
 
 - `title` defaults to variant or name. `entry` selects an entry id.
+- `stateOf="inbox"` nests another render (e.g. a different viewport) under a same-source primary.
+- Use `data-adg-state="folder=sent"` on slots, `hidden` for inactive choices and `data-adg-set="folder=sent"` on triggers.
+- `samples={[{name:'sent',fixture:'mail-sent',state:'folder=sent'}]}` projects local slots into a named Compare frame. Join choices with `&`. Dimensions and capture inherit. Add `capture` to override or `title` for a Gallery preset.
 - `subjects="Card Badge"` curates examples by export (or `source.tsx#Export`).
 - `links={{button:'#draft'}}` overrides shared `data-adg-to="surfaces/inbox#list"`. CSS targets accept `back`, `#frame`, `file[.tsx]#frame` or `{to,title}`.
 

@@ -813,6 +813,7 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       const plane = makePlane(index, side, effectiveTheme(card));
       if (frameReady.has(plane.firstElementChild!)) decodes.push(frameReady.get(plane.firstElementChild!));
       const images = plane.firstElementChild!.shadowRoot?.querySelectorAll('img') ?? plane.querySelectorAll('img');
+      for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
       decodes.push(...[...images].map(image => image.decode()));
       pane.querySelector('.stage')!.prepend(plane);
     }

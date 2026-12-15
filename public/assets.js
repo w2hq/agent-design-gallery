@@ -373,6 +373,7 @@ async function prepareSource(asset, built, theme, signal) {
         } else {
           frame.contentDocument.body.innerHTML = formShell(form);
         }
+        for (const image of frame.contentDocument.images) if (image.loading === 'lazy') image.loading = 'eager';
         await Promise.all([...frame.contentDocument.images].map(image => image.decode().catch(() => {})));
       }
       await frame.contentDocument.fonts.ready;

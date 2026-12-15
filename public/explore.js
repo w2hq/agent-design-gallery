@@ -76,7 +76,9 @@ export function start(config) {
   const states = new Map();
   function register(gallery) {
     ({ entries, actions, parts } = gallery);
-    for (const entry of entries) for (const state of entry.states) states.set(state.frame, { ...state, entry });
+    for (const entry of entries) {
+      for (const state of [...entry.states, ...entry.variants]) states.set(state.frame, { ...state, entry });
+    }
   }
   const root = document.querySelector('.gallery');
   root.id = 'explore';
@@ -126,6 +128,29 @@ export function start(config) {
   }
   const library = button('搜索全部设计资产', 'search', () => choose(), '全部资产');
   library.append(el('kbd', '', /Mac/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'));
+  function resolvePreset(url, ref) {
+    const preset = index?.gallery.presets[ref];
+    if (!preset) return ref;
+    const params = new URLSearchParams(url.hash.slice(1));
+    for (const [key, value] of new URLSearchParams(preset.state)) params.set(key, value);
+    url.searchParams.set('show', preset.frame);
+    url.hash = params.toString();
+    return preset.frame;
+  }
+  function selectedRefs() {
+    const params = localState();
+    const selected = new Set();
+    for (const variant of states.get(active?.ref)?.entry.variants ?? []) {
+      if (
+        variant.stateOf === active?.ref &&
+        variant.preset &&
+        [...new URLSearchParams(variant.preset)].every(([k, value]) => params.get(k) === value)
+      )
+        selected.add(variant.frame);
+    }
+    if (!selected.size) selected.add(active?.ref);
+    return selected;
+  }
   function navigate(ref, split = false, ownerKey) {
     if (ref === 'back') {
       back();
@@ -135,8 +160,15 @@ export function start(config) {
     const url = href(ref, split);
     const same = ref && active && states.get(ref)?.entry && states.get(ref).entry === states.get(active.ref)?.entry;
     const params = same ? localState() : new URLSearchParams();
+    if (!ownerKey) {
+      for (const variant of states.get(ref)?.entry.variants ?? []) {
+        if (variant.stateOf === ref && variant.preset)
+          for (const key of new URLSearchParams(variant.preset).keys()) params.delete(key);
+      }
+    }
     if (ownerKey) params.set('locate', ownerKey);
     url.hash = params.toString();
+    resolvePreset(url, ref);
     history.pushState({ explore: true }, '', url);
     render();
   }
@@ -221,7 +253,7 @@ export function start(config) {
       const records = rows.map(ref => {
         const state = states.get(ref);
         const [source, frame] = ref.split('#');
-        const title = state?.title || frame;
+        const title = state?.title || index?.gallery.presets[ref]?.title || frame;
         const keys = owners.get(ref) ?? [];
         const group = state?.group;
         const record = {
@@ -233,13 +265,24 @@ export function start(config) {
           keys,
           search: [ref, state?.entry.title, group, title, ...keys].join(' ').toLowerCase(),
         };
-        if (entry && group) {
+        if (entry && group && !state.stateOf) {
           if (!sections.has(group)) sections.set(group, []);
           sections.get(group).push(record);
         }
         return record;
       });
-      const expanded = new Set([states.get(active?.ref)?.group]);
+      const branches = new Map();
+      if (entry)
+        for (const record of records) {
+          const parent = record.state?.stateOf;
+          if (!parent) continue;
+          if (!branches.has(parent)) branches.set(parent, []);
+          branches.get(parent).push(record);
+        }
+      const selectedIds = selectedRefs();
+      const parent = states.get([...selectedIds][0])?.stateOf;
+      const expanded = new Set([states.get(parent ?? active?.ref)?.group]);
+      const opened = new Set([parent]);
       function filter() {
         current = null;
         list.replaceChildren();
@@ -272,7 +315,7 @@ export function start(config) {
             ),
             names,
           );
-          if (ref === active?.ref) {
+          if (selectedIds.has(ref)) {
             row.append(glyph('check'));
             row.setAttribute('aria-current', 'true');
             selected = row;
@@ -280,14 +323,49 @@ export function start(config) {
           row.dataset.ref = ref;
           row.onclick = () => {
             close();
-            if (locate || ref !== active?.ref) navigate(ref, !!locate || !!active?.split, locate);
+            if (locate || !selectedIds.has(ref)) navigate(ref, !!locate || !!active?.split, locate);
           };
           row.onpointerenter = row.onfocus = () => focus(row, ref);
           list.append(row);
         }
+        function branch(record) {
+          append(record);
+          const children = branches.get(record.ref);
+          if (!children) return;
+          const open = opened.has(record.ref);
+          const toggle = button(
+            record.title + '的形态',
+            'chevron-right',
+            () => {
+              if (open) opened.delete(record.ref);
+              else opened.add(record.ref);
+              const y = list.scrollTop;
+              filter();
+              list.scrollTop = y;
+              [...list.querySelectorAll('.ex-branch')]
+                .find(b => b.dataset.parent === record.ref)
+                ?.focus({ preventScroll: true });
+            },
+            String(children.length),
+          );
+          toggle.classList.add('ex-branch');
+          toggle.dataset.parent = record.ref;
+          toggle.setAttribute('aria-expanded', open);
+          list.lastElementChild.classList.add('ex-has-branch');
+          list.append(toggle);
+          if (open)
+            for (const child of children) {
+              append(child);
+              list.lastElementChild.classList.add('ex-child');
+            }
+        }
         if (entry && !query) {
-          for (const record of records) if (!record.state?.group) append(record);
+          for (const record of records) if (!record.state?.group && !record.state?.stateOf) branch(record);
           for (const [name, items] of sections) {
+            if (items.length === 1 && entry.variants.length) {
+              branch(items[0]);
+              continue;
+            }
             const header = el('button', 'ex-group');
             header.append(glyph('chevron-right', 14), el('strong', '', name), el('span', '', String(items.length)));
             header.setAttribute('aria-expanded', expanded.has(name));
@@ -302,12 +380,14 @@ export function start(config) {
                 ?.focus({ preventScroll: true });
             };
             list.append(header);
-            if (expanded.has(name)) for (const item of items) append(item);
+            if (expanded.has(name)) for (const item of items) branch(item);
           }
         } else {
           const matches = records.filter(
             record =>
-              (!category || layer(record.ref) === category) && words.every(word => record.search.includes(word)),
+              (query || (!record.state?.stateOf && !index?.gallery.presets[record.ref])) &&
+              (!category || layer(record.ref) === category) &&
+              words.every(word => record.search.includes(word)),
           );
           let start = 0;
           const more = el('button', 'ex-more', '显示更多');
@@ -332,10 +412,12 @@ export function start(config) {
           cleanup();
         }
       }
-      if (entry) tabs.append(el('strong', '', heading + ' · ' + rows.length));
+      if (entry) tabs.append(el('strong', '', heading + ' · ' + entry.states.length));
       else
         for (const k of ['', ...layers]) {
-          const n = k ? rows.filter(r => layer(r) === k).length : rows.length;
+          const n = rows.filter(
+            r => !states.get(r)?.stateOf && !index?.gallery.presets[r] && (!k || layer(r) === k),
+          ).length;
           const b = el('button', '', (k ? labels[k] || k : '全部') + ' ' + n);
           b.setAttribute('aria-pressed', !k);
           b.onclick = () => {
@@ -358,7 +440,7 @@ export function start(config) {
         }
         if (['ArrowUp', 'ArrowDown'].includes(e.key) && current) {
           e.preventDefault();
-          const from = e.target.closest('.ex-group,.ex-more') ?? current;
+          const from = e.target.closest('.ex-group,.ex-more,.ex-branch') ?? current;
           const next = e.key === 'ArrowDown' ? from.nextElementSibling : from.previousElementSibling;
           if (next) {
             if (!next.dataset.ref) return next.focus();
@@ -370,19 +452,21 @@ export function start(config) {
       filter();
     }
     const owners = new Map();
-    if (entry) draw(entry.states.map(s => s.frame));
+    if (entry) draw([...entry.states, ...entry.variants].map(s => s.frame));
     else {
       const done = placeholder(list);
       ensureIndex()
         .then(data => {
           done();
           if (!dialog.isConnected) return;
-          const refs = new Set(states.keys());
+          const refs = new Set(entries.flatMap(e => e.states.map(state => state.frame)));
           for (const frame of data.frames) {
             const ref = frame.source + '#' + frame.name;
-            refs.add(ref);
+            if (!states.get(ref)?.stateOf) refs.add(ref);
             owners.set(ref, frame.owners);
           }
+          for (const e of entries) for (const variant of e.variants) refs.add(variant.frame);
+          for (const [id, preset] of Object.entries(data.gallery.presets)) if (preset.title) refs.add(id);
           draw([...refs]);
         })
         .catch(done);
@@ -626,6 +710,13 @@ export function start(config) {
     Promise.all([mounted, ensureIndex()])
       .then(([bindLinks]) => {
         if (active !== context) return;
+        if (index.gallery.presets[ref]) {
+          const url = new URL(location.href);
+          resolvePreset(url, ref);
+          history.replaceState(history.state, '', url);
+          render();
+          return;
+        }
         const state = states.get(ref);
         entry = state?.entry;
         name = state?.title ?? name;
@@ -638,7 +729,7 @@ export function start(config) {
           select.setAttribute('aria-label', select.title);
           select.prepend(el('span', 'ex-section', entry.title), glyph('chevron-right', 14));
         }
-        context.actions = bindLinks(actions);
+        context.actions = bindLinks(actions, index.gallery.presets);
         play.disabled = split.disabled = source.disabled = false;
         void toggle(initialSplit);
       })

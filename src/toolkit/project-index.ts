@@ -67,6 +67,7 @@ interface ProjectIndexOptions {
   environmentRoot?: string;
 }
 export interface IndexedFrameMetadata extends Omit<FrameProps, 'children'> {
+  preset?: string;
   html: string;
   frame?: boolean;
   kitResources?: string;

@@ -18,7 +18,7 @@ import {
 } from './project.ts';
 import { themeCss, parseTokens } from './tokens.ts';
 import { motionPrimitives, motionTokenCss } from './motion-primitives.ts';
-import { componentOwner, withDesignScope } from './runtime.ts';
+import { componentOwner, transferFrameOrigin, withDesignScope } from './runtime.ts';
 import { decodeHTML } from 'entities';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import { CliError, classifyError } from '../cli-output.ts';
@@ -150,6 +150,80 @@ function trimTransforms() {
   while (sourceTransforms.size > 256 || transformBytes > transformLimit)
     forgetTransform(sourceTransforms.keys().next().value!);
 }
+// Project only the declared axes. Slice the source so SVG, owner locators
+// and unrelated state groups keep their original markup.
+function expandSamples(frame: AuthoredFrame): AuthoredFrame[] {
+  const samples = frame?.samples;
+  if (samples === undefined) return [frame];
+  if (!Array.isArray(samples) || frame.stateOf || (frame.kind && frame.kind !== 'screen'))
+    throw Error('Declare samples on a primary screen Frame');
+  const nodes: DefaultTreeAdapterTypes.ChildNode[] = [
+    ...parseFragment(frame.html, { sourceCodeLocationInfo: true }).childNodes,
+  ];
+  const slots = new Map<string, DefaultTreeAdapterTypes.Element[]>();
+  while (nodes.length) {
+    const node = nodes.pop()!;
+    if (!('tagName' in node)) continue;
+    nodes.push(...node.childNodes);
+    const state = node.attrs.find(attr => attr.name === 'data-adg-state')?.value;
+    if (!state) continue;
+    const list = slots.get(state) ?? [];
+    list.push(node);
+    slots.set(state, list);
+  }
+  const generated = samples.map(sample => {
+    if (!sample || typeof sample.fixture !== 'string' || !sample.fixture.trim() || typeof sample.state !== 'string')
+      throw Error('Each sample needs a name, fixture and state');
+    const choices = new Map<string, string>();
+    for (const pair of sample.state.split('&')) {
+      const [key, value] = pair.split('=');
+      if (!/^[\w.-]+=[\w.-]+$/.test(pair) || ['locate', 'trail'].includes(key) || choices.has(key) || !slots.has(pair))
+        throw Error('Invalid or missing local state for ' + sample.name + ': ' + pair);
+      choices.set(key, value);
+    }
+    const remove: { startOffset: number; endOffset: number }[] = [];
+    for (const [pair, elements] of slots) {
+      const [key, value] = pair.split('=');
+      if (!choices.has(key)) continue;
+      for (const element of elements) {
+        const location = element.sourceCodeLocation;
+        if (!location?.startTag) throw Error('Expected an explicit element for ' + pair);
+        if (choices.get(key) !== value) remove.push(location);
+        else if (location.attrs?.hidden) remove.push(location.attrs.hidden);
+      }
+    }
+    let html = '',
+      offset = 0;
+    for (const range of remove.sort((a, b) => a.startOffset - b.startOffset)) {
+      if (range.startOffset < offset) continue;
+      html += frame.html.slice(offset, range.startOffset);
+      offset = range.endOffset;
+    }
+    html += frame.html.slice(offset);
+    const result: AuthoredFrame = {
+      frame: true,
+      name: sample.name,
+      title: sample.title,
+      stateOf: frame.name,
+      preset: sample.state,
+      fixture: sample.fixture,
+      capture: sample.capture ?? frame.capture,
+      width: frame.width,
+      height: frame.height,
+      locale: frame.locale,
+      expressive: frame.expressive,
+      kitResources: frame.kitResources,
+      html,
+    };
+    transferFrameOrigin(frame, result);
+    return result;
+  });
+  const primary = { ...frame };
+  delete primary.samples;
+  transferFrameOrigin(frame, primary);
+  return [primary, ...generated];
+}
+
 function validateFrame(frame: AuthoredFrame, study: boolean) {
   if (!frame?.frame || typeof frame.name !== 'string' || !frame.name.trim())
     throw Error('Default export must return named Frames');
@@ -164,7 +238,7 @@ function validateFrame(frame: AuthoredFrame, study: boolean) {
       throw Error('Invalid Frame locale; use a BCP 47 language tag.');
     }
   }
-  for (const key of ['group', 'variant', 'title', 'entry', 'subjects'] as const) {
+  for (const key of ['group', 'variant', 'title', 'entry', 'stateOf', 'subjects'] as const) {
     const value = frame[key];
     if (value !== undefined && (typeof value !== 'string' || !value || value !== value.trim()))
       throw Error(`Invalid Frame ${key}; use a nonempty trimmed string`);
@@ -559,7 +633,7 @@ async function buildDesignSource(
   }
   if (typeof mod.default !== 'function' && !(allowEmpty && mod.default === undefined))
     throw Error(`${relative(config, file)}: export a default function returning Frames`);
-  const { value: frames, dynamic: renderDynamic } = await observeBuildReads(() =>
+  const { value: authored, dynamic: renderDynamic } = await observeBuildReads(() =>
     mod.default === undefined
       ? []
       : adapter
@@ -576,6 +650,13 @@ async function buildDesignSource(
             return items as AuthoredFrame[];
           })(),
   );
+  const frames = authored.flatMap(frame => {
+    try {
+      return expandSamples(frame);
+    } catch (error) {
+      throw Error(`${relative(config, file)}: ${frame?.name ?? '-'}: ${(error as Error).message}`);
+    }
+  });
   const names = new Set();
   const study = isStudySource(sourceName);
   for (const frame of frames) {

@@ -6,7 +6,10 @@ interface PaintBox {
 }
 export async function observeFrame() {
   await document.fonts.ready;
-  await Promise.allSettled([...document.images].map(image => image.decode()));
+  // Lazy images in inactive slots never intersect the capture viewport.
+  const images = [...document.images];
+  for (const image of images) if (image.loading === 'lazy') image.loading = 'eager';
+  await Promise.allSettled(images.map(image => image.decode()));
   const root = document.querySelector('[data-adg-frame]')!;
   const { relativeBox, textRects, reads } = (
     globalThis as {

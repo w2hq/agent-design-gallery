@@ -262,7 +262,7 @@ export const reactAdapter = {
 export type Capture = ({ region: string; selector?: never; page?: never } | { selector: string; region?: never; page?: never } | { page: true; region?: never; selector?: never }) & { viewport?: string; origin?: string; clicks?: string[] };
 export interface FrameParent { source: string; frame: string; selector: string }
 export type FrameKind = 'screen' | 'specimen' | 'host';
-export interface FrameProps { name: string; kind?: FrameKind; width?: number; height?: number; fixture?: string; capture?: Capture; parent?: FrameParent; note?: string; locale?: string; proposed?: string; expressive?: string; group?: string; variant?: string; title?: string; entry?: string; subjects?: string; links?: Record<string, string | { to: string; title?: string }>; children?: Content }
+export interface FrameProps { name: string; kind?: FrameKind; width?: number; height?: number; fixture?: string; capture?: Capture; parent?: FrameParent; note?: string; locale?: string; proposed?: string; expressive?: string; group?: string; variant?: string; title?: string; entry?: string; stateOf?: string; samples?: readonly { name: string; title?: string; fixture: string; state: string; capture?: Capture }[]; subjects?: string; links?: Record<string, string | { to: string; title?: string }>; children?: Content }
 export interface IconProps { "data-adg-id"?: string; name: string; size?: number; class?: string; className?: string }
 export function Frame(props: FrameProps): any;
 export function Icon(props: IconProps): any;

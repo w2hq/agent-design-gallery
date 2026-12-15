@@ -103,7 +103,12 @@ function target(source: string, to: string) {
 
 export function resolveExplore(config: Explore, sources: Map<string, IndexedFrameMetadata[]>, groups: Groups) {
   const issues = new Set<string>();
-  const entries = config.entries.map(entry => ({ ...entry, states: [...(entry.states ?? [])] }));
+  const entries = config.entries.map(entry => ({
+    ...entry,
+    states: [...(entry.states ?? [])],
+    variants: [] as (State & { stateOf: string; preset?: string })[],
+  }));
+  const presets: Record<string, { frame: string; state: string; title?: string }> = {};
   const byId = new Map<string, (typeof entries)[number]>();
   const bySource = new Map<string, (typeof entries)[number]>();
   for (const [i, entry] of entries.entries()) {
@@ -137,9 +142,20 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
       for (const key of keys) owners.add(key);
       const title = frame.title ?? frame.variant ?? frame.name;
       titles.set(id, title);
-      const entry = frame.entry ? byId.get(frame.entry) : bySource.get(source);
+      const parent = frame.stateOf && sources.get(source)?.find(item => item.name === frame.stateOf);
+      if (frame.stateOf && (!parent || parent.stateOf || (frame.entry && frame.entry !== parent.entry)))
+        issues.add(id + ': stateOf must identify a primary frame in the same source and entry');
+      const entryId = parent ? parent.entry : frame.entry;
+      const entry = entryId ? byId.get(entryId) : bySource.get(source);
       if (frame.entry && !entry) issues.add(id + ': unknown entry ' + frame.entry);
-      if (entry) {
+      if (parent) {
+        const stateOf = source + '#' + parent.name;
+        if (!frame.preset || frame.title) entry?.variants.push({ frame: id, title, stateOf, preset: frame.preset });
+        if (frame.preset) {
+          presets[id] = { frame: stateOf, state: frame.preset, title: frame.title };
+          continue;
+        }
+      } else if (entry) {
         const group =
           frame.group || (frame.kind === 'specimen' ? '组件示例' : frame.kind === 'host' ? '平台差异' : undefined);
         entry.states.push({ frame: id, title, group: entry.cover === id ? undefined : group });
@@ -202,7 +218,7 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
       if (keys && !keys.includes(key)) issues.add('Frame ' + example + ' does not contain ' + key + '.');
     }
   }
-  return { gallery: { title: config.title, entries, actions, parts }, issues };
+  return { gallery: { title: config.title, entries, actions, parts, presets }, issues };
 }
 
 type Build = { hash: string; frames: IndexedFrameMetadata[] };
@@ -243,28 +259,30 @@ export async function exploreIndex(
   async function describe(source: string) {
     const built = await build(source);
     metadata.set(source, built.frames);
-    return built.frames.map(frame => {
-      const counts = new Map<string, number>();
-      for (const owner of frameOwnerInstances(frame.html)) {
-        const id = owner.source + '#' + owner.export;
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-      }
-      const repeated = [...counts].filter(([, n]) => n > 1);
-      return {
-        source,
-        version: built.hash,
-        name: frame.name,
-        width: frame.width,
-        height: frame.height,
-        kind: frame.kind,
-        fixture: frame.fixture,
-        group: frame.group,
-        title: frame.title,
-        variant: frame.variant,
-        owners: [...counts.keys()],
-        instances: repeated.length ? Object.fromEntries(repeated) : undefined,
-      };
-    });
+    return built.frames
+      .filter(frame => !frame.preset)
+      .map(frame => {
+        const counts = new Map<string, number>();
+        for (const owner of frameOwnerInstances(frame.html)) {
+          const id = owner.source + '#' + owner.export;
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+        const repeated = [...counts].filter(([, n]) => n > 1);
+        return {
+          source,
+          version: built.hash,
+          name: frame.name,
+          width: frame.width,
+          height: frame.height,
+          kind: frame.kind,
+          fixture: frame.fixture,
+          group: frame.group,
+          title: frame.title,
+          variant: frame.variant,
+          owners: [...counts.keys()],
+          instances: repeated.length ? Object.fromEntries(repeated) : undefined,
+        };
+      });
   }
   const rows: Awaited<ReturnType<typeof describe>>[] = [];
   let next = 0;
@@ -276,7 +294,7 @@ export async function exploreIndex(
     }
   }
   await Promise.all(Array.from({ length: 4 }, worker));
-  const bySource = new Map(sources.map((source, i) => [source, rows[i].map(frame => frame.name)]));
+  const bySource = new Map(sources.map(source => [source, metadata.get(source)!.map(frame => frame.name)]));
   const { gallery, issues } = resolveExplore(
     explore,
     new Map(sources.map(name => [name, metadata.get(name)!])),

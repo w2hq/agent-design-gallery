@@ -89,6 +89,7 @@ export async function mountScene(doc, endpoint, theme, { parent = doc.body, offs
   }
   stage.append(fragment);
   parent.replaceChildren(stage);
+  for (const image of doc.images) if (image.loading === 'lazy') image.loading = 'eager';
   await Promise.all([doc.fonts.ready, ...[...doc.images].map(img => img.decode().catch(() => {}))]);
   return stage;
 }
@@ -168,6 +169,7 @@ export function observeScene(stage, design, freeze = false) {
 
 export async function readySceneResources(doc = document) {
   await doc.fonts.ready;
+  for (const image of doc.images) if (image.loading === 'lazy') image.loading = 'eager';
   await Promise.all([...doc.images].map(image => image.decode()));
   const urls = new Set();
   for (const element of doc.querySelectorAll('*')) {

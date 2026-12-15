@@ -283,6 +283,18 @@ export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mou
         }
         const sample = instances[item.i];
         if (!sample) return;
+        // A variant can live in a dormant slot. Activate it only in this preview.
+        for (
+          let slot = sample.closest('[data-adg-state]');
+          slot;
+          slot = slot.parentElement?.closest('[data-adg-state]')
+        ) {
+          const state = slot.dataset.adgState;
+          for (const node of iframe.contentDocument.querySelectorAll('[data-adg-state]')) {
+            if (node.dataset.adgState.split('=')[0] === state.split('=')[0])
+              node.hidden = node.dataset.adgState !== state;
+          }
+        }
         // A compact trigger can own a whole sheet of open menus or popovers.
         // Measure that sheet once, before focusing the iframe on one example.
         if (active && zoom < 0 && tile === tiles[0] && item.total === tiles.length && item.total > 1) {

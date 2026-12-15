@@ -88,7 +88,11 @@ function localChoices(doc) {
     for (const [choice, nodes] of group) for (const el of nodes) el.hidden = choice !== value;
     return true;
   }
-  for (const key of groups.keys()) apply(key, selected.get(key));
+  const defaults = new Map();
+  for (const [key, group] of groups) {
+    for (const [value, nodes] of group) if (nodes.some(el => !el.hidden)) defaults.set(key, value);
+    apply(key, selected.get(key));
+  }
   // A search result may exist only in a different draft (e.g. staged files).
   // Prefer the current draft, and never activate a menu to reveal an instance.
   const locate = selected.get('locate');
@@ -113,14 +117,18 @@ function localChoices(doc) {
     }
   }
   return (node, change) => {
-    const [key, value] = change.split('=');
     const menu = node.closest(':popover-open');
-    if (!apply(key, value)) return;
+
     if (menu?.matches(':popover-open')) menu.hidePopover();
     const url = new URL(location.href);
     // Split navigation can change the trail while the live frame stays mounted.
     const current = new URLSearchParams(url.hash.slice(1));
-    current.set(key, value);
+    for (const [key, value] of new URLSearchParams(change)) {
+      if (apply(key, value || defaults.get(key))) {
+        if (value) current.set(key, value);
+        else current.delete(key);
+      }
+    }
     url.hash = current.toString();
     history.replaceState(history.state, '', url);
   };
@@ -205,13 +213,19 @@ export function bindActions(iframe, ref, navigate, keydown) {
     else keydown(event);
   });
   // The project-wide index can arrive after local controls are already live.
-  return actions => {
+  return (actions, presets = {}) => {
+    const reset = new URLSearchParams();
+    for (const preset of Object.values(presets)) {
+      if (preset.frame === ref) for (const key of new URLSearchParams(preset.state).keys()) reset.set(key, '');
+    }
     for (const action of actions) {
       if (action.from !== '*' && action.from !== ref && action.from !== path + '#*') continue;
       for (const node of doc.querySelectorAll(action.selector)) {
         if (node.closest('[inert],[aria-hidden=true],:disabled,[aria-disabled=true]')) continue;
         if (targets.has(node) && (targets.get(node).change || action.from !== ref)) continue;
-        targets.set(node, action);
+        const preset = presets[action.to];
+        const change = preset?.frame === ref ? preset.state : action.to === ref ? reset.toString() : '';
+        targets.set(node, change ? { change } : action);
         node.dataset.adgAction = '';
         node.title = action.title;
         if (!node.matches('button,input,select,textarea')) {
