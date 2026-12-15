@@ -111,7 +111,7 @@ Map existing UI code to ADG layers using the first rule that applies ([layers an
    - Surfaces contain only layout glue (`flex`, `grid`, `gap`, `padding`) and introduce no new controls or inline visual patterns.
 
 Frame authoring rules ([states, frame names, and fidelity](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#states-frame-names-and-fidelity)):
-- Declare frames in reading order (default first, then variants, states, edge cases).
+- Start with one entry per task. Keep local appearances on the smallest owner. With ADG 0.21+, use `Frame variants` for same-host cases, independent slots for composable choices, `samples` for Compare and `stateOf` for another rendering context. See [ownership examples](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#choose-the-smallest-owner).
 - Add a frame only for a visually distinct appearance. Never add separate frames for dark theme (rendered automatically from tokens), width-only reflow, or extra locales.
 - Single-part files name frames by state (`primary`, `disabled`); multi-part files prefix with the part (`<part>-<state>`).
 - Group component and module sources into `design/gallery.json` chapters (3–12 sources per chapter, within one layer).
@@ -149,6 +149,7 @@ For a requested project adoption, record only project-specific ownership or appr
 
 1. **Governance:** follow [adopting an existing project](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#adopting-an-existing-project) in order:
    - Use `adg check --inventory --json` when supported for actual source consumers, implementation bindings and supporting files. Confirm usage in the product, fixtures, imports, comments and history before consolidating candidates.
+   - Read `summary.organization` and `candidates.variantSets` in the inventory. Compare primary entries, variants, total renders and fixture coverage separately. Inspect same-owner candidates before merging. Preserve named links and motion endpoints. Verify the old and new renders for changed families.
    - On older versions use `adg check --read-only --json`. Separate confirmed problems from unverified candidates before editing.
    - Follow the documented batch order. Obtain approval for unapproved appearance changes and continue independent structural work.
    - Execute check-decided governance steps in batches (Enforce → Placement → Tokens → Lifecycle → Close).

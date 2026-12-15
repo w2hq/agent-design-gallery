@@ -26,6 +26,9 @@ export interface FrameProps {
   title?: string;
   entry?: string;
   stateOf?: string;
+  variants?: readonly (Pick<FrameProps, 'name' | 'title' | 'variant' | 'note' | 'links' | 'subjects'> & {
+    children: unknown;
+  })[];
   samples?: readonly { name: string; title?: string; fixture: string; state: string; capture?: Capture }[];
   subjects?: string;
   links?: Record<string, string | { to: string; title?: string }>;
@@ -198,7 +201,8 @@ export function transferFrameOrigin(from: object, to: object) {
 export function jsxDEV(type: unknown, props?: Props, key?: unknown, _isStatic?: boolean, source?: SourceLocation) {
   try {
     const value = jsx(type, props, key);
-    if (frameOrigins && type === Frame && source) frameOrigins.set(value as object, source);
+    if (frameOrigins && type === Frame && source)
+      for (const frame of Array.isArray(value) ? value : [value]) frameOrigins.set(frame as object, source);
     return value;
   } catch (caught) {
     const error = caught as Error & { located?: boolean };
@@ -209,8 +213,56 @@ export function jsxDEV(type: unknown, props?: Props, key?: unknown, _isStatic?: 
     throw error;
   }
 }
-export function Frame<Props extends FrameProps>({ children: content, ...props }: Props) {
-  return { frame: true, ...props, html: children(content) };
+// Render one state at a time. Inactive examples must never affect layout, ids or resources.
+export function frameCases(props: FrameInput): (FrameProps & { localVariant?: boolean })[] {
+  const { variants, ...primary } = props;
+  if (variants === undefined) {
+    if (!props.name) throw Error('Expected a named Frame or a nonempty variant set');
+    return [props];
+  }
+  if (!primary.name && ('fixture' in props || 'capture' in props || primary.children != null))
+    throw Error('Name the primary Frame explicitly when binding a capture or children');
+  if (!Array.isArray(variants) || !variants.length || primary.stateOf || primary.samples || primary.parent)
+    throw Error('Declare variants on a primary Frame without samples or parent');
+  const name = primary.name ?? variants[0]?.name;
+  const { group, width, height, locale, entry, expressive, proposed, kind } = primary;
+  const cases = variants.map(item => {
+    if (
+      !item ||
+      item.children == null ||
+      Object.keys(item).some(
+        key => !['name', 'children', 'title', 'variant', 'note', 'links', 'subjects'].includes(key),
+      )
+    )
+      throw Error('Expected a named variant with children. Use an independent Frame for a different host or capture.');
+    if (item.name === name && primary.children == null) return { ...primary, ...item };
+    return {
+      group,
+      width,
+      height,
+      locale,
+      entry,
+      expressive,
+      proposed,
+      kind,
+      ...item,
+      stateOf: name,
+      localVariant: true,
+    };
+  });
+  if (primary.children != null) return [{ ...primary, name }, ...cases];
+  if (variants[0]?.name !== name) throw Error('The first variant must match the Frame name when children are omitted');
+  return cases;
+}
+export type FrameInput = Omit<FrameProps, 'name'> &
+  ({ name: string } | { name?: never; variants: NonNullable<FrameProps['variants']> });
+export function Frame(props: FrameInput) {
+  const cases = frameCases(props).map(({ children: content, ...meta }) => ({
+    frame: true,
+    ...meta,
+    html: children(content),
+  }));
+  return cases.length === 1 ? cases[0] : cases;
 }
 export function Icon({
   name,

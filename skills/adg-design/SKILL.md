@@ -145,6 +145,8 @@ When a product has a design library, locate the affected area during refinement 
 
 Reuse or extend the existing part, tokens and data. Keep affected states and their bindings current in the same change. A shared view may update the design automatically. Verify that result before adding any design code. Check the affected source and use targeted Compare when a corresponding fixture exists. Inspect the design and implementation separately for shared defects. Reserve whole-library work for a requested audit or a project requirement.
 
+Before adding a frame, check whether the owning part already shows the case. In ADG 0.21+, extend its named `variants` for another same-host appearance. Keep independent choices in local slots and project only required Compare `samples`. Use a contextual `stateOf` render for a different host. Avoid generating combinations by default. See [choosing the owner](https://github.com/w2hq/agent-design-gallery/blob/main/docs/asset-rules.md#choose-the-smallest-owner).
+
 A lightweight TSX composition can coexist with a Scene exercising the same feature. Keep one owner for each decision. Promote reusable states, artwork and source inputs with durable value. Leave experiments and task evidence in scratch. Preserve independent product checks and keep runtime code independent of ADG.
 
 ### Scenes

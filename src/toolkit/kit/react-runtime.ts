@@ -3,6 +3,7 @@ import type { AuthoredFrame } from '../build.ts';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
 import {
   artworkSource,
+  frameCases,
   assertStaticElement,
   componentOwner,
   recordFrameOrigin,
@@ -359,15 +360,16 @@ export function renderReactFrames(
   };
 
   try {
-    return items.map(item => {
+    return items.flatMap(item => {
       if (!item || typeof item !== 'object' || (item as FrameElement).type !== Frame) {
         throw Error('Default export must return named Frames');
       }
-      const { children, ...frameProps } = ((item as FrameElement).props ?? {}) as FrameProps;
-      const rawHtml = renderToStaticMarkup(children ?? null);
-      const frame = { frame: true, ...frameProps, ...separateStyleResources(unwrapAdgMarkers(rawHtml)) };
-      transferFrameOrigin(item, frame);
-      return frame;
+      return frameCases(((item as FrameElement).props ?? {}) as FrameProps).map(({ children, ...frameProps }) => {
+        const rawHtml = renderToStaticMarkup(children ?? null);
+        const frame = { frame: true, ...frameProps, ...separateStyleResources(unwrapAdgMarkers(rawHtml)) };
+        transferFrameOrigin(item, frame);
+        return frame;
+      });
     });
   } finally {
     console.error = prevError;

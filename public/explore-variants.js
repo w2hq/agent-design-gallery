@@ -126,7 +126,7 @@ function previewSlot(iframe, node, sample) {
 export function createVariants({ index, parts = {}, getTitle, getEntry, ref, mount, openFrame, original }) {
   const all = new Map();
   const references = new Map();
-  for (const frame of index.frames) {
+  for (const frame of [...index.frames, ...index.variants]) {
     const id = frame.source + '#' + frame.name;
     all.set(id, frame);
     for (const owner of frame.owners ?? []) {

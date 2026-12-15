@@ -129,6 +129,34 @@ or rendering effects. It does not justify a second frame for another language.
 
 ## States, frame names and fidelity
 
+### Choose the smallest owner
+
+Start from the scene and the decision a reviewer needs to make. Follow the visible difference to the first part that can express it through props. Check consumers and existing cases before adding a new ID.
+
+| Change | Where it belongs |
+| --- | --- |
+| A local prop or outcome, such as empty, loading, disabled or failed | A named variant of the owning component or module |
+| Two choices that can change independently, such as an attachment and a model | Separate local state axes on the affected slots. Exercise each axis and add only combinations with distinct behavior |
+| A reproducible product comparison | A fixture on the primary frame or a named `samples` projection. Omit its title for acceptance-only cases |
+| Another window, viewport or host affecting composition | A separate render. Use `stateOf` for a contextual view of the same intent |
+| Another task, decision or entry layout | A primary frame in the relevant scene |
+| A runtime sequence, service failure or recovery path | A Scene with the shared UI and controlled data |
+
+With ADG 0.21 or later, a same-host family can use one declaration. The first case is the default. A separately named primary with children can also supply additional cases through `variants`. Give the primary an explicit name when attaching a fixture. Width, height, locale and group are shared. Each case owns its name, content and optional title, note, variant label, subjects and links.
+
+```tsx
+export default () => <Frame width={360} variants={[
+  { name: 'ready', children: <ResultList items={results} /> },
+  { name: 'empty', children: <ResultList items={[]} /> },
+  { name: 'error', children: <ResultList error={offline} /> },
+]} />;
+```
+
+Explore lists the family once. Each case renders in isolation, remains searchable and keeps its own `source.tsx#name` for deep links, motion, review and CLI rendering. Classic boards and raw render counts include the individual cases. For in-place switches and Compare projections see the [Explore contract](design-toolkit.md#explore-gallery).
+
+Use fixture tables when cases differ only by data. Retain an existing case if it already demonstrates the decision. Remove an obsolete case only after checking comments, motion endpoints, captures, links and product coverage. Keep a distinct example when it protects a meaningful edge or a different placement. During audits, compare `inventory.summary.organization` with its previous values and inspect `inventory.candidates.variantSets`. Matching owners and host dimensions are a review hint. Review increases in total cases as well as primary entries so grouping cannot conceal redundant work.
+
+
 - Frame `name` identifiers use ASCII kebab-case and are scoped to their source file. A single-part file names its states or variants without repeating the file or part name: `components/button.tsx` uses `primary`, `disabled` and `pending`.
 - Write optional `<Frame note>` text, `captureExemptions` reasons, and reader-facing review labels in the reviewer’s or product’s language.
 - Optional Frame `group` and `variant` are nonempty, trimmed strings for HTML review. Use `group` for variants of the same component or element, such as directions for one screen. Keep a feature’s component, module, and surface frames in their own families. Use `variant` for a short pill label. Frame names still identify frames within their source. See the [review layout](design-toolkit.md#review-handoff).

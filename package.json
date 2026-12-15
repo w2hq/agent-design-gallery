@@ -1,6 +1,6 @@
 {
   "name": "@whzxc/agent-design-gallery",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "Interactive design reviews for prototypes, product scenes and TSX frames",
   "type": "module",
   "license": "MIT",

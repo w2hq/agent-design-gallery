@@ -66,7 +66,8 @@ interface ProjectIndexOptions {
   artifactDirectory?: string;
   environmentRoot?: string;
 }
-export interface IndexedFrameMetadata extends Omit<FrameProps, 'children'> {
+export interface IndexedFrameMetadata extends Omit<FrameProps, 'children' | 'variants'> {
+  localVariant?: boolean;
   preset?: string;
   html: string;
   frame?: boolean;

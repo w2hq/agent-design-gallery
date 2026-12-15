@@ -76,7 +76,8 @@ export function start(config) {
   const states = new Map();
   function register(gallery) {
     ({ entries, actions, parts } = gallery);
-    for (const entry of entries) {
+    for (const family of gallery.families) family.local = true;
+    for (const entry of [...entries, ...gallery.families]) {
       for (const state of [...entry.states, ...entry.variants]) states.set(state.frame, { ...state, entry });
     }
   }
@@ -179,11 +180,11 @@ export function start(config) {
   function choose(entry) {
     closeMenu();
     const dialog = el('aside', 'ex-dialog');
-    const heading = entry ? entry.title + ' · 页面状态' : '全部设计资产';
+    const heading = entry ? entry.title + (entry.local ? ' · 形态' : ' · 页面状态') : '全部设计资产';
     dialog.setAttribute('aria-label', heading);
     const search = el('input');
     search.type = 'search';
-    search.placeholder = entry ? '查找页面状态' : '搜索界面、组件、文件或 frame';
+    search.placeholder = entry?.local ? '查找形态' : entry ? '查找页面状态' : '搜索界面、组件、文件或 frame';
     search.setAttribute('aria-label', search.placeholder);
     const head = el('div', 'ex-find');
     const trigger = document.activeElement;
@@ -272,13 +273,12 @@ export function start(config) {
         return record;
       });
       const branches = new Map();
-      if (entry)
-        for (const record of records) {
-          const parent = record.state?.stateOf;
-          if (!parent) continue;
-          if (!branches.has(parent)) branches.set(parent, []);
-          branches.get(parent).push(record);
-        }
+      for (const record of records) {
+        const parent = record.state?.stateOf;
+        if (!parent) continue;
+        if (!branches.has(parent)) branches.set(parent, []);
+        branches.get(parent).push(record);
+      }
       const selectedIds = selectedRefs();
       const parent = states.get([...selectedIds][0])?.stateOf;
       const expanded = new Set([states.get(parent ?? active?.ref)?.group]);
@@ -295,6 +295,7 @@ export function start(config) {
           const locate =
             !entry &&
             state &&
+            !state.entry.local &&
             query &&
             keys.find(key => words.includes(key.split('#').pop().toLowerCase()) && !parts?.[key]?.transparent);
           const detail = locate
@@ -302,7 +303,8 @@ export function start(config) {
             : state
               ? [entry ? null : state.entry.title, state.group, frame].filter(Boolean).join(' / ')
               : source;
-          names.append(el('strong', '', title), el('small', '', detail));
+          names.append(el('strong', '', title));
+          if (detail && detail !== title) names.append(el('small', '', detail));
           row.append(
             glyph(
               locate
@@ -359,7 +361,9 @@ export function start(config) {
               list.lastElementChild.classList.add('ex-child');
             }
         }
-        if (entry && !query) {
+        if (entry?.local && !query) {
+          for (const record of records) append(record);
+        } else if (entry && !query) {
           for (const record of records) if (!record.state?.group && !record.state?.stateOf) branch(record);
           for (const [name, items] of sections) {
             if (items.length === 1 && entry.variants.length) {
@@ -383,17 +387,19 @@ export function start(config) {
             if (expanded.has(name)) for (const item of items) branch(item);
           }
         } else {
-          const matches = records.filter(
+          const hits = records.filter(
             record =>
               (query || (!record.state?.stateOf && !index?.gallery.presets[record.ref])) &&
               (!category || layer(record.ref) === category) &&
               words.every(word => record.search.includes(word)),
           );
+          const matched = new Set(hits.map(record => record.ref));
+          const matches = entry ? hits : hits.filter(record => !matched.has(record.state?.stateOf));
           let start = 0;
           const more = el('button', 'ex-more', '显示更多');
           function batch() {
             more.remove();
-            for (const item of matches.slice(start, start + 60)) append(item);
+            for (const item of matches.slice(start, start + 60)) (entry ? append : branch)(item);
             start += 60;
             if (start < matches.length) list.append(more);
           }
@@ -412,7 +418,10 @@ export function start(config) {
           cleanup();
         }
       }
-      if (entry) tabs.append(el('strong', '', heading + ' · ' + entry.states.length));
+      if (entry)
+        tabs.append(
+          el('strong', '', heading + ' · ' + (entry.states.length + (entry.local ? entry.variants.length : 0))),
+        );
       else
         for (const k of ['', ...layers]) {
           const n = rows.filter(
@@ -460,12 +469,13 @@ export function start(config) {
           done();
           if (!dialog.isConnected) return;
           const refs = new Set(entries.flatMap(e => e.states.map(state => state.frame)));
-          for (const frame of data.frames) {
+          for (const frame of [...data.frames, ...data.variants]) {
             const ref = frame.source + '#' + frame.name;
             if (!states.get(ref)?.stateOf) refs.add(ref);
             owners.set(ref, frame.owners);
           }
-          for (const e of entries) for (const variant of e.variants) refs.add(variant.frame);
+          for (const e of [...entries, ...data.gallery.families])
+            for (const variant of e.variants) refs.add(variant.frame);
           for (const [id, preset] of Object.entries(data.gallery.presets)) if (preset.title) refs.add(id);
           draw([...refs]);
         })
@@ -603,7 +613,10 @@ export function start(config) {
           index: data,
           parts,
           getTitle: id => states.get(id)?.title,
-          getEntry: id => states.get(id)?.entry,
+          getEntry: id => {
+            const owner = states.get(id)?.entry;
+            return owner?.local ? undefined : owner;
+          },
           mount,
           openFrame: (r, key) => navigate(r, !!key, key),
           original,
@@ -725,7 +738,7 @@ export function start(config) {
         progress.remove();
         caption.textContent = name;
         if (entry) {
-          select.title = '切换页面状态';
+          select.title = entry.local ? '切换形态' : '切换页面状态';
           select.setAttribute('aria-label', select.title);
           select.prepend(el('span', 'ex-section', entry.title), glyph('chevron-right', 14));
         }

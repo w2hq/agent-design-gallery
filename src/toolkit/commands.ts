@@ -1213,10 +1213,10 @@ export async function check(
     }
     if (options.inventory && !failedSources.size) {
       data.inventory = await libraryInventory(config, allBuilt, validatedMap);
-      const { entries, internal, supportFiles } = data.inventory.summary;
+      const { entries, internal, supportFiles, organization } = data.inventory.summary;
       if (!options.json)
         log(
-          `Library: ${entries} entries, ${internal} internal sources, ${supportFiles} support files. Use --json for usage and candidates.`,
+          `Library: ${entries} entries, ${internal} internal sources, ${supportFiles} support files. Frames: ${organization.primary} primary, ${organization.contextual} contextual, ${organization.variants} local variants, ${organization.samples} samples. ${data.inventory.candidates.variantSets.length} possible variant sets. Use --json for details.`,
         );
     }
     if (config.check?.singleConsumer !== false) {

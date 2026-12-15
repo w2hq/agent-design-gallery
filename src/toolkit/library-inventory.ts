@@ -63,13 +63,42 @@ export async function libraryInventory(
   for (const binding of bindings ?? []) {
     if (binding.active) for (const file of binding.files) add(mapped, binding.design.source, file);
   }
+  const variantSets: { source: string; owners: string[]; frames: string[] }[] = [];
+  const totals = { primary: 0, contextual: 0, variants: 0, samples: 0, fixtures: 0 };
   const sources = entries.map(source => {
     const built = builds.get(source)!;
     const name = local(source);
+    const organization = { primary: 0, contextual: 0, variants: 0, samples: 0, fixtures: 0 };
+    const peers = new Map<string, { owners: string[]; frames: string[] }>();
+    const folder = name.slice(0, name.lastIndexOf('/') + 1);
+    for (const frame of built.frames) {
+      if (frame.fixture) organization.fixtures++;
+      if (frame.preset) organization.samples++;
+      else if (frame.localVariant) organization.variants++;
+      else if (frame.stateOf) organization.contextual++;
+      else {
+        organization.primary++;
+        if (frame.fixture || frame.capture || frame.parent || frame.proposed || frame.kind || frame.expressive)
+          continue;
+        const localOwners = (frame.owners ?? frameOwners(frame.html))
+          .filter(o => o.source === name || (name.endsWith('/index.tsx') && o.source.startsWith(folder)))
+          .map(o => o.source + '#' + o.export)
+          .sort();
+        if (!localOwners.length) continue;
+        const key = JSON.stringify([localOwners, frame.width, frame.height, frame.locale, frame.group, frame.entry]);
+        const peer = peers.get(key) ?? { owners: localOwners, frames: [] };
+        peer.frames.push(frame.name);
+        peers.set(key, peer);
+      }
+    }
+    for (const category of Object.keys(organization) as (keyof typeof organization)[])
+      totals[category] += organization[category];
+    for (const peer of peers.values()) if (peer.frames.length > 1) variantSets.push({ source, ...peer });
     return {
       source,
       internal: isFeatureInternal(name, directories),
       frames: built.frames.length,
+      organization,
       importedBy: [...(importedBy.get(source) ?? [])].sort(),
       implementationFiles: [...(mapped.get(source) ?? [])].sort(),
       parts: (built.parts ?? []).map(part => ({
@@ -116,6 +145,7 @@ export async function libraryInventory(
   return {
     summary: {
       sources: sources.length,
+      organization: totals,
       entries: sources.filter(s => !s.internal).length,
       internal: sources.filter(s => s.internal).length,
       activeBindings: bindings?.filter(b => b.active).length ?? null,
@@ -128,6 +158,7 @@ export async function libraryInventory(
     supports,
     artworkGroups,
     candidates: {
+      variantSets,
       entriesWithoutBindings: mapping
         ? sources
             .filter(

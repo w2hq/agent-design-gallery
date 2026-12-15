@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.21.0
+
+- Keep named component and module variants under one Gallery entry. Search by the original frame name or switch within the family. Existing render, review and motion references keep their names.
+- Project Compare samples from local state and group contextual layouts with their primary screen. Inspect library growth and possible variant sets with `adg check --inventory --json`.
+
 ## 0.20.0
 
 - Start a project gallery from interactive screens with `design/explore.json`. Browse grouped states, change local selections independently and return to the full asset canvas at any time.

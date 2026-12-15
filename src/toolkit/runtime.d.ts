@@ -27,6 +27,9 @@ export interface FrameProps {
   title?: string;
   entry?: string;
   stateOf?: string;
+  variants?: readonly (Pick<FrameProps, 'name' | 'title' | 'variant' | 'note' | 'links' | 'subjects'> & {
+    children: Content;
+  })[];
   samples?: readonly { name: string; title?: string; fixture: string; state: string; capture?: Capture }[];
   subjects?: string;
   links?: Record<string, string | { to: string; title?: string }>;
@@ -38,7 +41,9 @@ export interface IconProps {
   size?: number;
   class?: string;
 }
-export function Frame(props: FrameProps): JSX.Element;
+export type FrameInput = Omit<FrameProps, 'name'> &
+  ({ name: string } | { name?: never; variants: NonNullable<FrameProps['variants']> });
+export function Frame(props: FrameInput): JSX.Element;
 export function Icon(props: IconProps): JSX.Element;
 export function jsx(type: unknown, props: unknown, key?: string | number): JSX.Element;
 export { jsx as jsxs };

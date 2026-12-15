@@ -108,6 +108,10 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
     states: [...(entry.states ?? [])],
     variants: [] as (State & { stateOf: string; preset?: string })[],
   }));
+  const families = new Map<
+    string,
+    { title: string; states: State[]; variants: (typeof entries)[number]['variants'] }
+  >();
   const presets: Record<string, { frame: string; state: string; title?: string }> = {};
   const byId = new Map<string, (typeof entries)[number]>();
   const bySource = new Map<string, (typeof entries)[number]>();
@@ -150,7 +154,21 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
       if (frame.entry && !entry) issues.add(id + ': unknown entry ' + frame.entry);
       if (parent) {
         const stateOf = source + '#' + parent.name;
-        if (!frame.preset || frame.title) entry?.variants.push({ frame: id, title, stateOf, preset: frame.preset });
+        if (!frame.preset || frame.title) {
+          let owner = entry ?? families.get(stateOf);
+          if (!owner) {
+            owner = {
+              title: source
+                .replace(/(\/index)?\.tsx$/, '')
+                .split('/')
+                .at(-1)!,
+              states: [{ frame: stateOf, title: parent.title ?? parent.variant ?? parent.name }],
+              variants: [],
+            };
+            families.set(stateOf, owner);
+          }
+          owner.variants.push({ frame: id, title, stateOf, preset: frame.preset });
+        }
         if (frame.preset) {
           presets[id] = { frame: stateOf, state: frame.preset, title: frame.title };
           continue;
@@ -218,7 +236,18 @@ export function resolveExplore(config: Explore, sources: Map<string, IndexedFram
       if (keys && !keys.includes(key)) issues.add('Frame ' + example + ' does not contain ' + key + '.');
     }
   }
-  return { gallery: { title: config.title, entries, actions, parts, presets }, issues };
+  for (const family of families.values()) {
+    const source = family.states[0].frame.split('#')[0];
+    const members = [...family.states, ...family.variants];
+    const common = known
+      .get(members[0].frame)
+      ?.filter(key => key.startsWith(source + '#') && members.every(member => known.get(member.frame)?.includes(key)));
+    if (common?.length === 1) family.title = common[0].split('#')[1];
+  }
+  return {
+    gallery: { title: config.title, entries, families: [...families.values()], actions, parts, presets },
+    issues,
+  };
 }
 
 type Build = { hash: string; frames: IndexedFrameMetadata[] };
@@ -271,6 +300,7 @@ export async function exploreIndex(
         return {
           source,
           version: built.hash,
+          localVariant: frame.localVariant,
           name: frame.name,
           width: frame.width,
           height: frame.height,
@@ -301,5 +331,11 @@ export async function exploreIndex(
     groups,
   );
   if (issues.size) throw new CliError('CONFIG_INVALID', [...issues].join('\n'));
-  return { gallery, frames: rows.flat(), implementations: await implementationIndex(config, bySource) };
+  const views = rows.flat();
+  return {
+    gallery,
+    frames: views.filter(view => !view.localVariant),
+    variants: views.filter(view => view.localVariant),
+    implementations: await implementationIndex(config, bySource),
+  };
 }

@@ -99,10 +99,13 @@ function starterSources(sources: string[]): [string, string][] {
     if (!index)
       body = `import { example } from '../fixtures/example';
 
-export function Example({ label = example.action }: { label?: string }) {
-  return <button class="rounded-lg bg-text px-4 py-2 text-canvas">{label}</button>;
+export function Example({ label = example.action, disabled = false }: { label?: string; disabled?: boolean }) {
+  return <button disabled={disabled} class="rounded-lg bg-text px-4 py-2 text-canvas disabled:opacity-50">{label}</button>;
 }
-export default () => <Frame name="default"><Example /></Frame>;
+export default () => <Frame variants={[
+  { name: 'default', children: <Example /> },
+  { name: 'disabled', children: <Example disabled /> },
+]} />;
 `;
     else {
       const last = index === layers.length - 1;
@@ -134,7 +137,7 @@ export function init(
     const files: [string, string | null][] = [
       [
         path.join(config.root, 'adg.config.mjs'),
-        "export default { requires: '>=0.5.0', design: 'design', output: 'output/design', check: { strictLayers: true, lifecycle: true } };\n",
+        "export default { requires: '>=0.21.0', design: 'design', output: 'output/design', check: { strictLayers: true, lifecycle: true } };\n",
       ],
       [path.join(config.design, 'tokens.css'), starterTokens],
       ...[...sources.filter(name => name !== 'studies'), 'fixtures', 'art'].map((name): [string, null] => [
