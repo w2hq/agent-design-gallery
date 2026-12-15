@@ -216,8 +216,9 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         }
         const sample = instances[item.i];
         if (!sample) return;
-        if (item.total > 1 && sample.dataset.adgIcon) {
-          tile.title = sample.dataset.adgIcon;
+        const variant = sample.dataset.adgVariant?.trim() || (item.total > 1 && sample.dataset.adgIcon);
+        if (variant) {
+          tile.title = variant;
           tile.name.textContent = tile.title;
           const detail = tile.tag.lastElementChild;
           detail.title = '放大查看 ' + tile.title;
@@ -349,6 +350,7 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
       if (tab !== 'source') {
         const size = bounds(node);
         const compact = tab === 'examples' && size.height < 96 && size.width < 260;
+        const wide = tab === 'examples' && size.width >= 420 && size.width >= 2.5 * size.height;
         for (const tile of tiles) {
           const frame = all.get(tile.item.id);
           const single = tile.item.total === 1;
@@ -356,12 +358,16 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
             ? Math.min(216, Math.max(54, ((single && frame.width) || size.width) + 18))
             : tab === 'uses'
               ? 250
-              : Math.min(264, Math.max(142, size.width * 0.75));
+              : wide
+                ? 346
+                : Math.min(264, Math.max(142, size.width * 0.75));
           const h = compact
             ? Math.min(112, Math.max(54, ((single && frame.height) || size.height) + 16))
             : tab === 'uses'
               ? 154
-              : Math.min(176, Math.max(128, size.height * 0.75));
+              : wide
+                ? Math.max(68, Math.min(140, 24 + (w * size.height) / size.width))
+                : Math.min(176, Math.max(128, size.height * 0.75));
           tile.box = { x: 0, y: 0, w, h };
           tile.label = { w: Math.min(226, Math.max(86, tile.tag.offsetWidth + 15)), h: 31 };
           if (tile.item.total > 1) tile.label.w = Math.min(tile.label.w, 171);

@@ -88,6 +88,10 @@ export function bindActions(iframe, ref, actions, navigate, keydown) {
       if (!node.getAttribute('aria-label')) node.setAttribute('aria-label', action.title);
     }
   }
+  // Native popovers keep their own activation and dismissal inside the design frame.
+  for (const button of doc.querySelectorAll('button[popovertarget]:enabled')) {
+    if (button.popoverTargetElement?.hasAttribute('popover')) button.dataset.adgAction = '';
+  }
   for (const link of doc.querySelectorAll('a[href],area[href]')) link.removeAttribute('href');
   const style = doc.createElement('style');
   style.textContent = `
