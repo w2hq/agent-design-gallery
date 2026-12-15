@@ -91,7 +91,7 @@
       "consumers": [
         {"file": "public/hub.css", "match": "keyframes:hub-menu-in"},
         {"file": "public/hub.css", "match": "css:.hub-menu:popover-open"},
-        {"file": "src/toolkit/task-styles.ts", "match": "css:#preferences:popover-open,#brief-content:popover-open", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:#preferences:popover-open,#export-options:popover-open", "within": "taskStyles"},
         {"file": "src/toolkit/task-styles.ts", "match": "keyframes:adg-menu", "within": "taskStyles"}
       ]
     },
@@ -105,7 +105,7 @@
       "reduced": "instant",
       "consumers": [
         {"file": "src/toolkit/review-controls.ts", "match": "css:#frame-zoom[open],.export-status:not([hidden])", "within": "controlStyles"},
-        {"file": "src/toolkit/task-styles.ts", "match": "css:.art:has(.ready),#experience[open],#guide[open],#feedback:not([hidden])", "within": "taskStyles"},
+        {"file": "src/toolkit/task-styles.ts", "match": "css:.art:has(.ready),#guide[open],#feedback:not([hidden])", "within": "taskStyles"},
         {"file": "src/toolkit/task-styles.ts", "match": "keyframes:adg-arrive", "within": "taskStyles"}
       ]
     },
