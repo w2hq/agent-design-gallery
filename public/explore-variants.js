@@ -372,7 +372,8 @@ export function createVariants({ index, parts = {}, getTitle, ref, mount, openFr
         wire.setAttribute('d', 'M' + startX + ' ' + startY + path);
         wires.append(wire);
         tile.wire = wire;
-        tile.box = { x: anchor.x + x, y: anchor.y + y, w: width, h };
+        // Keep the adjacent samples in view when comparing compact controls.
+        tile.box = { x: anchor.x + x, y: anchor.y + y, w: width, h: compact && !mobile ? h + 2 * step : h };
         el.style.left = x - width / 2 + 'px';
         el.style.top = y - h / 2 + 'px';
         el.style.setProperty('--from-x', -x + 'px');

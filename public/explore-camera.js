@@ -21,7 +21,7 @@ export function camera(host) {
     b.type = 'button';
     b.title = name;
     b.setAttribute('aria-label', name);
-    if (glyph) b.innerHTML = icon(glyph);
+    if (glyph) b.innerHTML = icon(glyph, glyph === 'scan' ? 14 : 18);
     b.onclick = onClick;
     tools.append(b);
     return b;

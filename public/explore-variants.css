@@ -69,8 +69,8 @@
   @keyframes ev-ink {from {opacity:0;scale:.3}}
 }
 @media(min-width:620px) {
-  .ev-card[aria-current=true] .ev-title {gap:4px}
-  .ev-card[aria-current=true] .ev-title strong {font-size:7px;line-height:10px}
-  .ev-card[aria-current=true] :is(.ev-no,.ev-path) {font-size:6px}
-  .ev-card[aria-current=true] .ev-title svg {width:8px;height:8px}
+  .ev-content:has([aria-current=true]) .ev-title {gap:4px}
+  .ev-content:has([aria-current=true]) .ev-title strong {font-size:7px;line-height:10px}
+  .ev-content:has([aria-current=true]) :is(.ev-no,.ev-path) {font-size:6px}
+  .ev-content:has([aria-current=true]) .ev-title svg {width:8px;height:8px}
 }
