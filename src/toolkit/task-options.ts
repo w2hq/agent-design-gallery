@@ -51,7 +51,6 @@ export function taskOptions(
   const download = document.getElementById('export-current')!;
   let filename = '';
   const helper = '<script>(' + exporter.toString() + ')()<' + '/script>';
-  const bytes = Array.from(new TextEncoder().encode(helper), c => String.fromCharCode(c)).join('');
   function request(frame: HTMLIFrameElement, scale: number) {
     return new Promise<Blob>((resolve, reject) => {
       const { port1, port2 } = new MessageChannel();
@@ -108,8 +107,11 @@ export function taskOptions(
         frame.height = h;
         frame.style.colorScheme = media.capture.theme;
       }
-      const source = atob(media.prototype.split(',')[1]);
-      frame.src = 'data:text/html;charset=utf-8;base64,' + btoa(source + bytes);
+      const source = Uint8Array.from(atob(media.prototype.split(',')[1]), c => c.charCodeAt(0));
+      frame.setAttribute('aria-busy', 'true');
+      frame.onload = () => frame?.setAttribute('aria-busy', 'false');
+      // A bundled UI can exceed the browser's navigation URL limit. Keep one URL per cached frame for reset.
+      frame.src = URL.createObjectURL(new Blob([source, helper], { type: 'text/html;charset=utf-8' }));
       frames.set(key, frame);
       host.append(frame);
     }
@@ -120,6 +122,7 @@ export function taskOptions(
     link.hidden = !href;
     if (href) link.href = href;
     reset.onclick = () => {
+      frame.setAttribute('aria-busy', 'true');
       frame.src = frame.getAttribute('src')!;
     };
   };

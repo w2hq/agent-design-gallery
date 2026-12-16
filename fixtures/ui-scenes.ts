@@ -221,7 +221,7 @@ export const uiScenes = {
               ? '#views .art .ready'
               : scene.fixture!.startsWith('embed-')
                 ? '#embed-root'
-                : '.masthead';
+                : '#gallery:not([hidden]) .bar';
         }
         signal.throwIfAborted();
         const selector = scene.ready ?? initial;

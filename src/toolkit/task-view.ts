@@ -1,3 +1,5 @@
+import type { reviewDirectory } from './review-directory.ts';
+import type { taskNavigation } from './task-navigation.ts';
 import type { ReviewControls } from './review-controls.ts';
 import type { Task, TaskItem, Role, recordedMarkers, standaloneUrl } from './task-contract.ts';
 import type { taskStage, StageState } from './task-stage.ts';
@@ -17,6 +19,8 @@ export function mountTask(
   timeline: typeof recordedMarkers,
   standalone: typeof standaloneUrl,
   exporter: typeof prototypeExport,
+  navigation: typeof taskNavigation,
+  rail: typeof reviewDirectory,
 ) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const btn = (id: string) => el<HTMLButtonElement>(id);
@@ -46,18 +50,16 @@ export function mountTask(
   const links = [...document.querySelectorAll<HTMLAnchorElement>('#entries a')];
   const labels: Record<string, string> = {
     before: '改动前',
-    approved: '已选设计',
-    proposal: '设计方案',
+    approved: '设计稿',
+    proposal: '设计稿',
     implemented: '实际实现',
     difference: '像素差异',
     compare: '并排',
-    split: '滑动对照',
+    split: '滑动',
   };
-  const narrow = matchMedia('(max-width: 880px)');
-  const root = document.documentElement,
-    drawer = modal('drawer');
+  const root = document.documentElement;
   let live: Role | undefined;
-  const state: StageState = { mode: '', film: false, crop: false, split: 50 };
+  const state: StageState = { mode: '', film: false, crop: false, split: 50, pair: '' };
   const clock: PlaybackState = { time: 0, rate: 1, playing: false };
   let stage: ReturnType<typeof makeStage> | undefined;
   let player: ReturnType<typeof playback> | undefined;
@@ -72,7 +74,6 @@ export function mountTask(
     }, 3000);
   }
   const preview = options(standalone, controls, exporter);
-  if (items.length === 1 && !narrow.matches) root.classList.add('collapsed');
   btn('scale')?.addEventListener('click', () => stage?.fit());
   const loupe = magnifier();
   matchMedia('(prefers-reduced-motion:reduce)').addEventListener('change', change => {
@@ -93,79 +94,39 @@ export function mountTask(
   }
   const resize = new ResizeObserver(entries => entries.forEach(entry => indicator(entry.target as HTMLElement)));
 
-  resize.observe(el('format'));
   resize.observe(el('modes'));
-  function panel() {
-    if (!narrow.matches && drawer.open) drawer.close();
-    if (el('outline').parentElement !== (narrow.matches ? drawer : el('rail')))
-      (narrow.matches ? drawer : el('rail')).append(el('outline'));
-    btn('directory').setAttribute(
-      'aria-expanded',
-      String(narrow.matches ? drawer.open : !root.classList.contains('collapsed')),
-    );
-    const collapsed = narrow.matches ? !drawer.open : root.classList.contains('collapsed');
-    el('rail').inert = !narrow.matches && collapsed;
-    const strip = el('strip');
-    strip.hidden = !collapsed || items.length < 2;
-    const entries = el('entries');
-    const parent = strip.hidden ? el('outline') : strip;
-    if (entries.parentElement !== parent) {
-      parent.insertBefore(entries, parent.querySelector('.rail-foot'));
-      links[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-  }
-  function directory() {
-    if (root.classList.contains('studio')) studio();
-    if (narrow.matches) {
-      if (drawer.open) drawer.close();
-      else {
-        drawer.showModal();
-        panel();
-        links[index].focus();
-      }
-    } else {
-      root.classList.add('moving-rail');
-      root.classList.toggle('collapsed');
-    }
-    panel();
-  }
-  narrow.addEventListener('change', panel);
-  el('rail').ontransitionend = event => {
-    if (event.target === el('rail')) root.classList.remove('moving-rail');
-  };
-  drawer.onclose = panel;
-  drawer.onclick = e => {
-    if (e.target === drawer) drawer.close();
-  };
-  btn('directory').onclick = directory;
-  btn('hide-rail').onclick = () => drawer.close();
-  function studio() {
-    const on = root.classList.toggle('studio');
-    btn('studio').setAttribute('aria-pressed', String(on));
-    const label = on ? '退出专注模式' : '专注模式';
-    btn('studio').setAttribute('aria-label', label);
-    btn('studio').title = label + ' (F)';
-    btn('studio').replaceChildren(glyph(on ? 'Minimize2' : 'Maximize2'));
-  }
-  btn('studio').onclick = studio;
-  const mediaIcon: Record<string, string> = {
-    compare: 'Columns2',
-    split: 'SquareSplitHorizontal',
-    difference: 'Blend',
-  };
+  const { drawer, panel, directory, studio } = rail(links, () => index);
+  matchMedia('(max-width:720px)').addEventListener('change', () => {
+    if (!live && el('actions').childElementCount) render();
+  });
   function roles(item: TaskItem) {
     return (['proposal', 'implemented', 'approved', 'before'] as Role[]).filter(role => item.sides[role]?.prototype);
   }
   function destination(item: TaskItem) {
     const available = roles(item);
-    const role = live && (available.includes(live) ? live : available[0]);
-    return '#' + item.id + (role ? '?try=' + role : '');
+    const role = live && available.includes(live) ? live : undefined;
+    if (role) return '#' + item.id + '?try=' + role;
+    const view = live ?? state.mode;
+    const keep =
+      (live || Object.keys(items[index].sides).length > 1) &&
+      Object.hasOwn(item.sides, view) &&
+      Object.keys(item.sides).length > 1;
+    return '#' + item.id + (keep ? '?view=' + view : '');
   }
-  function selectPrototype(role: Role | undefined) {
-    if (live === role) return;
+  function select(mode: string, role?: Role) {
+    const target = items[index].sides[mode as Role];
+    state.mode = mode;
     live = role;
+    if (target && !role) state.film = !!target.video && (!target.image || state.film);
+    if (mode === 'compare' && !Object.values(items[index].sides).some(m => m.image && m.video)) state.film = false;
     render();
     reflect();
+    const control = el('modes').querySelector<HTMLElement>('[aria-pressed=true]');
+    const group = el('actions').querySelector<HTMLElement>('[aria-pressed=true]');
+    (group ?? control)?.focus({ preventScroll: true });
+  }
+  function selectPrototype(role: Role) {
+    select(role, role);
   }
   function render() {
     const item = items[index];
@@ -174,87 +135,43 @@ export function mountTask(
     player?.close();
     if (!state.film) clock.playing = false;
     const media = Object.values(item.sides);
-    const videos = media.some(m => m.video);
-    const pictures = media.some(m => m.image);
     stage = undefined;
     player = undefined;
     for (const [i, link] of links.entries()) link.setAttribute('href', destination(items[i]));
-    const replay = media.some(m => m.image && m.video);
-    const format = el('format');
-    btn('still').hidden = !pictures;
-    btn('movie').hidden = !videos || (!replay && pictures);
-    format.hidden = format.hasAttribute('data-live-only') || format.querySelectorAll('button:not([hidden])').length < 2;
-    btn('movie').setAttribute('aria-pressed', String(!live && state.film));
-    btn('still').setAttribute('aria-pressed', String(!live && !state.film));
-    for (const b of format.querySelectorAll<HTMLButtonElement>('[data-demo]'))
-      b.setAttribute('aria-pressed', String(b.dataset.demo === live));
-    indicator(format);
+    const visible = navigation(item, state, live, headings, button, select);
+    indicator(el('modes'));
+    el('focus-tools').replaceChildren();
     el('png-tools').replaceChildren();
     el('prototype-tools').hidden = !live;
     el('feedback').hidden = true;
     el('empty').hidden = !!media.length;
     el('views').hidden = !!live || !media.length;
-    el('actions').replaceChildren();
+
     preview(item, live, live ? item.title + ' · ' + headings[live] : '');
     if (live) {
       el('views').replaceChildren();
-      el('player').hidden = el('modes').hidden = btn('copy-view').hidden = true;
+      el('player').hidden = btn('copy-view').hidden = true;
       el('media-info').textContent = item.sides[live]?.capture?.viewport.replace('x', ' × ') ?? '';
       clock.playing = false;
       loupe.reset(false);
       return;
     }
-    const modes = el('modes');
-    const sides = Object.keys(item.sides);
-    const compare = sides.length > 1;
-    const aligned = !state.crop || Array.isArray(item.focus);
-    const wipe =
-      aligned &&
-      !state.film &&
-      sides.slice(-2).every(role => item.sides[role as keyof TaskItem['sides']]?.image) &&
-      !item.attention?.includes('size-mismatch');
-    const names = compare
-      ? [
-          'compare',
-          ...(wipe ? ['split'] : []),
-          ...sides,
-          ...(item.difference && aligned && !state.film ? ['difference'] : []),
-        ]
-      : sides;
-    if (!names.includes(state.mode)) state.mode = names[0] ?? '';
-    const identity = JSON.stringify([names, item.labels]);
-    if (modes.dataset.names !== identity) {
-      modes.dataset.names = identity;
-      modes.replaceChildren();
-      if (compare)
-        for (const role of names) {
-          const b = button(headings[role], mediaIcon[role], () => {
-            if (state.mode !== role) {
-              state.mode = role;
-              render();
-            }
-          });
-          b.dataset.mode = role;
-          modes.append(b);
-        }
-    }
-    modes.hidden = !compare;
-    for (const b of modes.querySelectorAll('button'))
-      b.setAttribute('aria-pressed', String(state.mode === b.dataset.mode));
-    indicator(modes);
-    if (item.focus && (pictures || videos)) {
+    if (item.focus && media.length) {
       const b = button(state.crop ? '查看全图' : '聚焦细节', state.crop ? 'Scan' : 'Focus', () => {
         state.crop = !state.crop;
         render();
-        el('actions').querySelector('button')?.focus({ preventScroll: true });
+        el('focus-tools').querySelector('button')?.focus({ preventScroll: true });
       });
       b.setAttribute('aria-pressed', String(state.crop));
-      el('actions').append(b);
+      b.className = 'tool';
+      el('focus-tools').append(b);
     }
-    const next = makeStage(item, state, controls, headings, glyph, selectPrototype, feedback);
+    const next = makeStage(item, visible, state, controls, headings, glyph, selectPrototype, feedback);
     stage = next;
     btn('copy-view').hidden =
-      !el('views').querySelector('.layer :is(img,video)') || !!el('views').querySelector('.prototype-only');
+      (!state.crop && !!el('png-tools').childElementCount) ||
+      !el('views').querySelector('.layer :is(img,video)') ||
+      !!el('views').querySelector('.prototype-only');
     loupe.reset(state.mode !== 'split' && !!el('views').querySelector('img,video'));
     const markers =
       item.markers ??
@@ -267,6 +184,7 @@ export function mountTask(
   }
   function setFilm(on: boolean) {
     if (!live && on === state.film) return;
+    if (live) state.mode = live;
     live = undefined;
     state.film = on;
     render();
@@ -282,7 +200,7 @@ export function mountTask(
       items.findIndex(item => (start ? roles(item).length > 0 : item.id === id)),
     );
     const row = items[index];
-    const headings: Record<string, string> = { ...labels, ...row.labels };
+
     document.querySelectorAll<HTMLElement>('.export-status').forEach(status => {
       status.hidden = true;
     });
@@ -292,6 +210,7 @@ export function mountTask(
     links.forEach((a, i) => (i === index ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
     links[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
     el('subject').textContent = row.title;
+    el('subject').title = row.title;
     if (reference && root.hasAttribute('data-linked-source')) {
       const url = cleanUrl();
       const route = url.searchParams.get('review') ?? url.pathname;
@@ -324,25 +243,22 @@ export function mountTask(
       .map(item => messages[item])
       .filter(Boolean)
       .join(' ');
-    el('format')
-      .querySelectorAll('[data-demo]')
-      .forEach(b => b.remove());
     const media = Object.values(row.sides);
     el('gap').textContent = media.length ? warning : '';
     el('empty').querySelector('p')!.textContent = media.length ? '' : warning;
     const demos = roles(row);
     const requested = query.get('try');
-    const simple = demos.length === 1 && media.length === 1 && !media[0].video && !row.focus;
-    const primary = simple && (root.hasAttribute('data-start-prototype') || !media[0].image);
+    const single = media.length === 1 && demos.length === 1;
+    const primary =
+      single &&
+      ((!media[0].image && !media[0].video) ||
+        (root.hasAttribute('data-start-prototype') &&
+          !query.has('media') &&
+          !query.has('view') &&
+          !row.focus &&
+          !media[0].video));
     live = demos.find(role => role === requested) ?? (start || primary ? demos[0] : undefined);
-    el('format').toggleAttribute('data-live-only', primary);
-    for (const role of demos) {
-      const b = button(demos.length > 1 ? headings[role] + ' · 原型' : '交互原型', 'MousePointer2', () =>
-        selectPrototype(role),
-      );
-      b.dataset.demo = role;
-      el('format').append(b);
-    }
+    state.pair = media.length > 2 && ['before', 'all'].includes(query.get('pair') ?? '') ? query.get('pair')! : '';
     state.crop = !!row.focus && query.get('full') !== '1';
     state.split = Math.max(0, Math.min(100, Number(query.get('split') ?? 50) || 0));
     state.film =
@@ -350,7 +266,7 @@ export function mountTask(
       (!media.some(m => m.image) ||
         (query.has('time') && query.get('media') !== 'still') ||
         query.get('media') === 'video');
-    state.mode = query.get('view') ?? '';
+    state.mode = live ?? query.get('view') ?? '';
     clock.rate = query.get('rate') === '0.5' ? 0.5 : 1;
     clock.time = Math.max(0, Number(query.get('time')) || 0);
     clock.playing = false;
@@ -431,6 +347,9 @@ export function mountTask(
     if (live) return destination(items[index]);
     const q = new URLSearchParams();
     if (state.mode && state.mode !== 'compare' && Object.keys(items[index].sides).length > 1) q.set('view', state.mode);
+    if (state.pair && ['compare', 'split'].includes(state.mode)) q.set('pair', state.pair);
+    if (Object.values(items[index].sides).length === 1 && roles(items[index]).length && !state.film)
+      q.set('media', 'still');
     if (state.mode === 'split') q.set('split', String(state.split));
     if (loupe.enabled()) q.set('lens', loupe.position());
     if (items[index].focus && !state.crop) q.set('full', '1');
@@ -447,7 +366,7 @@ export function mountTask(
     const hash = position();
     if (hash !== location.hash) history.replaceState(null, '', hash);
   }
-  for (const id of ['modes', 'actions', 'format', 'player', 'loupe', 'views'])
+  for (const id of ['modes', 'actions', 'focus-tools', 'format', 'player', 'loupe', 'views'])
     el(id).addEventListener('click', reflect);
   for (const id of ['views', 'player']) el(id).addEventListener('change', reflect);
   el('views').addEventListener('pointerup', () => {
@@ -488,7 +407,7 @@ export function mountTask(
       !el('format').hidden &&
       Object.values(items[index].sides).some(side => side.image || side.video)
     )
-      selectPrototype(undefined);
+      setFilm(!items[index].sides[live]?.image);
     else if (key === '?') modal('guide').showModal();
     else if (!el('player').hidden && (key === ',' || key === '.')) player?.step(key === ',' ? -1 : 1);
     else if (

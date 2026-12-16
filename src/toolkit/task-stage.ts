@@ -6,10 +6,12 @@ export interface StageState {
   film: boolean;
   crop: boolean;
   split: number;
+  pair: string;
 }
 
 export function taskStage(
   row: TaskItem,
+  visible: Role[],
   state: StageState,
   controls: ReviewControls,
   labels: Record<string, string>,
@@ -19,12 +21,11 @@ export function taskStage(
 ) {
   const views = document.getElementById('views')!;
   const overview = document.getElementById('media-info')!;
-  const multiple = Object.keys(row.sides).length > 1;
-  const inlineTools = !multiple && !!Object.values(row.sides)[0]?.prototype && !state.film;
-  const layers = new Map<string, Media>(Object.entries(row.sides));
-  if (row.difference) layers.set('difference', { image: row.difference });
-  const sides = [...layers.keys()].filter(role => role !== 'difference');
-  const pair = sides.slice(-2);
+  const multiple = visible.length > 1 && state.mode !== 'difference';
+  const inlineTools = !multiple;
+  const layers = new Map<string, Media>(visible.map(role => [role, row.sides[role]!]));
+  if (row.difference && state.mode === 'difference') layers.set('difference', { image: row.difference });
+  const pair = visible;
   const images = new Map<string, HTMLImageElement>();
   const videos: HTMLVideoElement[] = [];
   const filename = (role: string) => row.id + '-' + role + '.png';
@@ -95,7 +96,18 @@ export function taskStage(
     const name = make('span');
     name.textContent = role === 'difference' ? '像素差异 · 颜色越深，差异越大' : labels[role];
     badge.title = name.textContent;
-    badge.append(name);
+    badge.append(
+      glyph(
+        role === 'before'
+          ? 'History'
+          : role === 'implemented'
+            ? 'Monitor'
+            : role === 'difference'
+              ? 'Blend'
+              : 'PenTool',
+      ),
+      name,
+    );
     caption.append(badge, make('span', 'magnification'));
     if (canExport) {
       const buttons = (document.getElementById('png-actions') as HTMLTemplateElement).content.cloneNode(
@@ -203,8 +215,11 @@ export function taskStage(
         }
       } else {
         const head = caption(key, Boolean(images.has(key) && !video));
-        if (inlineTools) document.getElementById('png-tools')!.append(...head.querySelectorAll('button'));
-        else frame.prepend(head);
+        if (inlineTools) {
+          document.getElementById('png-tools')!.append(...head.querySelectorAll('button'));
+          head.hidden = true;
+          frame.prepend(head);
+        } else frame.prepend(head);
       }
       const layer = make('div', 'layer');
       stage.append(layer);
@@ -215,7 +230,16 @@ export function taskStage(
         v.muted = true;
         v.playsInline = true;
         v.preload = 'auto';
-        v.onloadedmetadata = () => loaded(v, key);
+        const status = make('span', 'loading');
+        status.textContent = '正在加载回放…';
+        layer.append(status);
+        v.onloadeddata = () => {
+          status.remove();
+          loaded(v, key);
+        };
+        v.onerror = () => {
+          status.textContent = '回放加载失败';
+        };
         videos.push(v);
         layer.append(v);
         v.src = video;
@@ -249,7 +273,7 @@ export function taskStage(
   }
   views.replaceChildren();
   overview.textContent = '';
-  const selected = state.mode === 'compare' ? sides : state.mode === 'split' ? pair : state.mode ? [state.mode] : [];
+  const selected = state.mode === 'difference' ? ['difference'] : visible;
   views.dataset.count = String(state.mode === 'split' ? 1 : selected.length);
   views.classList.toggle('solo', !multiple);
   if (state.mode === 'split') show(pair);

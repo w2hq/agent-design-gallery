@@ -125,11 +125,11 @@ export function reviewControls(pngMarkup: string, themeIcons: Record<'light' | '
   const zh = document.documentElement.lang === 'zh-CN';
   const sideNames: Record<string, string> = {
     compare: zh ? '并排' : 'Compare',
-    approved: '已选设计',
-    proposal: '设计方案',
+    approved: '设计稿',
+    proposal: '设计稿',
     implemented: '实际实现',
     before: zh ? '改动前' : 'Before',
-    after: 'After',
+    after: zh ? '改动后' : 'After',
     difference: zh ? '像素差异' : 'Difference',
   };
   const opposite = (theme: string) => (theme === 'dark' ? 'light' : 'dark');

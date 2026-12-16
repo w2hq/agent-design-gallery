@@ -7,54 +7,84 @@ export function prototypeExport() {
       height = innerHeight;
     if (width * height * scale ** 2 > 16777216 || Math.max(width, height) * scale > 8192) throw new Error();
     const root = document.documentElement.cloneNode(true) as HTMLElement;
-    const nodes = root.querySelectorAll('*');
-    document.documentElement.querySelectorAll('*').forEach((node, i) => {
-      const copy = nodes[i];
-      if (node instanceof HTMLInputElement) {
-        copy.setAttribute('value', node.type === 'password' ? '•'.repeat(node.value.length) : node.value);
-        copy.toggleAttribute('checked', node.checked);
-      } else if (node instanceof HTMLTextAreaElement) copy.textContent = node.value;
-      else if (node instanceof HTMLOptionElement) copy.toggleAttribute('selected', node.selected);
-      else if (node instanceof HTMLCanvasElement || node instanceof HTMLVideoElement) {
-        let bitmap: HTMLCanvasElement;
-        if (node instanceof HTMLCanvasElement) bitmap = node;
-        else {
-          bitmap = document.createElement('canvas');
-          bitmap.width = node.videoWidth;
-          bitmap.height = node.videoHeight;
-          if (!bitmap.width) return;
-          bitmap.getContext('2d')!.drawImage(node, 0, 0);
+    // XMLSerializer omits shadow trees. Flatten open component roots into scoped
+    // markup, preserving current form values and canvas pixels inside each root.
+    let scope = 0;
+    function copyState(source: ParentNode, target: ParentNode) {
+      const nodes = target.querySelectorAll('*');
+      source.querySelectorAll('*').forEach((node, i) => {
+        const copy = nodes[i];
+        const shadow = node.shadowRoot;
+        if (shadow) {
+          const id = String(++scope);
+          const fragment = document.createDocumentFragment();
+          for (const child of shadow.childNodes) fragment.append(child.cloneNode(true));
+          copyState(shadow, fragment);
+          for (const slot of fragment.querySelectorAll('slot')) {
+            const assigned = Array.from(copy.childNodes).filter(
+              child => (child instanceof Element ? child.slot : '') === slot.name,
+            );
+            if (assigned.length) slot.replaceChildren(...assigned);
+          }
+          copy.setAttribute('data-adg-shadow', id);
+          copy.replaceChildren(fragment);
+          const css = [...shadow.styleSheets, ...shadow.adoptedStyleSheets]
+            .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText))
+            .join('\n')
+            .replace(/:host(?:\(([^)]+)\))?(?![-\w])/g, ':scope$1');
+          for (const style of copy.querySelectorAll('style:not([data-adg-sheet])')) style.remove();
+          const sheet = document.createElement('style');
+          sheet.setAttribute('data-adg-sheet', '');
+          sheet.textContent = '@scope ([data-adg-shadow="' + id + '"]) to ([data-adg-shadow]) {' + css + '}';
+          copy.prepend(sheet);
         }
-        const image = document.createElement('img');
-        image.src = bitmap.toDataURL();
-        const style = getComputedStyle(node);
-        for (const name of style) image.style.setProperty(name, style.getPropertyValue(name));
-        copy.replaceWith(image);
-      } else if (node instanceof HTMLImageElement) {
-        copy.removeAttribute('loading');
-        copy.removeAttribute('srcset');
-        copy.setAttribute('src', node.currentSrc || node.src);
-      }
-      if (node instanceof HTMLElement && node !== document.scrollingElement && (node.scrollTop || node.scrollLeft)) {
-        for (const child of copy.children) {
-          if (!(child instanceof HTMLElement || child instanceof SVGElement)) continue;
-          child.style.translate = -node.scrollLeft + 'px ' + -node.scrollTop + 'px';
+        if (node instanceof HTMLInputElement) {
+          copy.setAttribute('value', node.type === 'password' ? '•'.repeat(node.value.length) : node.value);
+          copy.toggleAttribute('checked', node.checked);
+        } else if (node instanceof HTMLTextAreaElement) copy.textContent = node.value;
+        else if (node instanceof HTMLOptionElement) copy.toggleAttribute('selected', node.selected);
+        else if (node instanceof HTMLCanvasElement || node instanceof HTMLVideoElement) {
+          let bitmap: HTMLCanvasElement;
+          if (node instanceof HTMLCanvasElement) bitmap = node;
+          else {
+            bitmap = document.createElement('canvas');
+            bitmap.width = node.videoWidth;
+            bitmap.height = node.videoHeight;
+            if (!bitmap.width) return;
+            bitmap.getContext('2d')!.drawImage(node, 0, 0);
+          }
+          const image = document.createElement('img');
+          image.src = bitmap.toDataURL();
+          const style = getComputedStyle(node);
+          for (const name of style) image.style.setProperty(name, style.getPropertyValue(name));
+          copy.replaceWith(image);
+        } else if (node instanceof HTMLImageElement) {
+          copy.removeAttribute('loading');
+          copy.removeAttribute('srcset');
+          copy.setAttribute('src', node.currentSrc || node.src);
         }
-      }
-      if (node instanceof HTMLElement || node instanceof SVGElement) {
-        const style = (copy as HTMLElement).style;
-        for (const animation of node.getAnimations()) {
-          if (!(animation.effect instanceof KeyframeEffect)) continue;
-          const computed = getComputedStyle(node);
-          for (const frame of animation.effect.getKeyframes())
-            for (const prop of Object.keys(frame)) {
-              const name = prop.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
-              const value = computed.getPropertyValue(name);
-              if (value) style.setProperty(name, value, 'important');
-            }
+        if (node instanceof HTMLElement && node !== document.scrollingElement && (node.scrollTop || node.scrollLeft)) {
+          for (const child of copy.children) {
+            if (!(child instanceof HTMLElement || child instanceof SVGElement)) continue;
+            child.style.translate = -node.scrollLeft + 'px ' + -node.scrollTop + 'px';
+          }
         }
-      }
-    });
+        if (node instanceof HTMLElement || node instanceof SVGElement) {
+          const style = (copy as HTMLElement).style;
+          for (const animation of node.getAnimations()) {
+            if (!(animation.effect instanceof KeyframeEffect)) continue;
+            const computed = getComputedStyle(node);
+            for (const frame of animation.effect.getKeyframes())
+              for (const prop of Object.keys(frame)) {
+                const name = prop.replace(/[A-Z]/g, c => '-' + c.toLowerCase());
+                const value = computed.getPropertyValue(name);
+                if (value) style.setProperty(name, value, 'important');
+              }
+          }
+        }
+      });
+    }
+    copyState(document.documentElement, root);
     root.querySelectorAll('script,noscript,meta[http-equiv],iframe,object,embed,base,link').forEach(e => e.remove());
     const style = document.createElement('style');
     style.textContent =

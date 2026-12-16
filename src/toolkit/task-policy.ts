@@ -3,7 +3,7 @@ import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 
 const hash = (source: string) => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'";
 
-// Data frames inherit the report policy. A top-level prototype needs its own HTTP sandbox.
+// Sandboxed frames inherit the report policy. A top-level prototype needs its own HTTP sandbox.
 export function taskPolicy(prototypes: string[], runtime?: string, exporter?: string) {
   const hashes = new Set(runtime ? [hash(runtime)] : []);
   if (exporter) hashes.add(hash(exporter));
@@ -20,5 +20,5 @@ export function taskPolicy(prototypes: string[], runtime?: string, exporter?: st
   const scripts = hashes.size ? [...hashes].join(' ') : "'none'";
   const attributes = handlers.size ? "; script-src-attr 'unsafe-hashes' " + [...handlers].join(' ') : '';
   const sandbox = runtime ? '' : "sandbox allow-scripts; frame-ancestors 'none'; ";
-  return `${sandbox}default-src 'none'; script-src ${scripts}${attributes}; img-src data:; media-src data:; frame-src data:; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
+  return `${sandbox}default-src 'none'; script-src ${scripts}${attributes}; img-src data:; media-src data:; frame-src data:${runtime && prototypes.length ? ' blob:' : ''}; font-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`;
 }

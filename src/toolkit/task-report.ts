@@ -1,5 +1,7 @@
+import { reviewDirectory } from './review-directory.ts';
 import { prototypeExport } from './prototype-export.ts';
-import { icons } from 'lucide';
+import { appearances, sprite, glyph, tool } from './review-icons.ts';
+import { taskNavigation } from './task-navigation.ts';
 import { taskPlayback } from './task-playback.ts';
 import { taskOptions } from './task-options.ts';
 import { taskLoupe } from './task-loupe.ts';
@@ -15,68 +17,6 @@ import { taskStyles } from './task-styles.ts';
 import { taskCatalogTag } from './task-catalog.ts';
 
 import { recordedMarkers, taskPayloadTag, standaloneUrl } from './task-contract.ts';
-const symbols = [
-  'Scaling',
-  'PanelLeft',
-  'Settings2',
-  'Grid2X2',
-  'Link2',
-  'ExternalLink',
-  'Download',
-  'Images',
-  'Check',
-  'Keyboard',
-  'X',
-  'Play',
-  'Pause',
-  'RotateCcw',
-  'StepBack',
-  'StepForward',
-  'MousePointer2',
-  'CirclePlay',
-  'Image',
-  'Columns2',
-  'SquareSplitHorizontal',
-  'Blend',
-  'Focus',
-  'Scan',
-  'ScanSearch',
-  'ZoomIn',
-  'Maximize2',
-  'Minimize2',
-  'CircleDashed',
-  'CircleAlert',
-  'Pin',
-  'ChevronsLeftRight',
-  'Repeat',
-] as const;
-type SymbolName = (typeof symbols)[number];
-function sprite() {
-  return symbols
-    .map(name => {
-      const body = icons[name]
-        .map(
-          ([tag, attrs]) =>
-            '<' +
-            tag +
-            ' ' +
-            Object.entries(attrs)
-              .map(([k, v]) => k + '="' + escape(String(v)) + '"')
-              .join(' ') +
-            '/>',
-        )
-        .join('');
-      return `<symbol viewBox="0 0 24 24" id="i-${name}">${body}</symbol>`;
-    })
-    .join('');
-}
-function glyph(name: SymbolName) {
-  return `<svg class="glyph" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-}
-function tool(id: string, name: SymbolName, label: string, title = label, attr = '') {
-  return `<button id="${id}" type="button" class="tool" aria-label="${label}" title="${title}" ${attr}>${glyph(name)}</button>`;
-}
-
 function directory(task: Task) {
   let previous: string | undefined;
   return task.items
@@ -148,6 +88,8 @@ export async function taskReport(
     recordedMarkers,
     standaloneUrl,
     prototypeExport,
+    taskNavigation,
+    reviewDirectory,
   );
   const prototypes = task.items.flatMap(row => Object.values(row.sides).flatMap(side => side.prototype ?? []));
   const payload = mode === 'shell' ? '' : JSON.stringify(task).replaceAll('<', '\\u003c');
@@ -165,6 +107,8 @@ export async function taskReport(
   <header class="bar">
     <div class="brand"><img width="30" height="30" alt="" src="${icon}"><b>ADG</b>${tool('directory', 'PanelLeft', '评审目录', '显示或隐藏目录 (B)', 'aria-controls="outline" aria-expanded="true"')}</div>
     <div class="item-title"><h1 id="subject" aria-live="polite"></h1><span id="media-info"></span></div>
+    <div id="focus-tools"></div>
+    ${tool('loupe', 'ScanSearch', '联动放大镜', '联动放大镜 (Z)', 'aria-pressed="false"')}
     <div id="png-tools"></div>
     <div id="prototype-tools" hidden>
       ${tool('reset', 'RotateCcw', '重新开始')}
@@ -182,20 +126,8 @@ export async function taskReport(
   </section>
   <section id="preferences" popover aria-label="查看设置">
     <h3>评审外观</h3>
-    <div class="appearances" role="group" aria-label="评审外观">
-      ${[
-        ['system', '跟随系统'],
-        ['light', '浅色'],
-        ['dark', '深色'],
-      ]
-        .map(
-          ([mode, label]) =>
-            `<button type="button" data-appearance="${mode}"><span class="mini" aria-hidden="true"><i></i><i></i><i></i></span>${label}${glyph('Check')}</button>`,
-        )
-        .join('')}
-    </div>
+    ${appearances()}
     <div class="options">
-      <button type="button" id="grid" role="switch" aria-checked="true">${glyph('Grid2X2')}画布网格<span></span></button>
       ${task.items.some(item => Object.keys(item.sides).length > 1) ? `<button type="button" id="scale" role="switch" aria-checked="true">${glyph('Scaling')}并排时使用相同缩放比例<span></span></button>` : ''}
       ${task.items.some(item => Object.values(item.sides).some(m => m.video)) ? `<button type="button" id="loop" role="switch" aria-checked="false">${glyph('Repeat')}循环播放<span></span></button>` : ''}
       <button type="button" id="keys">${glyph('Keyboard')}键盘快捷键<kbd>?</kbd></button>
@@ -213,14 +145,10 @@ export async function taskReport(
     </aside>
     <main>
       <div class="item-head">
-        <div id="format" class="segment" role="group" aria-label="评审模式">
-          <button id="still" type="button">${glyph('Image')}截图预览</button>
-          <button id="movie" type="button">${glyph('CirclePlay')}回放</button>
-        </div>
         <p id="note"></p><p id="gap"></p>
       </div>
       <div class="desk">
-        <section id="experience" aria-label="交互原型" hidden></section>
+        <section id="experience" aria-label="交互原型" hidden><span class="loading" role="status">正在加载交互原型…</span></section>
         <section id="views" aria-labelledby="subject"></section>
         <section id="empty" hidden>${glyph('CircleDashed')}<h3>待验证</h3><p></p></section>
       </div>
@@ -238,12 +166,18 @@ export async function taskReport(
           </div>
         </div>
         <div class="dock">
-          <div id="modes" class="segment" role="group" aria-label="对照方式"></div>
-          <div id="actions"></div>${tool('loupe', 'ScanSearch', '联动放大镜', '联动放大镜 (Z)', 'aria-pressed="false"')}
+          <div id="modes" class="segment" role="group" aria-label="查看版本"></div>
+          <div id="actions" class="secondary" role="group" aria-label="对照方式"></div>
+          <div id="format" class="secondary" role="group" aria-label="评审模式">
+            <button id="still" type="button">${glyph('Image')}截图</button>
+            <button id="movie" type="button">${glyph('CirclePlay')}回放</button>
+          </div>
         </div>
       </div>
     </main>
   </div>
+  <div id="pairs" popover role="group" aria-label="选择对照版本"></div>
+  <span id="chevron" hidden>${glyph('ChevronDown')}</span>
   <nav id="strip" aria-label="方案缩略图" hidden></nav>
   <template id="png-actions">${pngButtons(true)}</template>
   ${exportStatus}${zoomDialog(theme, false, true)}

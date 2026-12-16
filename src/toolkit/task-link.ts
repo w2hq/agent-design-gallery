@@ -56,6 +56,8 @@ export async function taskLink(input: string) {
   const view = q.get('view');
   if (view && !['before', 'proposal', 'approved', 'implemented', 'split', 'difference', 'compare'].includes(view))
     invalid();
+  const pair = q.get('pair') ?? undefined;
+  if (pair && !['before', 'all'].includes(pair)) invalid();
   const lens = q.get('lens')?.split(',').map(Number);
   if (lens && (lens.length !== 2 || !lens.every(n => n >= 0 && n <= 1))) invalid();
   const split = q.has('split') ? Number(q.get('split')) : undefined;
@@ -70,6 +72,7 @@ export async function taskLink(input: string) {
       item,
       prototype,
       view: view ?? undefined,
+      pair,
       media,
       atMs,
       split,

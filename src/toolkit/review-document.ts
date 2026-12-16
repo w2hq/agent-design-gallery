@@ -1,3 +1,5 @@
+import { reviewDirectory } from './review-directory.ts';
+import { browseReport, reportGallery, galleryStyles } from './report-gallery.ts';
 import type { AttributeTable, Specimen, StyleSpec, compileSpecimens } from './review-specimens.ts';
 import type { ReviewFailure } from './review-selection.ts';
 import type { ReviewControls, ZoomView } from './review-controls.ts';
@@ -367,7 +369,7 @@ export function reviewDocument(
       }`
     : '';
   const initialView = frameViews.hasCollapsedSets ? 'grouped' : 'all';
-  const script = reviewScript(mountPreviews, restoreSpecimenAttributes);
+  const script = reviewScript(mountPreviews, restoreSpecimenAttributes, browseReport, reviewDirectory);
   const hash = createHash('sha256').update(script).digest('base64');
   const framed = cards.some(card => card.before?.framed || card.after?.framed);
   const framesPolicy = framed ? 'frame-src about:; ' : '';
@@ -380,16 +382,16 @@ export function reviewDocument(
     : theme;
   const initialMeta = themeMeta[initialPreference as ThemePreference];
   return `<!doctype html>
-<html lang="en" data-theme="${theme}" data-theme-preference="${initialPreference}" data-initial-theme="${theme}" data-frame-view="${initialView}">
+<html lang="zh-CN" data-theme="${theme}" data-theme-preference="${initialPreference}" data-initial-theme="${theme}" data-frame-view="${initialView}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; font-src data:; ${framesPolicy}base-uri 'none'; form-action 'none'">
   <title>${escape(title)} · Design review</title>
   <style id="review-properties">${cssText(properties.join('\n'))}</style>
-  <style>${reportStyles}${isolateSpecimen}${documentStyles}</style>
+  <style>${reportStyles}${isolateSpecimen}${documentStyles}${galleryStyles}</style>
 </head>
-<body>
+<body><div id="overview" lang="en">
   <header id="top" class="masthead">
     <div class="shell masthead-inner">
       <div class="identity">${reportMark}<h1 title="${escape(title)} · Design review">${escape(title)}</h1><span>Review</span></div>
@@ -428,7 +430,7 @@ export function reviewDocument(
       ${selection ? `${selectionMarkup}${renderCaptureExemptions(bottomExemptions)}` : commits ? `${commitsMarkup}${renderCaptureExemptions(report.captureExemptions)}` : `${sectionsMarkup}${sectionsMarkup ? '' : '<p>No changed frames.</p>'}${renderCaptureExemptions(report.captureExemptions)}`}
     </main>
   </div>
-  ${zoomDialog(theme)}
+  </div>${reportGallery()}${zoomDialog(theme, true, true)}
   ${exportStatus}
   <script id="review-data" type="application/json">${metadata}</script>
   <script id="review-styles" type="application/json">${stylesPayload}</script>
@@ -647,7 +649,12 @@ function inheritedHtml(
   </section>`;
 }
 
-function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimenAttributes) {
+function mountPreviews(
+  controls: ReviewControls,
+  restore: typeof restoreSpecimenAttributes,
+  browse: typeof browseReport,
+  rail: typeof reviewDirectory,
+) {
   const { cards: data, attributes } = JSON.parse(document.getElementById('review-data')!.textContent!) as {
     cards: PreviewMetadataByIndex;
     attributes: AttributeTable[];
@@ -1254,6 +1261,9 @@ function mountPreviews(controls: ReviewControls, restore: typeof restoreSpecimen
       }
     });
   }
+  browse(controls, rail, cards, zoomView, card => {
+    zoomCard = card;
+  });
 }
 
 const documentStyles = `

@@ -1,3 +1,5 @@
+import { reviewDirectory } from './review-directory.ts';
+import { browseReport, reportGallery, galleryStyles } from './report-gallery.ts';
 import type { SceneComparison, SceneReportData, SceneSide, SceneSize, SceneStatus } from './scene-review.ts';
 import type { ReviewControls, ZoomView } from './review-controls.ts';
 import { createHash } from 'node:crypto';
@@ -69,7 +71,7 @@ export async function sceneReport(
   viewer: string | null,
 ) {
   const initialTheme = data.themes[0];
-  const script = reviewScript(mountScenes);
+  const script = reviewScript(mountScenes, browseReport, reviewDirectory);
   const hash = createHash('sha256').update(script).digest('base64');
   const captures = new Map<string, SceneComparison[]>();
   for (const row of data.comparisons) {
@@ -103,11 +105,11 @@ export async function sceneReport(
     </article>`;
     })
     .join('');
-  return `<!doctype html><html lang="en" data-theme="${initialTheme}"><head><meta charset="utf-8">
+  return `<!doctype html><html lang="zh-CN" data-theme="${initialTheme}"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-    <title>Scene review · ${escape(data.projectName)}</title><style>${reportStyles}${styles}</style></head>
-    <body><header class="masthead"><div class="shell masthead-inner">
+    <title>Scene review · ${escape(data.projectName)}</title><style>${reportStyles}${styles}${galleryStyles}</style></head>
+    <body><div id="overview" lang="en"><header class="masthead"><div class="shell masthead-inner">
       <div class="identity">${reportMark}<h1 title="${escape(data.projectName)}">${escape(data.projectName)}</h1><span>Scene review</span></div>
       <div class="revisions" aria-label="Compared revisions">${data.base ? revision(data.base) + '<span class="revision-arrow" aria-hidden="true">→</span>' : ''}${revision(data.current)}</div>
       ${
@@ -142,10 +144,11 @@ export async function sceneReport(
         <details><summary>Technical details</summary><pre>${escape(JSON.stringify(data.failures, null, 2))}</pre></details></section>`
           : ''
       }
-    </main>${zoomDialog(initialTheme, data.themes.length > 1)}${exportStatus}<script>${script}</script></body></html>`;
+    </main></div>${reportGallery()}${zoomDialog(initialTheme, data.themes.length > 1, true)}${exportStatus}<script>${script}</script></body></html>`;
 }
 
-function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embeddedPng, exportPng }: ReviewControls) {
+function mountScenes(controls: ReviewControls, browse: typeof browseReport, rail: typeof reviewDirectory) {
+  const { openZoom, replaceZoom, updateThemeButton, opposite, embeddedPng, exportPng } = controls;
   const cards = [...document.querySelectorAll<HTMLElement>('[data-scene]')];
   const globalButtons = [...document.querySelectorAll<HTMLElement>('[data-theme-choice]')];
   const root = document.documentElement;
@@ -246,6 +249,7 @@ function mountScenes({ openZoom, replaceZoom, updateThemeButton, opposite, embed
       }
     });
   }
+  browse(controls, rail, cards, view);
 }
 
 const styles = `
