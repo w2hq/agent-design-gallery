@@ -13,7 +13,8 @@ export function shareControl(sharing: Sharing) {
 }
 
 export function sharePanel(task: Task) {
-  return `<section id="sharing" popover role="dialog" aria-label="分享评审">
+  return `<div id="share-ui">
+  <section id="sharing" popover role="dialog" aria-label="分享评审">
     <div class="head lineup"><h2 class="stretch">分享评审</h2>${tool('close-share', 'X', '关闭分享', '关闭分享', 'popovertarget="sharing" popovertargetaction="hide"')}</div>
     <nav class="tabs"><button id="new-share" aria-pressed="true">限时分享</button><button id="manage-shares" aria-pressed="false">管理链接 <span class="count" id="share-count"></span></button></nav>
     <div id="share-create" class="inner">
@@ -35,7 +36,8 @@ export function sharePanel(task: Task) {
     <div class="foot">${glyph('LockKeyhole')}<div class="stretch"><b>内部链接</b><div class="sub">保留当前位置，需 ADG key</div></div><button class="pill" id="internal">${glyph('Copy')}复制内部链接</button></div>
   </section>
   <div id="visitor-empty" hidden><div>${glyph('Link2Off')}<h2></h2><p>请联系分享者获取新的评审链接。</p></div></div>
-  <div class="lineup" id="visitor" hidden><b class="solo">访客预览</b><button class="solo">有效</button><button class="solo">已过期</button><button class="solo">已撤销</button><span class="divider"></span><button class="solo" id="return-share">${glyph('Undo2')}返回分享</button></div>`;
+  <div class="lineup" id="visitor" hidden><b class="solo">访客预览</b><button class="solo">有效</button><button class="solo">已过期</button><button class="solo">已撤销</button><span class="divider"></span><button class="solo" id="return-share">${glyph('Undo2')}返回分享</button></div>
+  </div>`;
 }
 
 export const guestStyles = `
@@ -47,6 +49,13 @@ export const shareStyles = `
 #sharing{position:fixed;inset:calc(var(--bar) - 6px) 24px auto auto;padding:0;margin:0;width:min(406px,calc(100vw - 24px));max-height:calc(100dvh - var(--bar) - 10px);overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--surface);border:1px solid var(--hairline);border-radius:18px;box-shadow:var(--shadow-menu)}
 #copy-link[popovertarget]:hover .glyph{transform:translateY(-1px)}
 #sharing::backdrop{background:var(--hairline);top:var(--bar)}
+:root.preview-share :is(#copy-link,#offline,.original,#standalone){display:none}
+:root.preview-share body{display:flex;height:100dvh;flex-direction:column;padding-bottom:68px}
+:root.preview-share .workspace{flex:1;min-height:0}
+:root.preview-share .bar{flex:none}
+
+#share-ui{display:contents}
+@scope (#share-ui) {
 #sharing .scope b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .scope>.glyph{background:var(--iris-soft);color:var(--iris);padding:11px;width:44px;height:44px;border-radius:10px}
 .scope img{object-fit:contain}
@@ -103,16 +112,10 @@ export const shareStyles = `
 #share-result .lineup{margin-top:15px}#share-result .pill{height:40px}
 #visitor{position:fixed;z-index:8;bottom:10px;left:50%;transform:translateX(-50%);border-radius:13px;box-shadow:var(--shadow-menu);padding:6px 9px;background:var(--surface);border:1px solid var(--hairline);gap:6px;white-space:nowrap}
 #visitor button[aria-pressed=true]{background:var(--iris-soft);color:var(--iris)}
-
-
-:root.preview-share :is(#copy-link,#offline,.original,#standalone){display:none}
-:root.preview-share body{display:flex;height:100dvh;flex-direction:column;padding-bottom:68px}
-:root.preview-share .workspace{flex:1;min-height:0}
-:root.preview-share .bar{flex:none}
-
 @media(max-width:720px){
  #sharing{inset:auto 0 0;width:100%;max-width:none;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
  .inner,.foot{padding-inline:17px}#visitor,.choice{gap:0}.solo{padding-inline:5px}.field .hint,.foot .sub{font-size:11px}.period button{height:36px}.scope img{width:68px;height:43px}
 }
 @media(max-width:360px){.scope{gap:8px}.scope b{font-size:13px}.foot{gap:6px}.foot>.glyph{display:none}.foot .pill{padding-inline:6px}}
+}
 `;
