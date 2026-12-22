@@ -111,7 +111,14 @@ export function taskOptions(
       frame.setAttribute('aria-busy', 'true');
       frame.onload = () => frame?.setAttribute('aria-busy', 'false');
       // A bundled UI can exceed the browser's navigation URL limit. Keep one URL per cached frame for reset.
-      frame.src = URL.createObjectURL(new Blob([source, helper], { type: 'text/html;charset=utf-8' }));
+      const parts: BlobPart[] = [source, helper];
+      // The Hub player can contact its own origin for shares. Keep that permission out of prototype frames.
+      if (document.getElementById('guest')) {
+        const html = new TextDecoder().decode(source);
+        const policy = `<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">`;
+        parts[0] = html.replace(/^(?:\s*<!doctype\s+html\s*>)?/i, prefix => prefix + policy);
+      }
+      frame.src = URL.createObjectURL(new Blob(parts, { type: 'text/html;charset=utf-8' }));
       frames.set(key, frame);
       host.append(frame);
     }

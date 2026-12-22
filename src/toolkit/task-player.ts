@@ -6,6 +6,7 @@ import { defaultStateDirectory } from '../state-directory.ts';
 import { openCachedDirectory } from './directory-cache.ts';
 import type { Task } from './task-contract.ts';
 import { parseTaskPayload } from './task-evidence.ts';
+import type { Sharing } from './task-sharing.ts';
 import { taskReport } from './task-report.ts';
 
 const previewRoot = (state: string) => path.join(state, 'cache', 'task-previews');
@@ -60,7 +61,7 @@ async function readPreviews(task: Task, source: string, localState?: string) {
   return previews;
 }
 
-export async function taskPlayer(content: Buffer, wrapped: boolean, localState?: string) {
+export async function taskPlayer(content: Buffer, wrapped: boolean, localState?: string, sharing?: Sharing) {
   let task: Task;
   try {
     task = parseTaskPayload(content);
@@ -78,8 +79,9 @@ export async function taskPlayer(content: Buffer, wrapped: boolean, localState?:
     previews,
     theme,
     undefined,
-    linked,
+    linked && typeof sharing !== 'object',
     wrapped ? 'shell' : 'page',
     /\sdata-start-prototype[\s>]/.test(header),
+    sharing,
   );
 }

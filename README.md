@@ -127,6 +127,8 @@ Path links locate a selection within its design hierarchy. Query links open an i
 
 Use `adg review --task=task.json --json` for a focused acceptance pass and open `data.localUrl`. Use the directory to jump to a finding. Drag the divider on matching screenshots or press Z to inspect a detail across views. Press F for focus mode and ? for more keys. Copy the displayed comparison from the toolbar, or use the individual PNG controls for original screenshots. Hold Option or Alt when copying the current view to download it.
 
+For a registered Hub task review, choose **分享** to create a link for 1 hour, 24 hours, 3 days or 7 days. Anyone with the link can open every item and prototype in that batch without the Hub key. The link starts at the current item. Other batches and projects stay private. Check the whole batch before sharing. Use **管理链接** to copy a link again without extending its lifetime or revoke it individually. Revocation blocks new requests immediately. Visitors may retain content they already received. **复制内部链接** keeps the usual Hub access requirements. Offline and `--local` reviews retain the original copy action.
+
 To share a review of changes in Git, choose a comparison below.
 
 ```sh

@@ -1,3 +1,5 @@
+import { guestStyles, shareStyles, shareControl, sharePanel, type Sharing } from './task-sharing.ts';
+import { shareView } from './task-share-view.ts';
 import { reviewDirectory } from './review-directory.ts';
 import { prototypeExport } from './prototype-export.ts';
 import { appearances, sprite, glyph, tool } from './review-icons.ts';
@@ -75,9 +77,11 @@ export async function taskReport(
   sibling = false,
   mode: 'offline' | 'page' | 'shell' = 'offline',
   startPrototype = false,
+  sharing?: Sharing,
 ) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
+  const owner = sharing === 'owner';
   const script = reviewScript(
     mountTask,
     taskStage,
@@ -90,6 +94,7 @@ export async function taskReport(
     prototypeExport,
     taskNavigation,
     reviewDirectory,
+    ...(owner ? ([shareView] as const) : ([] as const)),
   );
   const prototypes = task.items.flatMap(row => Object.values(row.sides).flatMap(side => side.prototype ?? []));
   const payload = mode === 'shell' ? '' : JSON.stringify(task).replaceAll('<', '\\u003c');
@@ -99,10 +104,10 @@ export async function taskReport(
   return `<!doctype html><html lang="zh-CN" data-theme="${theme}" ${startPrototype ? 'data-start-prototype' : ''} ${sibling ? 'data-linked-source' : ''}><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   ${mode === 'offline' ? taskCatalogTag({ ...task, thumbnail }) : ''}
-  <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script, prototypes.length ? '(' + prototypeExport.toString() + ')()' : undefined)}">
+  <meta http-equiv="Content-Security-Policy" content="${taskPolicy(prototypes, script, prototypes.length ? '(' + prototypeExport.toString() + ')()' : undefined)}${sharing ? "; connect-src 'self'" : ''}">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="${icon}"><title>${escape(task.title)} · ADG</title>
-  <style>${tokens}${controlStyles}${taskStyles}</style></head>
+  <style>${tokens}${controlStyles}${taskStyles}${sharing ? guestStyles : ''}${owner ? shareStyles : ''}</style></head>
   <body><svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>${sprite()}</defs></svg>
   <header class="bar">
     <div class="brand"><img width="30" height="30" alt="" src="${icon}"><b>ADG</b>${tool('directory', 'PanelLeft', '评审目录', '显示或隐藏目录 (B)', 'aria-controls="outline" aria-expanded="true"')}</div>
@@ -118,8 +123,9 @@ export async function taskReport(
     ${tool('studio', 'Maximize2', '专注模式', '专注模式 (F)')}
     <span class="divider"></span>${tool('settings', 'Settings2', '查看设置', '查看设置', 'popovertarget="preferences" aria-controls="preferences"')}
     ${tool('copy-view', 'Images', '复制当前画面', '复制当前画面 · 按住 ⌥ / Alt 下载', 'data-png="copy"')}
-    <button id="copy-link" type="button" aria-label="复制链接" title="复制当前画面链接" class="pill">${glyph('Link2')}<span>复制链接</span></button>
+    ${shareControl(sharing)}
   </header>
+  ${owner ? sharePanel(task) : ''}
   <section id="export-options" popover aria-label="导出当前画面">
     <h3>导出 PNG</h3>
     ${[1, 2, 3, 4].map(scale => `<button type="button" value="${scale}">${scale}×<span></span></button>`).join('')}
@@ -131,7 +137,7 @@ export async function taskReport(
       ${task.items.some(item => Object.keys(item.sides).length > 1) ? `<button type="button" id="scale" role="switch" aria-checked="true">${glyph('Scaling')}并排时使用相同缩放比例<span></span></button>` : ''}
       ${task.items.some(item => Object.values(item.sides).some(m => m.video)) ? `<button type="button" id="loop" role="switch" aria-checked="false">${glyph('Repeat')}循环播放<span></span></button>` : ''}
       <button type="button" id="keys">${glyph('Keyboard')}键盘快捷键<kbd>?</kbd></button>
-      ${mode === 'offline' ? '' : `<a id="offline" href="?download=1" download>${glyph('Download')}下载离线评审</a>`}
+      ${mode === 'offline' || typeof sharing === 'object' ? '' : `<a id="offline" href="?download=1" download>${glyph('Download')}下载离线评审</a>`}
     </div>
     <div class="about"><b>${escape(task.title)}</b><p>${escape(task.summary)}</p><a class="ref original" hidden>${glyph('Pin')}查看选稿</a></div>
   </section>

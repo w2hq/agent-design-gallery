@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createHash, randomUUID } from 'node:crypto';
-import { readFile, realpath, stat } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { manageShares, readReview, sharedReview } from './hub/review-shares.ts';
 import path from 'node:path';
 import { startServer } from './server.ts';
 import { listProjects, listRoots, registeredProjects, scanRoots, defaultStateDirectory } from './hub/registry.ts';
@@ -50,14 +50,10 @@ async function sendReview(
   const missing = () => json(response, 404, { error: 'Review file not found.' });
   if (method !== 'GET' && method !== 'HEAD') return json(response, 405, { error: 'Review HTML files are read-only.' });
   try {
-    const expected = path.join(await realpath(root), filename);
-    const target = await realpath(expected);
-    if (target !== expected || !(await stat(target)).isFile()) return missing();
-    const content = await readFile(target);
+    const review = await readReview(root, filename);
+    if (!review) return missing();
+    const { content, digest, expectedHash } = review;
     const name = path.basename(filename);
-    const expectedHash = /^task-([a-f0-9]{16}|[a-f0-9]{64})\.html$/.exec(name)?.[1];
-    const digest = expectedHash && createHash('sha256').update(content).digest('hex');
-    if (expectedHash && !digest?.startsWith(expectedHash)) return missing();
     let body: Buffer | string = content;
     if (digest) response.setHeader('Vary', 'Accept, Sec-Fetch-Dest');
     if (url.searchParams.has('prototype')) {
@@ -82,7 +78,13 @@ async function sendReview(
       const accept = request.headers.accept ?? '';
       const wrapped = accept === 'application/vnd.adg.task+json';
       if (wrapped || request.headers['sec-fetch-dest'] === 'document' || accept.includes('text/html')) {
-        const player = await taskPlayer(content, wrapped, directLocal(request) ? stateDirectory : undefined);
+        const owner = expectedHash?.length === 64 && url.pathname.startsWith('/p/');
+        const player = await taskPlayer(
+          content,
+          wrapped,
+          directLocal(request) ? stateDirectory : undefined,
+          owner ? 'owner' : undefined,
+        );
         if (player) {
           response.setHeader('X-ADG-Review-SHA256', digest);
           if (wrapped) return json(response, 200, { archive: content.toString('utf8'), player });
@@ -146,6 +148,7 @@ export async function startHub({
         }
         return await shell(request, response, publicFile, (projectRoute && `/p/${projectRoute[1]}/`) as string);
       }
+      if (url.pathname.startsWith('/s/')) return await sharedReview(request, response, stateDirectory, url);
       const localTask = /^\/local-review\/([0-9a-f]{20}\/task-[0-9a-f]{64}\.html)$/.exec(url.pathname);
       if (localTask) {
         if (!directLocal(request)) return json(response, 404, { error: 'Review file not found.' });
@@ -166,6 +169,8 @@ export async function startHub({
         ![`http://${request.headers.host}`, `https://${request.headers.host}`].includes(request.headers.origin)
       )
         return json(response, 403, { error: 'Cross-origin request refused.' });
+      if (url.pathname === '/api/review-shares')
+        return await manageShares(request, response, stateDirectory, publicOrigin ?? null);
       if (url.pathname === '/api/health' && request.method === 'GET') return json(response, 200, { id });
       if (url.pathname === '/api/projects' && request.method === 'GET') return json(response, 200, await projects());
       if (url.pathname === '/api/reviews' && request.method === 'GET')

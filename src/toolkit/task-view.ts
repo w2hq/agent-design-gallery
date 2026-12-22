@@ -1,3 +1,4 @@
+import type { shareView } from './task-share-view.ts';
 import type { reviewDirectory } from './review-directory.ts';
 import type { taskNavigation } from './task-navigation.ts';
 import type { ReviewControls } from './review-controls.ts';
@@ -21,6 +22,7 @@ export function mountTask(
   exporter: typeof prototypeExport,
   navigation: typeof taskNavigation,
   rail: typeof reviewDirectory,
+  sharing?: typeof shareView,
 ) {
   const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const btn = (id: string) => el<HTMLButtonElement>(id);
@@ -375,17 +377,46 @@ export function mountTask(
   el('views').addEventListener('keyup', e => {
     if (loupe.enabled() && e.key.startsWith('Arrow')) reflect();
   });
-  btn('copy-link').onclick = async () => {
-    const url = cleanUrl();
-    url.hash = position();
-    try {
-      await navigator.clipboard.writeText(url.href);
-      feedback('已复制当前画面链接');
-    } catch {
-      feedback('无法写入剪贴板，可在地址栏复制当前链接。');
-      history.replaceState(null, '', url.href);
-    }
-  };
+  const guest = document.getElementById('guest');
+  if (sharing) sharing(cleanUrl, position, glyph);
+  else if (guest) {
+    const expires = Number(guest.dataset.expires);
+    guest.querySelector('time')!.textContent =
+      new Date(expires).toLocaleString('zh-CN', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }) + ' 到期';
+    const check = async () => {
+      try {
+        const response = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', redirect: 'error' });
+        if (response.status === 410 || response.status === 404) location.reload();
+      } catch {
+        // A temporary connection failure does not change the server-side expiry.
+      }
+    };
+    setInterval(check, 30000);
+    window.addEventListener('pageshow', e => {
+      if (e.persisted) void check();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void check();
+    });
+    setTimeout(check, Math.max(0, Math.min(expires - Date.now() + 500, 604801000)));
+  } else
+    btn('copy-link').onclick = async () => {
+      const url = cleanUrl();
+      url.hash = position();
+      try {
+        await navigator.clipboard.writeText(url.href);
+        feedback('已复制当前画面链接');
+      } catch {
+        feedback('无法写入剪贴板，可在地址栏复制当前链接。');
+        history.replaceState(null, '', url.href);
+      }
+    };
   window.addEventListener('keydown', e => {
     if (
       e.defaultPrevented ||
