@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0
+
+- Share a complete Hub task review for 1 hour, 24 hours, 3 days or 7 days. Anyone with the link can start at the selected item and explore the whole batch without a Hub key. Preview the guest view, label links and revoke each link independently.
+- Browse task, frame and scene reviews in a consistent workspace with a review directory and comparison controls.
+- Keep single images and pixel differences visible when sharing controls are available. The sharing panel can use an existing screenshot when a review has no thumbnail.
+
 ## 0.23.0
 
 - Open prototype reviews directly in the interactive design. Switch between options using the thumbnail sidebar or bottom strip without losing form state. Export the current viewport as a PNG at up to 4×, including from an offline HTML file.
