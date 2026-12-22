@@ -13,12 +13,11 @@ export function shareControl(sharing: Sharing) {
 }
 
 export function sharePanel(task: Task) {
-  const thumb = task.items.find(row => row.thumbnail)?.thumbnail;
   return `<section id="sharing" popover role="dialog" aria-label="分享评审">
     <div class="head lineup"><h2 class="stretch">分享评审</h2>${tool('close-share', 'X', '关闭分享', '关闭分享', 'popovertarget="sharing" popovertargetaction="hide"')}</div>
     <nav class="tabs"><button id="new-share" aria-pressed="true">限时分享</button><button id="manage-shares" aria-pressed="false">管理链接 <span class="count" id="share-count"></span></button></nav>
     <div id="share-create" class="inner">
-      <div class="scope">${thumb ? `<img alt="" src="${escape(thumb)}">` : glyph('Rows2')}<div class="stretch"><b title="${escape(task.title)}">${escape(task.title)}</b><div class="sub">整批评审 · 共 ${task.items.length} 项</div></div></div>
+      <div class="scope">${glyph('Rows2')}<div class="stretch"><b title="${escape(task.title)}">${escape(task.title)}</b><div class="sub">整批评审 · 共 ${task.items.length} 项</div></div></div>
       <div class="access lineup">${glyph('ShieldCheck')}<div><b>任何拿到链接的人都能直接查看</b><div class="sub">无需 ADG key，仅可查看本批次全部内容。</div></div></div>
       <div class="field lineup"><b class="stretch">有效期</b><span class="hint">${glyph('Clock3')}<span id="share-until"></span></span></div>
       <div class="period" role="group" aria-label="有效期">${[1, 24, 72, 168].map(hours => `<button data-hours="${hours}" aria-pressed="${hours === 24}">${hours <= 24 ? hours + ' 小时' : hours / 24 + ' 天'}</button>`).join('')}</div>

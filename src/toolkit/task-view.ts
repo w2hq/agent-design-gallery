@@ -378,8 +378,18 @@ export function mountTask(
     if (loupe.enabled() && e.key.startsWith('Arrow')) reflect();
   });
   const guest = document.getElementById('guest');
-  if (sharing) sharing(cleanUrl, position, glyph);
-  else if (guest) {
+  if (sharing) {
+    const cover =
+      items.find(item => item.thumbnail)?.thumbnail ??
+      items.flatMap(item => Object.values(item.sides)).find(side => side.image)?.image;
+    if (cover) {
+      const image = new Image();
+      image.alt = '';
+      image.src = cover;
+      el('sharing').querySelector('.scope > .glyph')!.replaceWith(image);
+    }
+    sharing(cleanUrl, position, glyph);
+  } else if (guest) {
     const expires = Number(guest.dataset.expires);
     guest.querySelector('time')!.textContent =
       new Date(expires).toLocaleString('zh-CN', {
