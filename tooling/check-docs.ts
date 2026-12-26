@@ -58,6 +58,19 @@ for (const [file, asset] of Object.entries(designAssets)) {
   }
 }
 
+const designAssetNames = Object.keys(designAssets);
+for (const file of trackedFiles('src')) {
+  if (file === 'src/ui-assets.ts' || !/\.[cm]?[jt]sx?$/.test(file) || !existsSync(path.join(root, file))) continue;
+  const text = readFileSync(path.join(root, file), 'utf8');
+  for (const asset of designAssetNames) {
+    if (text.includes(`public/${asset}`)) {
+      failures.push(
+        `${file}: direct public/${asset} read bypasses src/ui-assets.ts (resolve design/ source assets before packaged public/ copies).`,
+      );
+    }
+  }
+}
+
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const expectedFiles = ['dist', 'public', 'skills', 'LICENSE', 'README.md'];
 if (JSON.stringify(pkg.files) !== JSON.stringify(expectedFiles)) {
