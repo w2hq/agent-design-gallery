@@ -145,23 +145,19 @@ Use `adg render --scenes --json` to select the scene catalogue and return the sc
 
 ### Review
 
-For [frame selections and Git reviews](design-toolkit.md#review-handoff), `adg review --json` returns `{ path, format, bytes, frames, unpreviewed, expressiveFrames }`. Selection adds `selection`, `counts.selected` and nullable `group` and `variant` on each frame. Diffs add `counts, groups, commits`. Build errors exit 2 with a partial path and `failures`. Use `adg review --help` for filters and formats.
+[Frame and Git reviews](design-toolkit.md#review-handoff) return `{ path, format, bytes, frames, unpreviewed, expressiveFrames }`. Selections add `selection`, `counts.selected` and nullable per-frame `group` and `variant`. Diffs add `counts, groups, commits`. Build errors exit 2 with partial path and `failures`. See `adg review --help`.
 
-Full HTML, embed and Scene reviews return `localUrl` when the Hub can serve the output. Otherwise `localUrlUnavailable: { code, message, next }` also appears as a non-fatal warning. Codes are `HUB_NOT_RUNNING` (start the Hub), `PROJECT_NOT_REGISTERED` (`adg root scan`) and `OUTPUT_OUTSIDE_HUB_ROOT` (use a supported path under `config.output`). The default Scene review route is `/p/<slug>/scene-review/`.
+HTML, embed and Scene reviews return `localUrl` or a `localUrlUnavailable: { code, message, next }` warning. For `HUB_NOT_RUNNING` start the Hub. For `PROJECT_NOT_REGISTERED` run `adg root scan`. For `OUTPUT_OUTSIDE_HUB_ROOT` use a supported path under `config.output`. Scenes default to `/p/<slug>/scene-review/`.
 
 ```sh
 adg review [--scene=<id>... | --scenes] [--base=<rev> [--head=<rev>]] [--theme=both|light|dark|system] [--title=<text>] [--out=<file.html>] --json
 ```
 
-Scene reviews save offline HTML screenshots in the system theme by default. `--theme=both` pairs themes. Omit base for current captures, use base for working-tree comparison or base and head for two revisions. `--layer` selects either endpoint. Rows include `classification: { before, after }`.
+Review Scenes separately from TSX. Mixed projects default to authored sources, Scene-only projects to Scenes. Offline screenshots use system theme or `--theme=both` for pairs. Omit base for current captures, add base for working-tree comparison and head for two revisions. `--layer` matches either endpoint.
 
-Scene data includes `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }`. This nested report version does not replace envelope `schemaVersion: 2`. `mode` is `selection` or `comparison`. Per-scene/theme rows include IDs, status, before/after sizes, image paths and pixel evidence. Statuses are `selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable` or `failed`. A missing endpoint catalogue is not evidence of addition/removal. Complete reviews exit 0, including visual changes; incomplete preparation/capture/comparison/cleanup exits 2 (`RENDER_FAILED`) with partial report data. Share `data.path` only after inspecting completion/failures.
-
-Use separate invocations for scene and TSX frame reviews. Mixed projects review authored sources by default. Scene-only projects default to their catalogue.
+Scene data is `{ schemaVersion: 1, kind: 'scene-review', project, path, reportPath, format: 'html', mode, complete, base, current, selection, themes, counts, scenes, comparisons, failures }` within v2. Modes are `selection` and `comparison`. Rows include IDs, theme, `classification: { before, after }`, sizes, image paths, pixel evidence and status (`selected`, `added`, `removed`, `changed`, `unchanged`, `viewport-changed`, `not-comparable`, `failed`). Missing catalogues cannot establish addition/removal. Complete runs exit 0 even with changes. Failures including cleanup exit 2 (`RENDER_FAILED`) with partial data. Check failures before sharing `data.path`.
 
 ### Task review
-
-Choose the shortest route for the decision.
 
 ```sh
 adg review --prototype=<file.html>... [--label=<name>...] [--title=<title>] [--viewport=<w>x<h>] [--scale=1|2] [--mode=screenshot|prototype] [--local | --out=<name.html>] [--theme=system|light|dark] --json
@@ -172,25 +168,21 @@ adg review --read=<file.html|hub-url> [--item=<id>] --blind --out-dir=<folder> -
 adg review --read=<file.html|hub-url> [--item=<id>] --pixels=<x,y,width,height[,threshold]>... [--out-dir=<folder>] --json
 ```
 
-**Prototype shortcut.** Isolated Chromium checks trusted HTML at 1440×900 by default. Hub and offline files open live and retain only HTML and thumbnails. Titles use `<title>` or ordered `--label` values. **导出当前画面** renders the current viewport locally at 1–4× (8192 per edge, 16 MP). Use `--scale=1|2` to keep PNGs for blind reviews, crops and pixel checks. `--mode=screenshot` starts on stored PNGs (2× through 4,194,304 CSS pixels, otherwise 1×). Control checks use CSS pixels.
+Prototypes use isolated Chromium (1440×900), `<title>` or ordered labels. Live defaults keep HTML and thumbnails. Add `--scale=1|2` for PNGs or start on PNGs with `--mode=screenshot` (2× through 4,194,304 CSS pixels, else 1×). Control checks use CSS pixels. **导出当前画面** exports at 1–4× (8192 per edge, 16 MP).
 
-Overview and zoom can show a script-free snapshot for a single matching prototype without focus or recording. Capture-size mismatches fall back to PNG. Comparisons, loupe and exports retain captured pixels.
+Overview and zoom can show a matching script-free snapshot for a single unfocused, unrecorded prototype. Size mismatch, comparisons, loupe and exports use captured pixels.
 
-For Codex annotations choose **独立打开** or `data.items[i].standaloneUrls.proposal`. A fresh top-level sandbox opens. Back returns to review. Requires local Hub and a content-addressed task. `--read` accepts standalone links and supplies them for older local reviews.
+For Codex annotations open **独立打开** or `data.items[i].standaloneUrls.proposal` in a fresh sandbox. Back returns to the local Hub task. `--read` accepts these URLs and supplies them for older local tasks.
 
-**Location.** Default `config.output/task-<sha256>.html`. `--local` saves by project root under Hub state with loopback-only access, no registration, public listing or project history. Match `ADG_STATE_DIR` across commands. Custom `--out` files work offline outside recent work. Keep reports immutable.
+Keep `config.output/task-<sha256>.html` immutable. `--out` supports offline use outside recent work. `--local` stores by project root under `ADG_STATE_DIR` for loopback only, outside registration, public listing and project history.
 
-**Resume.** `--recent` scans 96 newest default names and returns up to 12 `data.reviews` with proposal IDs, path, digest, local URL if available and pinned references. Matching titles with overlapping IDs or pinned sources fold revisions. Use `--recent --local` in the same root. Confirm selections from context.
+`--recent` scans the newest 96 default names for up to 12 `data.reviews` with proposal IDs, path, digest, optional local URL and pinned references. Matching titles with overlapping IDs or pinned sources fold revisions. Use `--recent --local` in the same root and state directory. Confirm the selection.
 
-**Playback.** Refresh to use the installed viewer. Hub verifies the name digest and preserves IDs, media, notes, time links and references. Older tasks use saved PNGs unless a verified identical preview exists. Hub never runs prototypes to rebuild previews.
+Refresh for the installed Hub viewer. It verifies digests and preserves IDs, media, notes, time links and references. Older tasks use PNGs or identical verified previews without executing prototypes. Named and unsupported files retain bundled controls. **查看设置 → 下载离线评审** or authorized `?download=1` returns original bytes. Sibling reports link to selected source items and retain media offline.
 
-**查看设置 → 下载离线评审** or authenticated `?download=1` returns the archived HTML with original controls. The digest and `--read` refer to those bytes. Named exports and unsupported payloads use their bundled viewer.
+`--read` verifies local bytes by file or keyless Hub link without fetching. Returns `kind: "task-evidence"`, digest, title, summary, reference, position and ordered items. Links select item, role, view and time. Conflicting `--item` fails. Omit fragment and item for all. Legacy 16-digit names work.
 
-**Read back.** `--read` verifies a file or keyless Hub link locally without fetching it. Returns `kind: "task-evidence"`, digest, title, summary, reference, position and ordered items. A link selects its item, role or shared view and time. Conflicting `--item` fails. Omit fragment and item for all.
-
-`--out-dir` creates a directory with `files[role]` for prototype source (executable, never run), image, video, focus PNG and linked video frame. Chromium extracts focused images and `samples.path` at up to 12 `samples.timesMs` using shared position, markers, actions or regular intervals. Inspect files and warnings. Legacy 16-digit names work.
-
-For default reports stored next to their original, the Hub review links back to the selected item in the source report. Downloaded copies retain all selected media even without a reachable source.
+`--out-dir` saves `files[role]` (prototype source, image, video, focus PNG and linked frame). Chromium extracts crops and `samples.path` at up to 12 `samples.timesMs` from position, markers, actions or regular intervals. Inspect warnings. ADG never runs extracted source.
 
 #### Check controls during capture
 
@@ -218,9 +210,9 @@ Use flat margins. `background` is median perimeter RGBA. Foreground differs in a
 
 #### Task input
 
-Use a trusted local JSON file for one decision, its related states and acceptance. Resolve CLI paths from the project root and media/review paths from the JSON directory. A task with local media needs no TSX, provider, Git history or permanent project assets. Keep inputs in your task directory. Each report is self-contained and includes the full original media even when a detail is highlighted. Check for sensitive material before sharing.
+Keep trusted task JSON and its inputs together. CLI paths resolve from the project root, media and review paths from the JSON directory. Local media require no TSX, provider, Git history or permanent assets. Check for sensitive content before sharing. Reports include all original media even when focused.
 
-1. Show a direction. Use a separate item for each candidate or important state.
+1. Show a direction. Give each candidate or state its own item.
 
 ```json
 {
@@ -235,8 +227,8 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
   ]
 }
 ```
-2. Pin `data.path` and `data.sha256` as below. Use `approved` only for selected item IDs. A missing proposal or wrong digest fails before capture.
-2. When the user selects a proposal, keep the actual report and its `data.sha256`. For acceptance, replace the two placeholders below with `data.path` and `data.sha256` from that report. Only include `approved` for the proposals and states the user chose. It selects an item ID from the pinned report. A different digest or missing proposal fails before capture.
+
+2. Keep the selected report. Pin its `data.path` and `data.sha256` in `reference` below. Set `approved` only to an item ID the user selected from that report. A missing proposal or mismatched digest fails before capture.
 
 ```json
 {
@@ -267,6 +259,21 @@ Use a trusted local JSON file for one decision, its related states and acceptanc
 - `focus: [x,y,width,height]` highlights an area of the original media. For moved details, pass separate rectangles, e.g. `"focus":{"approved":[10,10,200,80],"implemented":[20,30,200,80]}`. Compare at the same scale by default. Slide between equal-sized images with the same crop or full view. The original PNG controls keep full resolution.
 - When timing matters, `record: true` on a `capture` or `scene` adds WebM. Captures expose viewport, locale, theme and operation names. Recorded marks carry measured `atMs` and optional click `downMs`. A wait marks completion. Steps without an observed input can lack marks. Optional item `markers` such as `[{"atMs":300,"label":"Press"}]` supply increasing integer milliseconds on the common timeline. Replay keeps the recordings' original time.
 - `data.kind` is `task-review`. Each item lists evidence kinds, captures, available links, selected source ID (`selectedFrom`) and `attention`. Inspect `issue`, `gap`, missing implementation, image or recording, and mismatched size, environment, actions or timing. A paired design and implementation with equal-sized PNGs includes full-frame pixel counts and a heatmap. Automatic differences and successful generation never grant approval.
+
+### Acceptance gallery
+
+Use the ADG project root (`GALLERY_PROJECT_INVALID`). Reads need no browser or AAL.
+
+- `adg gallery list --json` follows `--recent` in `config.output`. Each `data.reviews[]` has `sha256,title,summary?,updatedAt,items` (count). Add `--thumbnails` for `thumbnail` data URLs. Full SHA selects folded revisions too.
+- `adg gallery export <sha256> --json` verifies the file (`GALLERY_REVIEW_INVALID`). Data v1 has digest, title, optional summary, reference SHA, thumbnail and ordered items with id, title, note, issue, gap, group, selectedFrom, labels, focus and markers. Sides carry only PNG/WebP and MP4/WebM data URLs. A missing capture adds a gap if another side is visible. For `GALLERY_MEDIA_MISSING`, recapture with `--scale=1`.
+
+```sh
+printf '%s\n' '{"version":"4.4.1"}' | adg gallery submit "$sha256" --project=client --stdin --confirm --json
+```
+
+Submit shares the snapshot with AAL project testers without requiring a Hub. Optional fields are title, focus and assignee. Here `--state-dir` selects AAL state. On `AAL_FAILED` with `data.aalCode: "CONFLICT"`, use `error.next` to read the existing card.
+
+`adg gallery status --json` returns `{enabled,port,publicOrigin,projects:[{slug,path}]}`. Keep paths local. `adg gallery connect --port=4320 --confirm` enables guest forwarding to local AAL (1024–65535) and a local Hub owner link. `adg gallery disconnect --confirm` disables both (default). Refresh the Review after changing the setting. Remote owners get a CLI hint in settings. These commands use ADG `--state-dir` (`GALLERY_CONFIG_INVALID`). Keep `/gallery/guest?project=…#invite=…` links private.
 
 ### Owner
 

@@ -24,6 +24,7 @@ const commands = [
   'compare',
   'diff',
   'review',
+  'gallery',
   'owner',
   'impact',
   'inspect',
@@ -34,6 +35,8 @@ const commands = [
 const targetOptions =
   '[--asset=<path> [--frame=<name>] | --group=<name> | --layer=<name> | --tokens] [--mode=query|path] [--base=<rev>]';
 const usage: Record<string, string> = {
+  gallery:
+    'list [--thumbnails] | export <sha256> | submit <sha256> --project=<slug> --stdin --confirm [--state-dir=<aal-state>] | (status | connect --port=<port> --confirm | disconnect --confirm) [--state-dir=<adg-state>] [--json]',
   measure:
     '(--prototype=<file.html> [--viewport=<w>x<h>] | <source> --frame=<name> | --scene=<id>) --a=<css> --b=<css> [--a-hide=<css>] [--b-hide=<css>] [--shift=<dx,dy>... | --sweep=<dx,dy,count> [--expand]] [--threshold=32] [--expect=<fingerprint>] [--theme=system|light|dark] [--json]',
   sculta:
@@ -70,6 +73,10 @@ const usage: Record<string, string> = {
     '[--transitions] (--source=<path>... [--part=<name>] | --token=<name>... | --file=<path|directory|glob> [--line=<n>] [--symbol=<name>] | --base=<rev> [--head=<rev>]) [--theme=both|light|dark|system] [--explain] [--state-dir=<path>] [--json]',
 };
 const details: Record<string, string> = {
+  gallery:
+    'Run list and export in the ADG project root without a browser or AAL. List folds revisions like review --recent and omits covers by default. Add --thumbnails for image data URLs. Export verifies the full lowercase SHA-256, including older revisions, and includes only static images and recordings. An interactive-only side adds a gap if another side is visible. Otherwise recapture with --scale=1.\n\n' +
+    'Submit shares the review with testers in the bound AAL project. Pipe JSON with version and optional title, focus and assignee. Only submit uses --state-dir for AAL. No Hub connection is required.\n\n' +
+    'Status reads enabled, port, publicOrigin and registered projects (slug and local path). Keep paths local. Connect enables guest forwarding to local AAL (1024–65535) and the local Hub owner link. Disconnect disables both (default). Refresh the Review to see changes. Remote owners get a CLI hint in settings. These three commands use ADG --state-dir. All writes require --confirm.',
   measure:
     'Measure two separate, uniquely selected elements at 1×. Use a trusted self-contained HTML prototype, a TSX frame or a scene. Optionally hide details per mask. Try integer translations of B without editing the page. A sweep tests successive multiples of one step (up to 64). It returns endpoints and relation or clipping changes. Use --expand for every step. Check limitations, then render the actual edit. --expect compares an earlier pair fingerprint.',
   sculta:
@@ -110,6 +117,8 @@ const details: Record<string, string> = {
     'Query direct/transitive candidates from sources, named parts, tokens or implementation mappings, or compare exact Git endpoints. --base includes staged, unstaged and untracked working files; --head selects another exact commit. Hypothetical selectors cannot prove skips; token candidates assume unchanged Tailwind classification. Git mode validates both endpoint source sets and compares eligible materialized inputs, reusing deterministic builds. Closure or occurrence absence never proves safety. Groups merge equal theme and same-source frame records; noncandidate proofs remain counts. --explain samples witnesses/digests without splitting groups. No browser launch. Render/check/diff --impacted compute their own operation-local proofs. Exit 0 completed, including empty/stale mappings; 2 invalid/incomplete.',
 };
 const helpExamples: Record<string, string | undefined> = {
+  gallery:
+    'adg gallery list --json\nadg gallery list --thumbnails --json\nadg gallery export "$sha256" --json\nprintf \'%s\\n\' \'{"version":"4.4.1"}\' | adg gallery submit "$sha256" --project=client --stdin --confirm --json\nadg gallery status --json\nadg gallery connect --port=4320 --confirm --json\nadg gallery disconnect --confirm --json',
   measure:
     'adg measure --prototype=poster.html --a=".title" --b=".sticker" --sweep=1,0,32 --json\nadg measure components/card.tsx --frame=default --a=".icon" --b=".label" --shift=2,0 --json',
   sculta: 'adg sculta art/case.sculta --view=iso --out-dir=previews --json',
@@ -132,6 +141,7 @@ function help(command?: string) {
 }
 const locators = ['asset', 'frame', 'group', 'layer', 'mode', 'base'] as const;
 const strings = {
+  gallery: ['project', 'state-dir', 'port'],
   measure: ['a', 'b', 'a-hide', 'b-hide', 'threshold', 'expect', 'frame', 'viewport', 'theme', 'sweep'],
   sculta: ['out-dir', 'view', 'size', 'bin'],
   scene: ['theme', 'out-dir', 'file', 'layer'],
@@ -223,6 +233,7 @@ function parseCli(args: string[], env = process.env) {
       options[name] = { type: 'boolean' };
   }
   if (command === 'sculta') options.force = { type: 'boolean' };
+  if (command === 'gallery') for (const name of ['stdin', 'confirm', 'thumbnails']) options[name] = { type: 'boolean' };
   if (command === 'measure') {
     options.expand = { type: 'boolean' };
     options.scene = options.prototype = { type: 'string' };
@@ -263,7 +274,7 @@ function parseCli(args: string[], env = process.env) {
       args: explicit ? args.slice(1) : args,
       options,
       allowPositionals: true,
-      tokens: ['owner', 'impact', 'inspect', 'measure', 'sculta'].includes(command),
+      tokens: ['owner', 'impact', 'inspect', 'measure', 'sculta', 'gallery'].includes(command),
     });
   } catch (error) {
     throw new CliError('USAGE_INVALID', `${(error as Error).message}; run adg ${command} --help`);
@@ -489,7 +500,7 @@ function parseCli(args: string[], env = process.env) {
       )
         throw new CliError('USAGE_INVALID', 'Check selection flags require --impacted --base=<rev>.');
     }
-    if (['inspect', 'measure', 'sculta'].includes(command)) {
+    if (['inspect', 'measure', 'sculta', 'gallery'].includes(command)) {
       const seen = new Set();
       for (const token of ('tokens' in parsed ? parsed.tokens : [])!)
         if (token.kind === 'option' && !['json', 'help', 'version'].includes(token.name)) {
@@ -697,6 +708,7 @@ const serviceActions = ['install', 'uninstall', 'status', 'logs', 'migrate'];
 const skillActions = ['list', 'path', 'install'];
 const skillTargetNames = ['codex', 'claude-code', 'antigravity', 'cursor', 'agents'];
 const commentActions = ['list', 'read', 'reply', 'resolve', 'migrate'];
+const galleryActions = ['list', 'export', 'submit', 'connect', 'disconnect', 'status'];
 
 function commandIdentity({
   command,
@@ -718,7 +730,9 @@ function commandIdentity({
             ? skillActions
             : command === 'comments'
               ? commentActions
-              : [];
+              : command === 'gallery'
+                ? galleryActions
+                : [];
   const action =
     positionals[0] ?? ((command === 'comments' || command === 'skill') && !values?.help ? 'list' : undefined);
   return actions.includes(action!) ? `${command} ${action}` : command;
@@ -742,6 +756,11 @@ async function dispatch(
   serviceOptions: ServiceOptions,
   skillOptions: SkillOptions,
 ): Promise<{ data: unknown; warnings?: unknown[] }> {
+  if (command === 'gallery') {
+    const result = await (await import('./gallery.ts')).gallery(cwd, positionals, values);
+    if (!values.json) output.log(JSON.stringify(result.data, null, 2));
+    return result;
+  }
   if (command === 'sculta') {
     const data = await (await import('./toolkit/sculta.ts')).sculta(positionals, values, cwd);
     if (!values.json) output.log([data.diagnostics, data.png, data.glb, data.svg].join('\n'));

@@ -25,6 +25,21 @@ export function shareView(cleanUrl: () => URL, position: () => string, glyph: (n
   let issued: ReviewShare | undefined;
   const page = cleanUrl();
   const review = page.searchParams.get('review') ?? page.pathname;
+  const route = location.pathname === '/' ? review : location.pathname;
+  const source = /^\/p\/([\w-]+)\/review\/task-([0-9a-f]{64})\.html$/.exec(route);
+  const gallery = document.querySelector<HTMLAnchorElement>('#gallery-submit');
+  const hint = document.getElementById('gallery-cli');
+  if (source && gallery) {
+    const url = new URL(gallery.href);
+    url.searchParams.set('review', source[2]);
+    url.searchParams.set('source', source[1]);
+    gallery.href = url.href;
+    gallery.hidden = false;
+  }
+  if (source && hint) {
+    hint.querySelector('code span')!.textContent = source[2];
+    hint.hidden = false;
+  }
   const url = (link: ReviewShare) => origin + '/s/' + link.id + link.position;
   const active = () => links.filter(l => !state(l));
   function message(text: string) {

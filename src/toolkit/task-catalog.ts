@@ -81,6 +81,10 @@ function metadata(source: string) {
   };
 }
 
+export function taskCover(content: Buffer) {
+  return metadata(content.toString('utf8', 0, headerSize))?.thumbnail;
+}
+
 async function readHeader(file: string) {
   const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
@@ -98,7 +102,7 @@ async function readHeader(file: string) {
   }
 }
 
-async function recent(config: ProjectConfig) {
+export async function recentTaskCatalog(config: ProjectConfig) {
   const files = (await readdir(config.output, { withFileTypes: true }).catch(() => [])).filter(
     entry => entry.isFile() && filename.test(entry.name),
   );
@@ -141,7 +145,7 @@ async function recent(config: ProjectConfig) {
 }
 
 export async function localTaskReviews(config: ProjectConfig, local = false) {
-  const reviews = await recent(local ? { ...config, output: localReviewDirectory(config.root) } : config);
+  const reviews = await recentTaskCatalog(local ? { ...config, output: localReviewDirectory(config.root) } : config);
   if (!reviews.length) return [];
   const base = local ? await localReviewBase(config.root) : null;
   const location = local ? null : await hubProjectLocation(config.root);
@@ -170,7 +174,7 @@ export async function hubTaskReviews(stateDirectory: string) {
     try {
       if (!configFile(root)) continue;
       const config = await loadConfig(root, { checkVersion: false, discover: false });
-      for (const { path: file, task, thumbnail } of await recent(config)) {
+      for (const { path: file, task, thumbnail } of await recentTaskCatalog(config)) {
         results.push({ ...task, slug, thumbnail, url: `/p/${slug}/review/${path.basename(file)}` });
       }
     } catch {

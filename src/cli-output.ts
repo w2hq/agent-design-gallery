@@ -79,6 +79,15 @@ export const errorCatalog = {
   MOTION_COVERAGE_FAILED: [1, 'motion-coverage', 'Repeat the motion adoption audit after addressing findings.'],
   SCULTA_UNAVAILABLE: [2, 'help', 'Install the optional Sculta CLI or pass its executable with --bin.'],
   SCULTA_FAILED: [2, 'help', 'Check the Sculta script and engine diagnostics before retrying.'],
+  GALLERY_PROJECT_INVALID: [2, 'help', 'Use the configured ADG project root and check its AAL binding.'],
+  GALLERY_REVIEW_INVALID: [2, 'gallery-list', 'Select a saved review in this project.'],
+  GALLERY_MEDIA_MISSING: [
+    2,
+    'gallery-capture',
+    'Capture the missing sides and check the new review before submitting.',
+  ],
+  GALLERY_CONFIG_INVALID: [2, 'help', 'Check the gallery forwarding settings.'],
+  AAL_FAILED: [2, 'aal-help', 'Check AAL availability and its submission contract.'],
   INTERNAL_ERROR: [2, 'version', 'Record the runtime version with the diagnostic.'],
 };
 
@@ -149,6 +158,13 @@ const canonicalCommands = new Set([
   'compare',
   'diff',
   'review',
+  'gallery',
+  'gallery list',
+  'gallery export',
+  'gallery submit',
+  'gallery status',
+  'gallery connect',
+  'gallery disconnect',
   'owner',
   'impact',
   'inspect',
@@ -180,7 +196,7 @@ const playwrightVersion = JSON.parse(readFileSync(new URL('../package.json', imp
 
 export function sanitize(text: string) {
   return stripVTControlCharacters(text)
-    .replace(/\b(?:adg|sdg)_[a-f0-9]{64}\b/gi, '[REDACTED]')
+    .replace(/\b(?:adg|sdg|aal|agt)_[a-f0-9]{64}\b/gi, '[REDACTED]')
     .replace(/(\bBearer\s+)[^\s"'<>]+/gi, '$1[REDACTED]')
     .replace(/(\b(?:X-(?:ADG|SDG)-Key|authorization)["']?\s*[:=]\s*["']?)[^\s"',}<>]+/gi, '$1[REDACTED]')
     .replace(/(https?:\/\/)[^\s/@]+(?::[^\s/@]*)?@/gi, '$1[REDACTED]@')
@@ -197,7 +213,8 @@ function helpArgv(command = 'adg') {
 }
 
 export function nextActions(code: ErrorCode, context: ErrorContext = {}): { argv: string[]; reason: string }[] {
-  const [, recovery, reason] = errorCatalog[code];
+  const [, recovery, defaultReason] = errorCatalog[code];
+  let reason = defaultReason;
   if (context.inspectCatalog)
     return nextActions('INSPECT_UNSETTLED', {
       ...context,
@@ -213,6 +230,18 @@ export function nextActions(code: ErrorCode, context: ErrorContext = {}): { argv
   const state = context.stateDirectory ? ['--state-dir', context.stateDirectory] : [];
   let argv;
   switch (recovery) {
+    case 'gallery-list':
+      argv = ['adg', 'gallery', 'list', '--json'];
+      break;
+    case 'gallery-capture':
+      argv = helpArgv('review');
+      break;
+    case 'aal-help':
+      if (typeof context.galleryCard === 'string' && typeof context.values?.project === 'string') {
+        argv = ['aal', 'gallery', 'show', context.galleryCard, '--project', context.values.project, ...state, '--json'];
+        reason = 'Read the existing card before deciding whether to restore or resubmit.';
+      } else argv = ['aal', 'gallery', 'submit', '--help', '--json'];
+      break;
     case 'motion-coverage':
       argv = ['adg', 'motion', '--coverage', '--json'];
       break;

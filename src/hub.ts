@@ -5,6 +5,7 @@ import { manageShares, readReview, sharedReview } from './hub/review-shares.ts';
 import path from 'node:path';
 import { startServer } from './server.ts';
 import { listProjects, listRoots, registeredProjects, scanRoots, defaultStateDirectory } from './hub/registry.ts';
+import { galleryGuest } from './hub/gallery-guest.ts';
 import { proxy } from './hub/proxy.ts';
 import { listInstances, stopInstance } from './hub/instances.ts';
 import { hubKey, authorized } from './hub/auth.ts';
@@ -148,6 +149,8 @@ export async function startHub({
         }
         return await shell(request, response, publicFile, (projectRoute && `/p/${projectRoute[1]}/`) as string);
       }
+      if (url.pathname.startsWith('/gallery/'))
+        return await galleryGuest(request, response, stateDirectory, url.pathname);
       if (url.pathname.startsWith('/s/')) return await sharedReview(request, response, stateDirectory, url);
       const localTask = /^\/local-review\/([0-9a-f]{20}\/task-[0-9a-f]{64}\.html)$/.exec(url.pathname);
       if (localTask) {

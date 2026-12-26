@@ -4,6 +4,16 @@ import type { Task } from './task-contract.ts';
 
 export type Sharing = 'owner' | { expiresAt: number } | undefined;
 
+export function ownerGallery(target: number | 'cli') {
+  if (target !== 'cli')
+    return {
+      control: `<a id="gallery-submit" class="pill" hidden href="http://127.0.0.1:${target}/gallery" target="_blank" rel="noopener noreferrer" aria-label="加入验收画廊" title="在 AAL 中发起提测（新窗口）">${glyph('ShieldCheck')}<span>加入验收画廊</span></a>`,
+    };
+  return {
+    hint: '<div class="about" id="gallery-cli" hidden><b>提测到 AAL</b><p>在绑定仓库中将 $project 设为 AAL 项目 ID，通过标准输入传入含 version 的 JSON。</p><code>adg gallery submit <span></span> --project="$project" --stdin --confirm --json</code></div>',
+  };
+}
+
 export function shareControl(sharing: Sharing) {
   if (!sharing)
     return `<button id="copy-link" type="button" aria-label="复制链接" title="复制当前画面链接" class="pill">${glyph('Link2')}<span>复制链接</span></button>`;
@@ -49,7 +59,16 @@ export const shareStyles = `
 #sharing{position:fixed;inset:calc(var(--bar) - 6px) 24px auto auto;padding:0;margin:0;width:min(406px,calc(100vw - 24px));max-height:calc(100dvh - var(--bar) - 10px);overflow:auto;overscroll-behavior:contain;color:var(--text);background:var(--surface);border:1px solid var(--hairline);border-radius:18px;box-shadow:var(--shadow-menu)}
 #copy-link[popovertarget]:hover .glyph{transform:translateY(-1px)}
 #sharing::backdrop{background:var(--hairline);top:var(--bar)}
-:root.preview-share :is(#copy-link,#offline,.original,#standalone){display:none}
+:root.preview-share :is(#copy-link,#offline,.original,#standalone,#gallery-submit,#gallery-cli){display:none}
+#gallery-submit{flex:none;white-space:nowrap;margin-left:5px}
+#gallery-submit:is(:hover,:focus-visible){color:var(--iris);background:var(--iris-soft)}
+#gallery-cli code{display:block;margin-top:7px;user-select:all}
+#preferences:has(#gallery-cli){max-height:calc(100dvh - var(--bar) - 10px);overflow:auto}
+@media(max-width:970px){
+  #gallery-submit span{display:none}
+  #gallery-submit{margin-left:0;background:transparent;border:0;box-shadow:none;width:32px;color:var(--muted)}
+  #gallery-submit .glyph{width:18px;height:18px}
+}
 :root.preview-share body{display:flex;height:100dvh;flex-direction:column;padding-bottom:68px}
 :root.preview-share .workspace{flex:1;min-height:0}
 :root.preview-share .bar{flex:none}

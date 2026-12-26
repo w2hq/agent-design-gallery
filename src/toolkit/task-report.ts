@@ -1,4 +1,4 @@
-import { guestStyles, shareStyles, shareControl, sharePanel, type Sharing } from './task-sharing.ts';
+import { guestStyles, shareStyles, shareControl, sharePanel, ownerGallery, type Sharing } from './task-sharing.ts';
 import { shareView } from './task-share-view.ts';
 import { reviewDirectory } from './review-directory.ts';
 import { prototypeExport } from './prototype-export.ts';
@@ -78,10 +78,12 @@ export async function taskReport(
   mode: 'offline' | 'page' | 'shell' = 'offline',
   startPrototype = false,
   sharing?: Sharing,
+  galleryTarget?: number | 'cli',
 ) {
   const tokens = await readFile(uiAsset('tokens.css'), 'utf8');
   const mark = await readFile(uiAsset('favicon.svg'), 'base64');
   const owner = sharing === 'owner';
+  const gallery = owner && galleryTarget !== undefined ? ownerGallery(galleryTarget) : undefined;
   const script = reviewScript(
     mountTask,
     taskStage,
@@ -123,7 +125,7 @@ export async function taskReport(
     ${tool('studio', 'Maximize2', '专注模式', '专注模式 (F)')}
     <span class="divider"></span>${tool('settings', 'Settings2', '查看设置', '查看设置', 'popovertarget="preferences" aria-controls="preferences"')}
     ${tool('copy-view', 'Images', '复制当前画面', '复制当前画面 · 按住 ⌥ / Alt 下载', 'data-png="copy"')}
-    ${shareControl(sharing)}
+    ${gallery?.control ?? ''}${shareControl(sharing)}
   </header>
   ${owner ? sharePanel(task) : ''}
   <section id="export-options" popover aria-label="导出当前画面">
@@ -139,7 +141,7 @@ export async function taskReport(
       <button type="button" id="keys">${glyph('Keyboard')}键盘快捷键<kbd>?</kbd></button>
       ${mode === 'offline' || typeof sharing === 'object' ? '' : `<a id="offline" href="?download=1" download>${glyph('Download')}下载离线评审</a>`}
     </div>
-    <div class="about"><b>${escape(task.title)}</b><p>${escape(task.summary)}</p><a class="ref original" hidden>${glyph('Pin')}查看选稿</a></div>
+    <div class="about"><b>${escape(task.title)}</b><p>${escape(task.summary)}</p><a class="ref original" hidden>${glyph('Pin')}查看选稿</a></div>${gallery?.hint ?? ''}
   </section>
   <div class="workspace">
     <aside id="rail">

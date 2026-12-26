@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CliError } from '../cli-output.ts';
+import { galleryPort } from '../hub/gallery-config.ts';
 import { defaultStateDirectory } from '../state-directory.ts';
 import { openCachedDirectory } from './directory-cache.ts';
 import type { Task } from './task-contract.ts';
@@ -74,6 +75,8 @@ export async function taskPlayer(content: Buffer, wrapped: boolean, localState?:
   const theme = /\bdata-theme="(dark|light|system)"/.exec(header)?.[1] ?? 'system';
   const linked = /\sdata-linked-source[\s>]/.test(header);
   const previews = await readPreviews(task, source, localState);
+  let gallery: number | 'cli' | undefined;
+  if (sharing === 'owner') gallery = localState ? await galleryPort(localState).catch(() => undefined) : 'cli';
   return taskReport(
     task,
     previews,
@@ -83,5 +86,6 @@ export async function taskPlayer(content: Buffer, wrapped: boolean, localState?:
     wrapped ? 'shell' : 'page',
     /\sdata-start-prototype[\s>]/.test(header),
     sharing,
+    gallery,
   );
 }

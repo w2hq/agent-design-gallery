@@ -141,6 +141,24 @@ In ADG 0.22+ mixed projects default to authored sources. Request runtime capture
 
 Use the reviewer's language for notes, labels and exemptions. Keep frame names in ASCII kebab-case. Return a clickable `data.localUrl` or the relevant item link. Keep IAB Annotation on the actual version and state. Iterate and share a revised link. Resolve `data.localUrlUnavailable` where possible. Use `--format=embed` only for explicit inline requests on supported reviews. For board comments, use `adg comments list --json` and `adg comments read <n> --json`. Reply or resolve after verification.
 
+## Submit a selected Review to AAL
+
+Use the acceptance gallery when the owner selects a change for testing. Work from the root of the repository bound to the AAL project. Keep the report under the project's configured output. For a prototype, add `--scale=1` or `--scale=2` during creation to keep the screenshot. Pin the selected version as `reference` and link the original item with `approved` when comparing an implementation.
+
+1. Run `adg gallery list --json` and match the desired report by its full SHA-256. List omits image data by default. Add `--thumbnails` only for a visual picker. Recent results fold revisions. For an older selection use its original digest.
+2. Inspect `adg gallery export "$sha256" --json` locally. Check the entire review for sensitive text, screenshots and recordings. Inspect each item's `gap`, `selectedFrom` and visible sides. An interactive-only side is omitted with a gap if another side is visible. For `GALLERY_MEDIA_MISSING`, capture the missing state from trusted inputs and verify the new selection. The export never runs HTML.
+3. Check the project and version. Once authorized to share the whole review with that project's testers, submit once. Supply optional title, focus or tester ID as `assignee` via stdin. Only submit needs AAL on PATH.
+
+```sh
+printf '%s\n' '{"version":"4.4.1","focus":"Check task history after reconnecting."}' | adg gallery submit "$sha256" --project=client --stdin --confirm --json
+```
+
+Verify the returned card with `aal gallery show "$id" --project client --json`. Check `aal gallery list --project client --json` before retrying an uncertain write. Use `aal schema gallery --json` for subsequent actions. `--state-dir` on submit selects AAL state.
+
+CLI submission works independently of the Hub. Read `adg gallery status --json` for the configured port, public origin and registered project slugs. Match the bound repository path locally. Keep paths and AAL invitations private.
+
+Only on explicit authorization, run `adg gallery connect --port=4320 --confirm --json` with the local AAL port (1024–65535). This enables guest forwarding and the local owner's AAL link on registered Hub Reviews. `adg gallery disconnect --confirm --json` disables both (default). Refresh the Review after changing this setting. Remote owners get a CLI hint in settings. Status, connect and disconnect use ADG `--state-dir`.
+
 ## Maintain project-owned sources
 
 When a product has a design library, locate the affected area during refinement or routine implementation. Start from a known source or use `adg owner --file=<implementation-path> --json`, then check consumers of shared parts with `adg impact`. Use `adg scene list --file=<path> --json` where a provider exists. Confirm the actual callers. A missing match can mean a gap in the map.
